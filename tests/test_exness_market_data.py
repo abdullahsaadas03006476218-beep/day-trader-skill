@@ -3,10 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from railway_app.exness_market_data import (
-    ExnessMarketDataError,
-    read_live_tick,
-)
+from railway_app.exness_market_data import ExnessMarketDataError, read_live_tick
 
 
 class FakeSocket:
@@ -67,7 +64,7 @@ class ExnessMarketDataTests(unittest.TestCase):
         self.assertEqual(result["status"], "LIVE_TICK_RECEIVED")
         self.assertEqual(result["bid"], 48000.10)
         self.assertEqual(result["ask"], 48000.40)
-        self.assertEqual(result["spread"], 0.30)
+        self.assertAlmostEqual(result["spread"], 0.30)
         self.assertTrue(result["fresh"])
         self.assertTrue(result["broker_quote_verified"])
         self.assertFalse(result["contract_spec_verified"])
@@ -78,13 +75,12 @@ class ExnessMarketDataTests(unittest.TestCase):
         self.assertEqual(ws.sent[0]["subscribe"]["instruments"], ["BTCUSD"])
         self.assertEqual(ws.sent[0]["subscribe"]["event"], "ticks")
         self.assertTrue(ws.closed)
-        args = connect.call_args.kwargs
-        self.assertEqual(args["subprotocols"], ["exness-ws-protocol"])
-        self.assertIn("/v1/server-events/accounts/16000875143/ws/ticks", args["url"])
+        args = connect.call_args
+        self.assertEqual(args.kwargs["subprotocols"], ["exness-ws-protocol"])
+        self.assertIn("/v1/server-events/accounts/16000875143/ws/ticks", args.args[0])
         sign.assert_called_once()
 
     def test_stale_tick_is_not_verified(self):
-        client = FakeClient()
         stale = json.dumps({
             "instrument": "BTCUSD",
             "bid": 48000,
@@ -93,13 +89,12 @@ class ExnessMarketDataTests(unittest.TestCase):
         })
         ws = FakeSocket([stale])
         with patch("railway_app.exness_market_data.websocket.create_connection", return_value=ws):
-            result = read_live_tick(client, "BTCUSD", now=self.now)
+            result = read_live_tick(FakeClient(), "BTCUSD", now=self.now)
         self.assertFalse(result["fresh"])
         self.assertFalse(result["broker_quote_verified"])
         self.assertEqual(result["decision"], "NO TRADE")
 
     def test_invalid_quote_is_ignored_and_failure_is_sanitized(self):
-        client = FakeClient()
         invalid = json.dumps({
             "instrument": "BTCUSD",
             "bid": 48001,
@@ -109,7 +104,7 @@ class ExnessMarketDataTests(unittest.TestCase):
         ws = FakeSocket([invalid])
         with patch("railway_app.exness_market_data.websocket.create_connection", return_value=ws):
             with self.assertRaisesRegex(ExnessMarketDataError, "stream unavailable"):
-                read_live_tick(client, "BTCUSD", now=self.now)
+                read_live_tick(FakeClient(), "BTCUSD", now=self.now)
 
     def test_rejects_unsupported_symbol_before_connecting(self):
         with patch("railway_app.exness_market_data.websocket.create_connection") as connect:
