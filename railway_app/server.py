@@ -13,6 +13,7 @@ from railway_app.cost_audit import audit_trade_costs
 from railway_app.data_quality import assess_public_feed_quality
 from railway_app.broker_readiness import broker_readiness_diagnostics
 from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
+from railway_app.exness_market_data import read_live_tick, ExnessMarketDataError
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -40,7 +41,7 @@ class Handler(BaseHTTPRequestHandler):
                        for name in SKILLS}
             self.respond(200, {"service":"day-trader-analysis","skills":modules,
                                "skills_present":sum(v["present"] for v in modules.values()),
-                               "skills_total":len(SKILLS),
+                               "skills_total":len(modules),
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSD":"Yahoo Finance reference; Exness must be checked separately"},
                                "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
@@ -92,6 +93,43 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(503, {
                     "status": "CONNECTION_FAILED",
                     "error": "Unexpected read-only Exness connection failure",
+                    "trade_execution": "disabled",
+                    "orders_placed": False,
+                    "credentials_exposed": False,
+                })
+            return
+        if parsed.path == "/exness-market-data":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            try:
+                result = read_live_tick(ExnessReadOnlyClient.from_env(), symbol)
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {
+                    "error": str(exc),
+                    "decision": "NO TRADE",
+                    "trade_execution": "disabled",
+                    "orders_placed": False,
+                    "credentials_exposed": False,
+                })
+            except (ExnessAPIError, ExnessMarketDataError):
+                self.respond(503, {
+                    "status": "MARKET_DATA_UNAVAILABLE",
+                    "symbol": symbol,
+                    "decision": "NO TRADE",
+                    "broker_quote_verified": False,
+                    "contract_spec_verified": False,
+                    "trade_execution": "disabled",
+                    "orders_placed": False,
+                    "credentials_exposed": False,
+                })
+            except Exception:
+                self.respond(503, {
+                    "status": "MARKET_DATA_UNAVAILABLE",
+                    "symbol": symbol,
+                    "decision": "NO TRADE",
+                    "broker_quote_verified": False,
+                    "contract_spec_verified": False,
                     "trade_execution": "disabled",
                     "orders_placed": False,
                     "credentials_exposed": False,
