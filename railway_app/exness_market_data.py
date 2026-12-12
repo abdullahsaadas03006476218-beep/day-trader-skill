@@ -52,13 +52,18 @@ def _valid_commission_settings(value):
     kind = value.get("commission_type")
     amount = (value.get("commission_value") or {}).get("amount")
     currency = (value.get("commission_value") or {}).get("currency")
-    if kind not in ("per_lot_per_side", "per_lot_per_trade", "per_million_usd"):
+    if kind not in ("undefined", "per_lot_per_side", "per_lot_per_trade", "per_million_usd"):
         return False
     try:
         amount_number = float(amount)
     except (TypeError, ValueError):
         return False
-    return math.isfinite(amount_number) and amount_number >= 0 and isinstance(currency, str) and bool(currency.strip())
+    if not (math.isfinite(amount_number) and amount_number >= 0
+            and isinstance(currency, str) and bool(currency.strip())):
+        return False
+    # Exness documents undefined with a zero amount for instruments with no
+    # commission. Never infer zero commission when the object is absent.
+    return kind != "undefined" or amount_number == 0
 
 
 def _ws_url(base_url, path):
@@ -106,11 +111,31 @@ def read_instrument_conditions(client, symbol):
         and price_step is not None
         and conditions.get("trade_mode") in ("enabled", "trading_disabled")
     )
+    account_path = f"/v1/configuration/accounts/{client.account_id}/account"
+    account = client._get_json(_resolve_access_point(client), account_path)
+    settings = account.get("settings") if isinstance(account.get("settings"), dict) else {}
+    account_currency = settings.get("currency") or account.get("currency")
+    account_currency = account_currency.strip().upper() if isinstance(account_currency, str) else None
+
     commission = conditions.get("commission_settings")
+    commission_value = commission.get("commission_value", {}) if isinstance(commission, dict) else {}
+    commission_currency = commission_value.get("currency") if isinstance(commission_value, dict) else None
     fees_verified = (
-        isinstance(commission, dict)
-        and isinstance(commission.get("commission_type"), str)
-        and isinstance(commission.get("commission_value"), dict)
+        _valid_commission_settings(commission)
+        and isinstance(account_currency, str)
+        and isinstance(commission_currency, str)
+        and commission_currency.upper() == account_currency
+    )
+
+    quote_currency = conditions.get("quote_currency")
+    pnl_rule_verified = (
+        _positive_number(conditions.get("contract_size")) is not None
+        and isinstance(conditions.get("base_currency"), str)
+        and isinstance(quote_currency, str)
+        and quote_currency.upper() == "USD"
+        and isinstance(account_currency, str)
+        and account_currency == "USD"
+        and conditions.get("calc_mode") in ("forex", "cfd", "forex_no_leverage", "cfd_leverage")
     )
     return {
         "source": "Exness account instrument-conditions REST endpoint",
@@ -118,8 +143,26 @@ def read_instrument_conditions(client, symbol):
         "values": conditions,
         "price_step": price_step,
         "contract_spec_verified": bool(contract_verified),
-        "commission_settings_available": bool(fees_verified),
+        "account_currency": account_currency,
+        "commission_settings_available": isinstance(commission, dict),
+        "commission_settings": commission if isinstance(commission, dict) else None,
         "fees_verified": bool(fees_verified),
+        "fees_verification_reason": (
+            "Commission schedule is present and denominated in the account currency."
+            if fees_verified else
+            "Commission schedule is missing, incomplete, unsupported, or denominated in a different currency."
+        ),
+        "pnl_rule_verified": bool(pnl_rule_verified),
+        "pnl_calculation": {
+            "formula": "price_difference * lots * contract_size",
+            "result_currency": quote_currency,
+            "account_currency": account_currency,
+            "conversion_required": bool(
+                isinstance(quote_currency, str) and isinstance(account_currency, str)
+                and quote_currency.upper() != account_currency
+            ),
+            "verification_basis": "Exness contract-size pip-value convention; direct conversion only when quote and account currencies are both USD."
+        },
     }
 
 
@@ -221,6 +264,6 @@ def read_market_snapshot(client, symbol, timeout=8.0, now=None):
     tick["instrument_conditions"] = conditions
     tick["contract_spec_verified"] = conditions["contract_spec_verified"]
     tick["fees_verified"] = conditions["fees_verified"]
-    tick["pnl_rule_verified"] = False
+    tick["pnl_rule_verified"] = conditions["pnl_rule_verified"]
     tick["decision"] = "NO TRADE"
     return tick
