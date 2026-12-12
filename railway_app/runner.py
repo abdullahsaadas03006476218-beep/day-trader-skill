@@ -102,6 +102,44 @@ def run(skill, args, timeout=TIMEOUT, expected_noop=None):
     return result
 
 
+def run_repo_tests(timeout=600):
+    """Run the repository's offline unit suite once daily and persist its result."""
+    started = datetime.now(timezone.utc).isoformat()
+    try:
+        p = subprocess.run(
+            [PY, "-m", "unittest", "discover", "-s", "tests", "-v"],
+            cwd=ROOT, capture_output=True, text=True, timeout=timeout,
+            env=os.environ.copy()
+        )
+        result = {
+            "skill": "repo-tests", "command": ["-m", "unittest", "discover", "-s", "tests", "-v"],
+            "exit_code": p.returncode, "status": "success" if p.returncode == 0 else "failed",
+            "stdout": p.stdout[-12000:], "stderr": p.stderr[-12000:],
+            "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat()
+        }
+    except subprocess.TimeoutExpired:
+        result = {
+            "skill": "repo-tests", "command": ["-m", "unittest", "discover", "-s", "tests", "-v"],
+            "exit_code": 124, "status": "timeout", "stdout": "", "stderr": "Unit test suite timed out",
+            "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat()
+        }
+    except Exception as e:
+        result = {
+            "skill": "repo-tests", "command": ["-m", "unittest", "discover", "-s", "tests", "-v"],
+            "exit_code": 125, "status": "failed", "stdout": "", "stderr": str(e),
+            "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat()
+        }
+    with LOG.open("a") as f:
+        f.write(json.dumps(result) + "\\n")
+    summary = {k: result[k] for k in (
+        "skill", "command", "exit_code", "status", "started_at", "finished_at"
+    )}
+    if result["status"] != "success":
+        summary["diagnostic"] = (result.get("stderr") or result.get("stdout") or "")[-1500:]
+    print(json.dumps(summary), flush=True)
+    return result
+
+
 def once_per(key, period, now, markers):
     marker = now.strftime("%Y-%m-%d") if period == "day" else now.strftime("%G-W%V")
     if markers.get(key) == marker:
@@ -176,7 +214,7 @@ def main():
         for skill, script in smoke:
             results.append(run(skill, [script, "--help"], 30))
 
-    # Refresh the US-listed universe weekly, then scan a bounded liquid subset.
+    # Run the full offline unit suite once per day; it never calls a broker or market API.\n    if once_per("unit_tests", "day", now, markers):\n        results.append(run_repo_tests())\n\n    # Refresh the US-listed universe weekly, then scan a bounded liquid subset.
     if once_per("universe", "week", now, markers):
         results.append(run("trader-scanner", ["scan.py", "universe"], 300))
     if once_per("daily_scan", "day", now, markers):
