@@ -1,33 +1,55 @@
-"""Read-only gold technical analysis using Yahoo Finance chart candles.
-
-XAUUSD is spot gold quoted in USD/oz. XAUUSDT is deliberately not mapped here:
-it is not a standard Yahoo symbol and must not be conflated with XAUTUSDT.
-"""
+"""Read-only technical analysis for spot gold and Binance gold perpetuals."""
 import json
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
 YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X"}
+BINANCE_INTERVALS = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"}
 
-def fetch_candles(symbol="XAUUSD", interval="15m", range_="5d"):
-    if symbol not in YAHOO_SYMBOLS:
-        raise ValueError("Unsupported symbol. XAUUSDT requires a separately verified feed.")
-    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-           + YAHOO_SYMBOLS[symbol] + "?interval=" + interval + "&range=" + range_)
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=15) as response:
-        payload = json.loads(response.read().decode())
-    result = payload["chart"]["result"][0]
-    quote = result["indicators"]["quote"][0]
+def fetch_candles(symbol="XAUUSD", interval="15m"):
+    if interval not in BINANCE_INTERVALS:
+        raise ValueError("Unsupported interval.")
+    req_headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
     candles = []
-    for i, stamp in enumerate(result.get("timestamp", [])):
-        vals = [quote[k][i] for k in ("open", "high", "low", "close")]
-        if all(v is not None for v in vals):
-            candles.append({"time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
-                            "open": vals[0], "high": vals[1], "low": vals[2], "close": vals[3]})
+    provider = None
+    if symbol == "XAUUSD":
+        url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
+               + YAHOO_SYMBOLS[symbol] + "?interval=" + interval + "&range=5d")
+        req = urllib.request.Request(url, headers=req_headers)
+        with urllib.request.urlopen(req, timeout=15) as response:
+            payload = json.loads(response.read().decode())
+        result = payload["chart"]["result"][0]
+        quote = result["indicators"]["quote"][0]
+        for i, stamp in enumerate(result.get("timestamp", [])):
+            vals = [quote[k][i] for k in ("open", "high", "low", "close")]
+            if all(v is not None for v in vals):
+                candles.append({"time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+                                "open": float(vals[0]), "high": float(vals[1]),
+                                "low": float(vals[2]), "close": float(vals[3])})
+        provider = "Yahoo Finance chart feed (XAUUSD spot reference)"
+    elif symbol == "XAUUSDT":
+        params = urllib.parse.urlencode({
+            "pair": "XAUUSDT", "contractType": "TRADIFI_PERPETUAL",
+            "interval": interval, "limit": 200
+        })
+        url = "https://fapi.binance.com/fapi/v1/continuousKlines?" + params
+        req = urllib.request.Request(url, headers=req_headers)
+        with urllib.request.urlopen(req, timeout=15) as response:
+            rows = json.loads(response.read().decode())
+        for row in rows:
+            candles.append({
+                "time": datetime.fromtimestamp(int(row[0]) / 1000, timezone.utc).isoformat(),
+                "open": float(row[1]), "high": float(row[2]),
+                "low": float(row[3]), "close": float(row[4]),
+                "volume": float(row[5])
+            })
+        provider = "Binance USD-M Futures TRADIFI_PERPETUAL continuous klines"
+    else:
+        raise ValueError("Unsupported symbol. Use XAUUSD or XAUUSDT.")
     if len(candles) < 55:
-        raise RuntimeError("Insufficient fresh candle history from the data provider.")
-    return candles
+        raise RuntimeError("Insufficient candle history from the selected market-data provider.")
+    return candles, provider
 
 def ema(values, period):
     alpha = 2.0 / (period + 1)
@@ -37,7 +59,7 @@ def ema(values, period):
     return out
 
 def analyze(symbol="XAUUSD", interval="15m"):
-    candles = fetch_candles(symbol, interval)
+    candles, provider = fetch_candles(symbol, interval)
     closes = [c["close"] for c in candles]
     highs = [c["high"] for c in candles]
     lows = [c["low"] for c in candles]
@@ -60,7 +82,8 @@ def analyze(symbol="XAUUSD", interval="15m"):
     else:
         bias = "neutral"
     return {
-        "symbol": symbol, "interval": interval, "provider": "Yahoo Finance chart feed",
+        "symbol": symbol, "interval": interval, "provider": provider,
+        "instrument_type": "USDT-margined gold perpetual" if symbol == "XAUUSDT" else "spot gold USD reference",
         "as_of": candles[-1]["time"], "latest_close": round(last, 3),
         "ema20": round(e20, 3), "ema50": round(e50, 3),
         "rsi14": round(rsi, 2), "atr14": round(atr, 3),
@@ -72,5 +95,5 @@ def analyze(symbol="XAUUSD", interval="15m"):
         }[bias],
         "candles_used": len(candles),
         "execution": "analysis_only_no_orders",
-        "warning": "Yahoo data may be delayed or unavailable. This is not a guaranteed entry or financial advice."
+        "warning": "Perpetual futures differ from broker spot/CFD gold; weekend pricing, funding, basis and liquidity may differ. Verify against your execution venue. Data availability is not guaranteed; this is not a guaranteed entry or financial advice."
     }
