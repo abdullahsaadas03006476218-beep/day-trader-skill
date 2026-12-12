@@ -67,6 +67,7 @@ def read_live_tick(client, symbol, timeout=8.0, now=None):
             header=headers,
             subprotocols=["exness-ws-protocol"],
             enable_multithread=False,
+            redirect_limit=0,
         )
         ws.send(json.dumps({
             "id": f"readonly-ticks-{symbol.lower()}",
