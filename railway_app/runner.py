@@ -126,7 +126,7 @@ def main():
             300
         ))
         results.append(run(
-            "trader-entry", ["entry.py", "watchlist", "--json"], 300,
+            "trader-entry", ["entry.py", "watchlist"], 300,
             expected_noop=("0 of ", "waiting", "no-data", "expired")
         ))
     else:
