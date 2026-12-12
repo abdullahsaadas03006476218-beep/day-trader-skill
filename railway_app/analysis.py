@@ -1,4 +1,4 @@
-"""Read-only technical analysis for spot gold and Binance gold perpetuals."""
+"""Read-only technical analysis using public reference feeds; never routes orders."""
 import json
 import urllib.parse
 import urllib.request
@@ -8,6 +8,11 @@ from datetime import datetime, timezone
 
 YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X"}
 BINANCE_INTERVALS = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"}
+PUBLIC_FEED_WARNING = (
+    "Public reference data is not an Exness quote. Bid/ask, spread, execution price, "
+    "commission and slippage may differ. Do not use this price as an executable entry. "
+    "Analysis only; manual execution only; no broker orders are sent."
+)
 
 def fetch_candles(symbol="XAUUSD", interval="15m"):
     if interval not in BINANCE_INTERVALS:
@@ -15,12 +20,30 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
     req_headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
     candles = []
     provider = None
-    if symbol == "XAUUSD":
+    if symbol == "BTCUSD":
+        params = urllib.parse.urlencode({"symbol": "BTCUSDT", "interval": interval, "limit": 200})
+        url = "https://api.binance.com/api/v3/klines?" + params
+        req = urllib.request.Request(url, headers=req_headers)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as response:
+                rows = json.loads(response.read().decode())
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError, ValueError) as exc:
+            raise RuntimeError("Binance BTC public reference feed unavailable: " +
+                               str(getattr(exc, "reason", exc))) from exc
+        for row in rows:
+            if not isinstance(row, list) or len(row) < 6:
+                continue
+            candles.append({
+                "time": datetime.fromtimestamp(int(row[0]) / 1000, timezone.utc).isoformat(),
+                "open": float(row[1]), "high": float(row[2]), "low": float(row[3]),
+                "close": float(row[4]), "volume": float(row[5])
+            })
+        provider = "Binance spot BTCUSDT public klines (BTCUSD reference only)"
+    elif symbol == "XAUUSD":
         path = ("/v8/finance/chart/" + YAHOO_SYMBOLS[symbol]
                 + "?interval=" + interval + "&range=5d")
         payload = None
         last_error = "no response"
-        # Yahoo has two chart hosts; try both and retry transient failures once.
         for host in ("query2.finance.yahoo.com", "query1.finance.yahoo.com"):
             url = "https://" + host + path
             for attempt in range(2):
@@ -63,12 +86,11 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
             candles.append({
                 "time": datetime.fromtimestamp(int(row[0]) / 1000, timezone.utc).isoformat(),
                 "open": float(row[1]), "high": float(row[2]),
-                "low": float(row[3]), "close": float(row[4]),
-                "volume": float(row[5])
+                "low": float(row[3]), "close": float(row[4]), "volume": float(row[5])
             })
         provider = "Binance USD-M Futures TRADIFI_PERPETUAL continuous klines"
     else:
-        raise ValueError("Unsupported symbol. Use XAUUSD or XAUUSDT.")
+        raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD or XAUUSDT.")
     if len(candles) < 55:
         raise RuntimeError("Insufficient candle history from the selected market-data provider.")
     return candles, provider
@@ -103,9 +125,12 @@ def analyze(symbol="XAUUSD", interval="15m"):
         bias = "bearish"
     else:
         bias = "neutral"
+    is_btc = symbol == "BTCUSD"
     return {
         "symbol": symbol, "interval": interval, "provider": provider,
-        "instrument_type": "USDT-margined gold perpetual" if symbol == "XAUUSDT" else "spot gold USD reference",
+        "instrument_type": ("BTCUSDT spot public reference" if is_btc else
+                            "USDT-margined gold perpetual" if symbol == "XAUUSDT" else
+                            "spot gold USD reference"),
         "as_of": candles[-1]["time"], "latest_close": round(last, 3),
         "ema20": round(e20, 3), "ema50": round(e50, 3),
         "rsi14": round(rsi, 2), "atr14": round(atr, 3),
@@ -117,5 +142,9 @@ def analyze(symbol="XAUUSD", interval="15m"):
         }[bias],
         "candles_used": len(candles),
         "execution": "analysis_only_no_orders",
-        "warning": "Perpetual futures differ from broker spot/CFD gold; weekend pricing, funding, basis and liquidity may differ. Verify against your execution venue. Data availability is not guaranteed; this is not a guaranteed entry or financial advice."
+        "risk_policy": {"max_planned_loss_usd": 0.50, "manual_only": True,
+                        "risk_sizing_permitted": False,
+                        "note": "No order ticket is generated; broker contract value and all costs must be verified first."},
+        "warning": PUBLIC_FEED_WARNING if is_btc else
+            "Perpetual futures differ from broker spot/CFD gold; weekend pricing, funding, basis and liquidity may differ. " + PUBLIC_FEED_WARNING
     }

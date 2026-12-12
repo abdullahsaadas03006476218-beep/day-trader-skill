@@ -33,8 +33,11 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, {"service":"day-trader-analysis","skills":modules,
                                "skills_present":sum(v["present"] for v in modules.values()),
                                "skills_total":len(SKILLS),
-                               "market_adapters":{"XAUUSD":"yahoo_finance_chart","XAUUSDT":"binance_usdm_tradifi_perpetual"},
-                               "trade_execution":"disabled"})
+                               "market_adapters":{"BTCUSD":"binance_spot_btcusdt_public_reference",
+                                                  "XAUUSD":"yahoo_finance_chart",
+                                                  "XAUUSDT":"binance_usdm_tradifi_perpetual"},
+                               "trade_execution":"disabled",
+                               "risk_policy":{"max_planned_loss_usd":0.50,"manual_only":True}})
             return
         if parsed.path == "/analyze":
             q = parse_qs(parsed.query)
