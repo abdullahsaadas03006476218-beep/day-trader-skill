@@ -1,0 +1,226 @@
+"""Bounded, read-only Exness market-data probes for live ticks and instrument rules."""
+import json
+import math
+import time
+from datetime import datetime, timezone
+
+import websocket
+
+from railway_app.exness_readonly import signed_get_headers, validate_base_url
+
+SUPPORTED = ("BTCUSD", "XAUUSD")
+MAX_TICK_AGE_SECONDS = 5.0
+MAX_FUTURE_SKEW_SECONDS = 2.0
+MAX_MESSAGE_BYTES = 65536
+CONDITION_FIELDS = (
+    "instrument", "description", "international_name", "category",
+    "base_currency", "quote_currency", "margin_currency", "point_digits",
+    "calc_mode", "exec_mode", "margin_percent", "contract_size",
+    "volume_min", "volume_max", "volume_step", "swap_long", "swap_short",
+    "swap_multipliers", "trade_mode", "order_types", "filling_modes",
+    "trade_sessions", "commission_settings",
+)
+
+
+class ExnessMarketDataError(RuntimeError):
+    """Sanitized market-data failure; never includes signed headers or payloads."""
+
+
+def _parse_timestamp(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def _positive_number(value):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) and number > 0 else None
+
+
+def _valid_commission_settings(value):
+    if not isinstance(value, dict):
+        return False
+    kind = value.get("commission_type")
+    amount = (value.get("commission_value") or {}).get("amount")
+    currency = (value.get("commission_value") or {}).get("currency")
+    if kind not in ("per_lot_per_side", "per_lot_per_trade", "per_million_usd"):
+        return False
+    try:
+        amount_number = float(amount)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(amount_number) and amount_number >= 0 and isinstance(currency, str) and bool(currency.strip())
+
+
+def _ws_url(base_url, path):
+    if not path.startswith("/") or path.startswith("//"):
+        raise ValueError("Invalid WebSocket path")
+    return "wss://" + base_url.split("://", 1)[1] + path
+
+
+def _resolve_access_point(client):
+    cached = getattr(client, "_market_access_point", None)
+    if cached:
+        return cached
+    path = f"/v1/trading/access-point?account_id={client.account_id}"
+    discovery = client._get_json(client.gateway, path)
+    if discovery.get("account_id") not in (None, client.account_id):
+        raise ExnessMarketDataError("Exness discovery returned a different account ID")
+    access_point = validate_base_url(discovery.get("access_point"))
+    client._market_access_point = access_point
+    return access_point
+
+
+def read_instrument_conditions(client, symbol):
+    symbol = str(symbol or "").strip().upper()
+    if symbol not in SUPPORTED:
+        raise ValueError("Use BTCUSD or XAUUSD.")
+    path = (
+        f"/v1/configuration/accounts/{client.account_id}/"
+        f"instruments/{symbol}/conditions"
+    )
+    payload = client._get_json(_resolve_access_point(client), path)
+    if str(payload.get("instrument", "")).upper() != symbol:
+        raise ExnessMarketDataError("Exness returned conditions for a different instrument")
+
+    conditions = {key: payload[key] for key in CONDITION_FIELDS if key in payload}
+    digits = conditions.get("point_digits")
+    price_step = (
+        10 ** (-digits)
+        if isinstance(digits, int) and not isinstance(digits, bool) and 0 <= digits <= 10
+        else None
+    )
+    contract_verified = (
+        _positive_number(conditions.get("contract_size")) is not None
+        and _positive_number(conditions.get("volume_min")) is not None
+        and _positive_number(conditions.get("volume_step")) is not None
+        and price_step is not None
+        and conditions.get("trade_mode") in ("enabled", "trading_disabled")
+    )
+    commission = conditions.get("commission_settings")
+    fees_verified = (
+        isinstance(commission, dict)
+        and isinstance(commission.get("commission_type"), str)
+        and isinstance(commission.get("commission_value"), dict)
+    )
+    return {
+        "source": "Exness account instrument-conditions REST endpoint",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "values": conditions,
+        "price_step": price_step,
+        "contract_spec_verified": bool(contract_verified),
+        "commission_settings_available": bool(fees_verified),
+        "fees_verified": bool(fees_verified),
+    }
+
+
+def read_live_tick(client, symbol, timeout=8.0, now=None):
+    symbol = str(symbol or "").strip().upper()
+    if symbol not in SUPPORTED:
+        raise ValueError("Use BTCUSD or XAUUSD.")
+    timeout = min(max(float(timeout), 2.0), 12.0)
+    access_point = _resolve_access_point(client)
+
+    path = f"/v1/server-events/accounts/{client.account_id}/ws/ticks"
+    headers = signed_get_headers(client.api_key, client.key, path)
+    ws = None
+    deadline = time.monotonic() + timeout
+    try:
+        ws = websocket.create_connection(
+            _ws_url(access_point, path),
+            timeout=timeout,
+            header=headers,
+            subprotocols=["exness-ws-protocol"],
+            enable_multithread=False,
+            redirect_limit=0,
+        )
+        ws.send(json.dumps({
+            "id": f"readonly-ticks-{symbol.lower()}",
+            "subscribe": {"event": "ticks", "instruments": [symbol]},
+        }, separators=(",", ":")))
+
+        while time.monotonic() < deadline:
+            ws.settimeout(max(0.2, deadline - time.monotonic()))
+            raw = ws.recv()
+            if not isinstance(raw, (str, bytes)):
+                continue
+            if len(raw) > MAX_MESSAGE_BYTES:
+                raise ExnessMarketDataError("Exness tick message exceeded the safety limit")
+            try:
+                message = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw)
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            if not isinstance(message, dict):
+                continue
+            candidates = [message]
+            if isinstance(message.get("payload"), dict):
+                candidates.append(message["payload"])
+            tick = next((item for item in candidates
+                         if str(item.get("instrument", "")).upper() == symbol
+                         and "bid" in item and "ask" in item), None)
+            if tick is None:
+                continue
+
+            bid = _positive_number(tick.get("bid"))
+            ask = _positive_number(tick.get("ask"))
+            timestamp = _parse_timestamp(tick.get("timestamp"))
+            if bid is None or ask is None or ask < bid or timestamp is None:
+                continue
+            current = now or datetime.now(timezone.utc)
+            if current.tzinfo is None:
+                raise ValueError("now must be timezone-aware")
+            age = (current.astimezone(timezone.utc) - timestamp).total_seconds()
+            fresh = -MAX_FUTURE_SKEW_SECONDS <= age <= MAX_TICK_AGE_SECONDS
+            return {
+                "status": "LIVE_TICK_RECEIVED",
+                "symbol": symbol,
+                "account_id": client.account_id,
+                "source": "Exness account ticks WebSocket",
+                "bid": bid,
+                "ask": ask,
+                "spread": ask - bid,
+                "timestamp": timestamp.isoformat(),
+                "received_at": current.astimezone(timezone.utc).isoformat(),
+                "age_seconds": round(age, 3),
+                "fresh": fresh,
+                "broker_quote_verified": bool(fresh),
+                "contract_spec_verified": False,
+                "decision": "NO TRADE",
+                "trade_execution": "disabled",
+                "orders_placed": False,
+                "credentials_exposed": False,
+            }
+        raise ExnessMarketDataError("No valid Exness tick arrived before the timeout")
+    except ExnessMarketDataError:
+        raise
+    except Exception:
+        raise ExnessMarketDataError("Exness live tick stream unavailable") from None
+    finally:
+        if ws is not None:
+            try:
+                ws.close()
+            except Exception:
+                pass
+
+
+def read_market_snapshot(client, symbol, timeout=8.0, now=None):
+    symbol = str(symbol or "").strip().upper()
+    if symbol not in SUPPORTED:
+        raise ValueError("Use BTCUSD or XAUUSD.")
+    conditions = read_instrument_conditions(client, symbol)
+    tick = read_live_tick(client, symbol, timeout=timeout, now=now)
+    tick["instrument_conditions"] = conditions
+    tick["contract_spec_verified"] = conditions["contract_spec_verified"]
+    tick["fees_verified"] = conditions["fees_verified"]
+    tick["pnl_rule_verified"] = False
+    tick["decision"] = "NO TRADE"
+    return tick
