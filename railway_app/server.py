@@ -4,10 +4,10 @@ from urllib.parse import urlparse, parse_qs
 import json, os
 from pathlib import Path
 from datetime import datetime, timezone
-from railway_app.analysis import analyze
+from railway_app.analysis import analyze, fetch_candles
 from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
-from railway_app.risk_gate import configured_risk_cap_usd
+from railway_app.risk_gate import configured_risk_cap_usd\nfrom railway_app.backtest import run_backtest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -38,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
                                "skills_total":len(SKILLS),
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSD":"Yahoo Finance reference; Exness must be checked separately"},
-                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence"},
+                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
             return
@@ -59,6 +59,37 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
             except Exception as exc:
                 self.respond(503, {"error":"multi_timeframe_data_unavailable","detail":str(exc),
+                                   "trade_execution":"disabled"})
+            return
+        if parsed.path == "/backtest":
+            q = parse_qs(parsed.query)
+            required = ("lots", "contract_size", "spread_cost_usd",
+                        "commission_cost_usd", "slippage_reserve_usd",
+                        "financing_reserve_usd")
+            missing = [key for key in required if key not in q]
+            if missing:
+                self.respond(400, {"error":"missing_required_cost_or_contract_inputs",
+                                   "missing":missing,
+                                   "note":"Supply broker-matched lots/contract size and round-trip USD cost estimates. No defaults are guessed."})
+                return
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            interval = q.get("interval", ["5m"])[0]
+            try:
+                candles, provider = fetch_candles(symbol, interval)
+                result = run_backtest(
+                    candles, symbol=symbol, interval=interval,
+                    lots=q["lots"][0], contract_size=q["contract_size"][0],
+                    spread_cost_usd=q["spread_cost_usd"][0],
+                    commission_cost_usd=q["commission_cost_usd"][0],
+                    slippage_reserve_usd=q["slippage_reserve_usd"][0],
+                    financing_reserve_usd=q["financing_reserve_usd"][0],
+                    max_loss_usd=configured_risk_cap_usd())
+                result["provider"] = provider
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
+            except Exception as exc:
+                self.respond(503, {"error":"backtest_data_unavailable","detail":str(exc),
                                    "trade_execution":"disabled"})
             return
         if parsed.path == "/analyze":
