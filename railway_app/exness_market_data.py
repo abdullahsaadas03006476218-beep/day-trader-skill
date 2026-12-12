@@ -46,6 +46,21 @@ def _positive_number(value):
     return number if math.isfinite(number) and number > 0 else None
 
 
+def _valid_commission_settings(value):
+    if not isinstance(value, dict):
+        return False
+    kind = value.get("commission_type")
+    amount = (value.get("commission_value") or {}).get("amount")
+    currency = (value.get("commission_value") or {}).get("currency")
+    if kind not in ("per_lot_per_side", "per_lot_per_trade", "per_million_usd"):
+        return False
+    try:
+        amount_number = float(amount)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(amount_number) and amount_number >= 0 and isinstance(currency, str) and bool(currency.strip())
+
+
 def _ws_url(base_url, path):
     if not path.startswith("/") or path.startswith("//"):
         raise ValueError("Invalid WebSocket path")
