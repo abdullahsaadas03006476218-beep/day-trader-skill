@@ -13,7 +13,7 @@ from railway_app.cost_audit import audit_trade_costs
 from railway_app.data_quality import assess_public_feed_quality
 from railway_app.broker_readiness import broker_readiness_diagnostics
 from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
-from railway_app.exness_market_data import read_live_tick, ExnessMarketDataError
+from railway_app.exness_market_data import read_market_snapshot, ExnessMarketDataError
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -102,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
             q = parse_qs(parsed.query)
             symbol = q.get("symbol", ["BTCUSD"])[0].upper()
             try:
-                result = read_live_tick(ExnessReadOnlyClient.from_env(), symbol)
+                result = read_market_snapshot(ExnessReadOnlyClient.from_env(), symbol)
                 self.respond(200, result)
             except ValueError as exc:
                 self.respond(400, {
