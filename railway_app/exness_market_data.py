@@ -6,8 +6,7 @@ from datetime import datetime, timezone
 
 import websocket
 
-from railway_app.exness_readonly import ExnessReadOnlyClient, signed_get_headers
-
+from railway_app.exness_readonly import signed_get_headers, validate_base_url
 
 SUPPORTED = ("BTCUSD", "XAUUSD")
 MAX_TICK_AGE_SECONDS = 5.0
@@ -53,10 +52,7 @@ def read_live_tick(client, symbol, timeout=8.0, now=None):
 
     discovery_path = f"/v1/trading/access-point?account_id={client.account_id}"
     discovery = client._get_json(client.gateway, discovery_path)
-    access_point = client.validate_base_url(discovery.get("access_point")) if hasattr(client, "validate_base_url") else None
-    if access_point is None:
-        from railway_app.exness_readonly import validate_base_url
-        access_point = validate_base_url(discovery.get("access_point"))
+    access_point = validate_base_url(discovery.get("access_point"))
     if discovery.get("account_id") not in (None, client.account_id):
         raise ExnessMarketDataError("Exness discovery returned a different account ID")
 
