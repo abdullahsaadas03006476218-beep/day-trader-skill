@@ -106,7 +106,9 @@ class ExnessMarketDataTests(unittest.TestCase):
             "timestamp": "2026-12-13T02:59:00Z",
         })
         ws = FakeSocket([stale])
-        with patch("railway_app.exness_market_data.websocket.create_connection", return_value=ws):
+        with patch("railway_app.exness_market_data.signed_get_headers", return_value={"EXN-SIGN": "test"}), patch(
+            "railway_app.exness_market_data.websocket.create_connection", return_value=ws
+        ):
             result = read_live_tick(FakeClient(), "BTCUSD", now=self.now)
         self.assertFalse(result["fresh"])
         self.assertFalse(result["broker_quote_verified"])
@@ -120,7 +122,9 @@ class ExnessMarketDataTests(unittest.TestCase):
             "timestamp": "2026-12-13T02:59:59Z",
         })
         ws = FakeSocket([invalid])
-        with patch("railway_app.exness_market_data.websocket.create_connection", return_value=ws):
+        with patch("railway_app.exness_market_data.signed_get_headers", return_value={"EXN-SIGN": "test"}), patch(
+            "railway_app.exness_market_data.websocket.create_connection", return_value=ws
+        ):
             with self.assertRaisesRegex(ExnessMarketDataError, "stream unavailable"):
                 read_live_tick(FakeClient(), "BTCUSD", now=self.now)
 
