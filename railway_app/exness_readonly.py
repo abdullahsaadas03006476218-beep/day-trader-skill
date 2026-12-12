@@ -19,6 +19,12 @@ _EMPTY_BODY_HASH = "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"
 class ExnessAPIError(RuntimeError):
     """Sanitized API failure; never includes request headers or credentials."""
 
+    def __init__(self, message: str, http_status: int | None = None,
+                 exness_error_code: int | None = None):
+        super().__init__(message)
+        self.http_status = http_status
+        self.exness_error_code = exness_error_code
+
 
 def _b64url(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
@@ -127,7 +133,25 @@ class ExnessReadOnlyClient:
                 raise ExnessAPIError("Exness returned an unexpected response shape")
             return payload
         except urllib.error.HTTPError as exc:
-            raise ExnessAPIError(f"Exness returned HTTP {exc.code}") from None
+            # Read only a bounded JSON error body and expose only a numeric code.
+            # Never echo the body or arbitrary upstream strings into logs/API output.
+            error_code = None
+            try:
+                error_body = exc.read(16_384)
+                error_payload = json.loads(error_body.decode("utf-8"))
+                raw_code = error_payload.get("code") if isinstance(error_payload, dict) else None
+                if isinstance(raw_code, int) and not isinstance(raw_code, bool):
+                    error_code = raw_code
+                elif isinstance(raw_code, str) and re.fullmatch(r"[0-9]{1,8}", raw_code):
+                    error_code = int(raw_code)
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                pass
+            suffix = f" (Exness code {error_code})" if error_code is not None else ""
+            raise ExnessAPIError(
+                f"Exness returned HTTP {exc.code}{suffix}",
+                http_status=exc.code,
+                exness_error_code=error_code,
+            ) from None
         except urllib.error.URLError:
             raise ExnessAPIError("Could not reach the Exness API host") from None
         except (TimeoutError, OSError):

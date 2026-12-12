@@ -77,13 +77,17 @@ class Handler(BaseHTTPRequestHandler):
                 result = ExnessReadOnlyClient.from_env().inspect_account()
                 self.respond(200, result)
             except (ValueError, ExnessAPIError) as exc:
-                self.respond(503, {
+                payload = {
                     "status": "CONNECTION_FAILED",
                     "error": str(exc)[:220],
                     "trade_execution": "disabled",
                     "orders_placed": False,
                     "credentials_exposed": False,
-                })
+                }
+                if isinstance(exc, ExnessAPIError):
+                    payload["http_status"] = exc.http_status
+                    payload["exness_error_code"] = exc.exness_error_code
+                self.respond(503, payload)
             except Exception:
                 self.respond(503, {
                     "status": "CONNECTION_FAILED",
