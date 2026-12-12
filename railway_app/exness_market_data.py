@@ -221,5 +221,6 @@ def read_market_snapshot(client, symbol, timeout=8.0, now=None):
     tick["instrument_conditions"] = conditions
     tick["contract_spec_verified"] = conditions["contract_spec_verified"]
     tick["fees_verified"] = conditions["fees_verified"]
+    tick["pnl_rule_verified"] = False
     tick["decision"] = "NO TRADE"
     return tick
