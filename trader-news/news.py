@@ -173,22 +173,37 @@ class Fetcher(object):
                 return fh.read()
         if sec and not self.sec_ua:
             raise NewsError("no SEC User-Agent set")
-        gap = time.time() - self._last
-        if gap < self.pause:
-            time.sleep(self.pause - gap)
-        self._last = time.time()
         headers = {"User-Agent": self.sec_ua if sec else BROWSER_UA, "Accept-Encoding": "gzip"}
-        req = urllib.request.Request(url, headers=headers)
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                data = resp.read()
-                if resp.headers.get("Content-Encoding") == "gzip":
-                    data = gzip.decompress(data)
-                return data
-        except urllib.error.HTTPError as exc:
-            raise NewsError("HTTP %s for %s" % (exc.code, url))
-        except urllib.error.URLError as exc:
-            raise NewsError("could not reach %s: %s" % (url, exc.reason))
+        last_error = "no response"
+        # Retry transient throttling, provider 5xx and network errors. Do not
+        # retry permanent 4xx responses such as an invalid ticker.
+        for attempt in range(3):
+            gap = time.time() - self._last
+            if gap < self.pause:
+                time.sleep(self.pause - gap)
+            self._last = time.time()
+            req = urllib.request.Request(url, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=20) as resp:
+                    data = resp.read()
+                    if resp.headers.get("Content-Encoding") == "gzip":
+                        data = gzip.decompress(data)
+                    return data
+            except urllib.error.HTTPError as exc:
+                last_error = "HTTP %s" % exc.code
+                retryable = exc.code == 429 or exc.code >= 500
+                try:
+                    exc.close()
+                except Exception:
+                    pass
+                if not retryable or attempt == 2:
+                    raise NewsError("%s for %s" % (last_error, url))
+            except (urllib.error.URLError, OSError) as exc:
+                last_error = "network error: %s" % getattr(exc, "reason", exc)
+                if attempt == 2:
+                    raise NewsError("could not reach %s: %s" % (url, last_error))
+            time.sleep(0.75 * (attempt + 1))
+        raise NewsError("%s for %s" % (last_error, url))
 
 
 def yahoo_symbol(ticker):
