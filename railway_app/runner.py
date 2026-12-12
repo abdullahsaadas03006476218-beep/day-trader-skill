@@ -139,7 +139,7 @@ def main():
         # not a single comma-separated argument.
         results.append(run(
             "trader-news",
-            ["news.py", "--tickers", *tickers[:12], "--hours", "12", "--json"],
+            ["news.py", "--tickers", *tickers[:12], "--hours", "12", "--json", "--no-sec"],
             240
         ))
         # Entry polling is capped to the eight highest-ranked scanner hits.
