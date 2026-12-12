@@ -5,6 +5,7 @@ import json, os
 from pathlib import Path
 from datetime import datetime, timezone
 from railway_app.analysis import analyze
+from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
 from railway_app.risk_gate import configured_risk_cap_usd
 
@@ -37,6 +38,7 @@ class Handler(BaseHTTPRequestHandler):
                                "skills_total":len(SKILLS),
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSD":"Yahoo Finance reference; Exness must be checked separately"},
+                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
             return
@@ -47,6 +49,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, market_intelligence(symbol))
             except ValueError as exc:
                 self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
+            return
+        if parsed.path == "/multi-timeframe":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            try:
+                self.respond(200, multi_timeframe_analysis(symbol))
+            except ValueError as exc:
+                self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
+            except Exception as exc:
+                self.respond(503, {"error":"multi_timeframe_data_unavailable","detail":str(exc),
+                                   "trade_execution":"disabled"})
             return
         if parsed.path == "/analyze":
             q = parse_qs(parsed.query)
