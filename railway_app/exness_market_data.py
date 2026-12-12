@@ -1,4 +1,4 @@
-"""Bounded, read-only Exness live tick probe over the account ticks WebSocket."""
+"""Bounded, read-only Exness market-data probes for live ticks and instrument rules."""
 import json
 import math
 import time
@@ -12,6 +12,14 @@ SUPPORTED = ("BTCUSD", "XAUUSD")
 MAX_TICK_AGE_SECONDS = 5.0
 MAX_FUTURE_SKEW_SECONDS = 2.0
 MAX_MESSAGE_BYTES = 65536
+CONDITION_FIELDS = (
+    "instrument", "description", "international_name", "category",
+    "base_currency", "quote_currency", "margin_currency", "point_digits",
+    "calc_mode", "exec_mode", "margin_percent", "contract_size",
+    "volume_min", "volume_max", "volume_step", "swap_long", "swap_short",
+    "swap_multipliers", "trade_mode", "order_types", "filling_modes",
+    "trade_sessions", "commission_settings",
+)
 
 
 class ExnessMarketDataError(RuntimeError):
@@ -44,6 +52,48 @@ def _ws_url(base_url, path):
     return "wss://" + base_url.split("://", 1)[1] + path
 
 
+def read_instrument_conditions(client, symbol):
+    symbol = str(symbol or "").strip().upper()
+    if symbol not in SUPPORTED:
+        raise ValueError("Use BTCUSD or XAUUSD.")
+    path = (
+        f"/v1/configuration/accounts/{client.account_id}/"
+        f"instruments/{symbol}/conditions"
+    )
+    payload = client._get_json(client._access_point_for_market_data(), path)
+    if str(payload.get("instrument", "")).upper() != symbol:
+        raise ExnessMarketDataError("Exness returned conditions for a different instrument")
+
+    conditions = {key: payload[key] for key in CONDITION_FIELDS if key in payload}
+    digits = conditions.get("point_digits")
+    if isinstance(digits, int) and not isinstance(digits, bool) and 0 <= digits <= 10:
+        conditions["price_step"] = 10 ** (-digits)
+    else:
+        conditions["price_step"] = None
+
+    required = (
+        _positive_number(conditions.get("contract_size")) is not None
+        and _positive_number(conditions.get("volume_min")) is not None
+        and _positive_number(conditions.get("volume_step")) is not None
+        and conditions.get("price_step") is not None
+        and conditions.get("trade_mode") in ("enabled", "trading_disabled")
+    )
+    commission = conditions.get("commission_settings")
+    commission_available = (
+        isinstance(commission, dict)
+        and isinstance(commission.get("commission_type"), str)
+        and isinstance(commission.get("commission_value"), dict)
+    )
+    return {
+        "source": "Exness account instrument-conditions REST endpoint",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "instrument": conditions,
+        "contract_spec_verified": bool(required),
+        "commission_settings_available": bool(commission_available),
+        "fees_verified": bool(commission_available),
+    }
+
+
 def read_live_tick(client, symbol, timeout=8.0, now=None):
     symbol = str(symbol or "").strip().upper()
     if symbol not in SUPPORTED:
@@ -55,6 +105,7 @@ def read_live_tick(client, symbol, timeout=8.0, now=None):
     access_point = validate_base_url(discovery.get("access_point"))
     if discovery.get("account_id") not in (None, client.account_id):
         raise ExnessMarketDataError("Exness discovery returned a different account ID")
+    client._market_access_point = access_point
 
     path = f"/v1/server-events/accounts/{client.account_id}/ws/ticks"
     headers = signed_get_headers(client.api_key, client.key, path)
@@ -136,3 +187,54 @@ def read_live_tick(client, symbol, timeout=8.0, now=None):
                 ws.close()
             except Exception:
                 pass
+
+
+def read_market_snapshot(client, symbol, timeout=8.0, now=None):
+    symbol = str(symbol or "").strip().upper()
+    if symbol not in SUPPORTED:
+        raise ValueError("Use BTCUSD or XAUUSD.")
+    discovery_path = f"/v1/trading/access-point?account_id={client.account_id}"
+    discovery = client._get_json(client.gateway, discovery_path)
+    access_point = validate_base_url(discovery.get("access_point"))
+    if discovery.get("account_id") not in (None, client.account_id):
+        raise ExnessMarketDataError("Exness discovery returned a different account ID")
+    client._market_access_point = access_point
+    conditions_path = (
+        f"/v1/configuration/accounts/{client.account_id}/"
+        f"instruments/{symbol}/conditions"
+    )
+    raw_conditions = client._get_json(access_point, conditions_path)
+    if str(raw_conditions.get("instrument", "")).upper() != symbol:
+        raise ExnessMarketDataError("Exness returned conditions for a different instrument")
+
+    conditions = {key: raw_conditions[key] for key in CONDITION_FIELDS if key in raw_conditions}
+    digits = conditions.get("point_digits")
+    price_step = 10 ** (-digits) if isinstance(digits, int) and not isinstance(digits, bool) and 0 <= digits <= 10 else None
+    contract_verified = (
+        _positive_number(conditions.get("contract_size")) is not None
+        and _positive_number(conditions.get("volume_min")) is not None
+        and _positive_number(conditions.get("volume_step")) is not None
+        and price_step is not None
+        and conditions.get("trade_mode") in ("enabled", "trading_disabled")
+    )
+    commission = conditions.get("commission_settings")
+    fees_verified = (
+        isinstance(commission, dict)
+        and isinstance(commission.get("commission_type"), str)
+        and isinstance(commission.get("commission_value"), dict)
+    )
+
+    tick = read_live_tick(client, symbol, timeout=timeout, now=now)
+    tick["instrument_conditions"] = {
+        "source": "Exness account instrument-conditions REST endpoint",
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "values": conditions,
+        "price_step": price_step,
+        "contract_spec_verified": bool(contract_verified),
+        "commission_settings_available": bool(fees_verified),
+        "fees_verified": bool(fees_verified),
+    }
+    tick["contract_spec_verified"] = bool(contract_verified)
+    tick["fees_verified"] = bool(fees_verified)
+    tick["decision"] = "NO TRADE"
+    return tick
