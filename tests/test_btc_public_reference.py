@@ -37,6 +37,7 @@ class PublicBtcReferenceTests(unittest.TestCase):
         self.assertIn("not an Exness quote", result["warning"])
         self.assertNotIn("entry", result)
         self.assertEqual(result["risk_gate"]["status"], "NO TRADE")
+        self.assertEqual(result["risk_policy"]["max_planned_loss_usd"], 0.50)
         self.assertFalse(result["risk_gate"]["broker_quote_verified"])
 
     def test_insufficient_btc_history_fails_closed(self):
