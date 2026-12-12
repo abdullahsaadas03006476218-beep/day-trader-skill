@@ -38,7 +38,7 @@ class ExnessMarketDataRouteTests(unittest.TestCase):
             "credentials_exposed": False,
         }
         with patch("railway_app.server.ExnessReadOnlyClient.from_env", return_value=object()), patch(
-            "railway_app.server.read_live_tick", return_value=expected
+            "railway_app.server.read_market_snapshot", return_value=expected
         ) as read_tick:
             result = json.loads(urlopen(self.base_url + "/exness-market-data?symbol=BTCUSD", timeout=3).read())
         self.assertEqual(result, expected)
@@ -46,7 +46,7 @@ class ExnessMarketDataRouteTests(unittest.TestCase):
 
     def test_stream_failure_fails_closed_without_detail_leak(self):
         with patch("railway_app.server.ExnessReadOnlyClient.from_env", return_value=object()), patch(
-            "railway_app.server.read_live_tick", side_effect=RuntimeError("private upstream detail")
+            "railway_app.server.read_market_snapshot", side_effect=RuntimeError("private upstream detail")
         ):
             with self.assertRaises(HTTPError) as caught:
                 urlopen(self.base_url + "/exness-market-data?symbol=BTCUSD", timeout=3)
