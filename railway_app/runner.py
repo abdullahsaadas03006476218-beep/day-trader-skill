@@ -110,7 +110,48 @@ def once_per(key, period, now, markers):
     return True
 
 
+def ensure_user_risk_config():
+    """Create the user's explicitly approved, analysis-only risk limits once."""
+    config_file = DATA / "config.json"
+    if config_file.exists():
+        return "existing_config_preserved"
+    budget = float(os.environ.get("TRADER_BUDGET_USD", "0"))
+    max_loss = float(os.environ.get("TRADER_MAX_LOSS_PER_TRADE_USD", "0"))
+    if budget <= 0 or max_loss <= 0:
+        return "awaiting_user_budget_and_risk"
+    if max_loss > budget:
+        raise ValueError("max loss per trade cannot exceed the configured budget")
+    config = {
+        "budget": budget,
+        "cash_buffer_pct": 10,
+        "max_position_pct": 75,
+        "max_order_usd": round(budget * 0.75, 2),
+        "min_order_usd": 5,
+        "max_loss_per_trade_usd": max_loss,
+        "max_daily_loss_usd": max_loss,
+        "max_trades_per_day": 1,
+        "max_orders_per_day": 1,
+        "min_reward_risk": 1.0,
+        "require_stop": True,
+        "no_entries_before": "09:45",
+        "no_entries_after": "15:30",
+        "flat_by": "15:55",
+        "fractional": False,
+        "broker": "alpaca",
+        "paper": True,
+        "blocked": [],
+        "allow_options": False,
+        "allow_margin": False,
+        "allow_short": False,
+        "pdt_guard": False
+    }
+    write_json(config_file, config)
+    return "created_from_user_approved_limits"
+
+
 def main():
+    config_status = ensure_user_risk_config()
+    print("trader risk config: " + config_status, flush=True)
     now = datetime.now(timezone.utc)
     markers = read_json(MARKERS, {})
     results = []
