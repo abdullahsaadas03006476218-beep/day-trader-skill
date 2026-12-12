@@ -1,6 +1,9 @@
 import base64
 import json
 import unittest
+import io
+import urllib.error
+from unittest.mock import patch
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -59,6 +62,40 @@ class ExnessReadOnlyTests(unittest.TestCase):
                       "https://example.com/path", "https://example.com?x=1"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_base_url(value)
+
+    def test_http_error_exposes_only_numeric_exness_code(self):
+        client = ExnessReadOnlyClient(
+            "public-id", self.private_text, "16000875143",
+            "https://api.exness-api.com",
+        )
+        body = json.dumps({
+            "code": 1001,
+            "message": "sensitive upstream detail must not be echoed",
+        }).encode()
+        error = urllib.error.HTTPError(
+            "https://api.exness-api.com/test", 401, "Unauthorized", {}, io.BytesIO(body)
+        )
+        with patch.object(client._opener, "open", side_effect=error):
+            with self.assertRaises(Exception) as caught:
+                client._get_json("https://api.exness-api.com", "/test")
+        self.assertEqual(getattr(caught.exception, "http_status", None), 401)
+        self.assertEqual(getattr(caught.exception, "exness_error_code", None), 1001)
+        self.assertNotIn("sensitive upstream detail", str(caught.exception))
+
+    def test_http_error_without_valid_code_stays_sanitized(self):
+        client = ExnessReadOnlyClient(
+            "public-id", self.private_text, "16000875143",
+            "https://api.exness-api.com",
+        )
+        body = json.dumps({"code": "not-a-number", "message": "do not echo"}).encode()
+        error = urllib.error.HTTPError(
+            "https://api.exness-api.com/test", 401, "Unauthorized", {}, io.BytesIO(body)
+        )
+        with patch.object(client._opener, "open", side_effect=error):
+            with self.assertRaises(Exception) as caught:
+                client._get_json("https://api.exness-api.com", "/test")
+        self.assertIsNone(getattr(caught.exception, "exness_error_code", None))
+        self.assertNotIn("do not echo", str(caught.exception))
 
     def test_no_order_methods_are_exposed(self):
         self.assertFalse(hasattr(ExnessReadOnlyClient, "place_order"))
