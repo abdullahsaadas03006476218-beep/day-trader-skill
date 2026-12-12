@@ -1,7 +1,9 @@
 """Scheduled, analysis-only runner for the 11 Day Trader skills.
 
-Runs on Railway Cron. Never invokes broker order placement, approval, fill,
-flatten, cancel, or any broker connector. The broker skill is display-only.
+The Railway volume is mounted at /app/trader. All skill CLIs run from the
+repository root so their documented trader/... paths resolve to that volume.
+No broker order placement, approval, fill, flatten, cancel, or other execution
+command is ever invoked. The broker skill is display-only.
 """
 import json
 import os
@@ -11,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = Path(os.environ.get("TRADER_DATA_DIR", str(ROOT / "trader")))
+DATA = ROOT / "trader"  # Railway volume mount
 STATE = DATA / "state"
 STATE.mkdir(parents=True, exist_ok=True)
 LOG = STATE / "scheduled-runs.jsonl"
@@ -19,11 +21,13 @@ MARKERS = STATE / "schedule-markers.json"
 PY = sys.executable
 TIMEOUT = int(os.environ.get("SKILL_TIMEOUT_SECONDS", "240"))
 
+
 def read_json(path, default):
     try:
         return json.loads(path.read_text())
     except Exception:
         return default
+
 
 def write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -31,28 +35,55 @@ def write_json(path, value):
     tmp.write_text(json.dumps(value, indent=2))
     tmp.replace(path)
 
-def run(skill, args, timeout=TIMEOUT):
+
+def run(skill, args, timeout=TIMEOUT, expected_noop=None):
+    """Run one allow-listed skill CLI; distinguish normal no-op outcomes."""
     cmd = [PY, str(ROOT / skill / args[0]), *args[1:]]
     started = datetime.now(timezone.utc).isoformat()
     try:
-        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
-                           timeout=timeout, env=os.environ.copy())
-        result = {"skill": skill, "command": args, "exit_code": p.returncode,
-                  "stdout": p.stdout[-12000:], "stderr": p.stderr[-4000:],
-                  "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat()}
+        p = subprocess.run(
+            cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout,
+            env=os.environ.copy()
+        )
+        stdout, stderr, code = p.stdout[-12000:], p.stderr[-4000:], p.returncode
+        combined = (stdout + "\n" + stderr).lower()
+        status = "success" if code == 0 else "failed"
+        # Several skills use exit 1 for an ordinary no-signal/no-trigger result.
+        if code == 1 and expected_noop and any(token in combined for token in expected_noop):
+            status = "no_signal"
+        # ORB is intentionally polled every 15m; closed-market / pre-open
+        # messages are expected outside the NYSE opening-range window.
+        if skill == "trader-scanner" and args[0] == "scan.py" and args[1] == "orb":
+            if any(token in combined for token in (
+                "no session on", "market closed", "opening range runs",
+                "after your last time for new entries"
+            )):
+                status = "skipped_outside_session"
+        result = {
+            "skill": skill, "command": args, "exit_code": code, "status": status,
+            "stdout": stdout, "stderr": stderr, "started_at": started,
+            "finished_at": datetime.now(timezone.utc).isoformat()
+        }
     except subprocess.TimeoutExpired as e:
-        result = {"skill": skill, "command": args, "exit_code": 124,
-                  "stdout": (e.stdout or "")[-4000:] if isinstance(e.stdout, str) else "",
-                  "stderr": "Timed out", "started_at": started,
-                  "finished_at": datetime.now(timezone.utc).isoformat()}
+        result = {
+            "skill": skill, "command": args, "exit_code": 124, "status": "timeout",
+            "stdout": (e.stdout or "")[-4000:] if isinstance(e.stdout, str) else "",
+            "stderr": "Timed out", "started_at": started,
+            "finished_at": datetime.now(timezone.utc).isoformat()
+        }
     except Exception as e:
-        result = {"skill": skill, "command": args, "exit_code": 125,
-                  "stdout": "", "stderr": str(e), "started_at": started,
-                  "finished_at": datetime.now(timezone.utc).isoformat()}
+        result = {
+            "skill": skill, "command": args, "exit_code": 125, "status": "failed",
+            "stdout": "", "stderr": str(e), "started_at": started,
+            "finished_at": datetime.now(timezone.utc).isoformat()
+        }
     with LOG.open("a") as f:
         f.write(json.dumps(result) + "\n")
-    print(json.dumps({k: result[k] for k in ("skill", "command", "exit_code", "started_at", "finished_at")}))
+    print(json.dumps({k: result[k] for k in (
+        "skill", "command", "exit_code", "status", "started_at", "finished_at"
+    )}), flush=True)
     return result
+
 
 def once_per(key, period, now, markers):
     marker = now.strftime("%Y-%m-%d") if period == "day" else now.strftime("%G-W%V")
@@ -61,72 +92,114 @@ def once_per(key, period, now, markers):
     markers[key] = marker
     return True
 
+
 def main():
     now = datetime.now(timezone.utc)
     markers = read_json(MARKERS, {})
     results = []
 
-    # Daily market universe refresh and pre-market/daily scan.
+    # Refresh the US-listed universe weekly, then scan a bounded liquid subset.
     if once_per("universe", "week", now, markers):
         results.append(run("trader-scanner", ["scan.py", "universe"], 300))
     if once_per("daily_scan", "day", now, markers):
-        results.append(run("trader-scanner", ["scan.py", "daily"], 600))
+        results.append(run("trader-scanner", ["scan.py", "daily", "--limit", "300"], 600))
 
-    # Intraday scan and watchlist-driven news/entry analysis.
-    results.append(run("trader-scanner", ["scan.py", "orb"], 600))
+    # Intraday scan is bounded to avoid repeatedly querying the entire universe.
+    results.append(run(
+        "trader-scanner",
+        ["scan.py", "orb", "--limit", "100", "--max-confirm", "10"],
+        600
+    ))
+
     watchlist = read_json(DATA / "watchlist.json", {})
     hits = watchlist.get("hits", []) if isinstance(watchlist, dict) else []
-    tickers = sorted({str(x.get("symbol", "")).upper() for x in hits
-                      if isinstance(x, dict) and x.get("symbol")})
+    tickers = sorted({
+        str(x.get("symbol", "")).upper() for x in hits
+        if isinstance(x, dict) and x.get("symbol")
+    })
     if tickers:
-        ticker_arg = ",".join(tickers[:40])
-        results.append(run("trader-news", ["news.py", "--tickers", ticker_arg, "--hours", "12"], 180))
-        results.append(run("trader-entry", ["entry.py", "watchlist"], 180))
+        # news.py expects --tickers followed by separate ticker arguments,
+        # not a single comma-separated argument.
+        results.append(run(
+            "trader-news",
+            ["news.py", "--tickers", *tickers[:20], "--hours", "12"],
+            300
+        ))
+        results.append(run(
+            "trader-entry", ["entry.py", "watchlist", "--json"], 300,
+            expected_noop=("0 of ", "waiting", "no-data", "expired")
+        ))
     else:
-        print("trader-news/trader-entry skipped: scanner watchlist has no symbols")
+        print("trader-news/trader-entry skipped: scanner watchlist has no symbols", flush=True)
 
-    # Alerts use the skill's free/delayed quote sources; they are notifications only.
-    results.append(run("trader-alerts", ["alerts.py", "check"], 180))
+    # No alert rules is a valid configuration state, not a runtime failure.
+    alert_rules = read_json(DATA / "alerts.json", {"rules": []})
+    if alert_rules.get("rules"):
+        results.append(run(
+            "trader-alerts", ["alerts.py", "check", "--json"], 180,
+            expected_noop=('"rings": []', '"rings": []')
+        ))
+    else:
+        print("trader-alerts skipped: no user-defined alert rules", flush=True)
 
-    # Congress disclosures once daily.
     if once_per("pelosi", "day", now, markers):
-        results.append(run("trader-pelosi", ["ptr.py", "index", "--member", "pelosi"], 180))
+        results.append(run(
+            "trader-pelosi", ["ptr.py", "index", "--member", "pelosi"], 180
+        ))
 
-    # Earnings analyst requires a valid SEC User-Agent and explicit ticker list.
+    # SEC analyst requires the user's real SEC-compliant contact User-Agent.
     sec_ua = os.environ.get("SEC_USER_AGENT", "").strip()
     analyst_tickers = os.environ.get("TRADER_TICKERS", "").strip()
     if sec_ua and analyst_tickers:
         for ticker in [x.strip().upper() for x in analyst_tickers.split(",") if x.strip()][:10]:
             results.append(run("trader-analyst", ["facts.py", ticker], 180))
     else:
-        print("trader-analyst skipped: SEC_USER_AGENT and TRADER_TICKERS are not configured")
+        print(
+            "trader-analyst skipped: SEC_USER_AGENT and TRADER_TICKERS are not configured",
+            flush=True
+        )
 
-    # Trade-planning chain runs only when a human-created entry plan exists.
-    # It prepares calculations and a display ticket only; no broker action is called.
+    # Planning/sizing only runs on a human-created plan and explicit config.
     entry_file = DATA / "entry.json"
     if entry_file.exists():
-        results.append(run("trader-exit", ["exit.py", "plan", "--write"], 180))
+        results.append(run(
+            "trader-exit", ["exit.py", "plan", "--write"], 180
+        ))
+
     plan_file = DATA / "plan.json"
     config_file = DATA / "config.json"
     if plan_file.exists():
-        results.append(run("trader-timemachine", ["timemachine.py", "run", "--write"], 300))
+        results.append(run(
+            "trader-timemachine", ["timemachine.py", "run", "--write"], 360
+        ))
         if config_file.exists():
             results.append(run("trader-budget", ["size.py", "--write"], 180))
             if (DATA / "orders.json").exists():
                 results.append(run("trader-risk", ["check.py"], 180))
-                # Strictly display-only. Never call approve/result/fill/flatten.
+                # Display only. Never invoke approve/result/fill/flatten/cancel.
                 results.append(run("trader-broker", ["ticket.py", "show"], 90))
         else:
-            print("trader-budget/trader-risk/trader-broker skipped: trader/config.json is not configured")
+            print(
+                "trader-budget/trader-risk/trader-broker skipped: "
+                "trader/config.json needs user-approved risk settings",
+                flush=True
+            )
 
     write_json(MARKERS, markers)
-    summary = {"as_of": datetime.now(timezone.utc).isoformat(),
-               "runs": len(results),
-               "successful": sum(1 for r in results if r["exit_code"] == 0),
-               "failed_or_skipped": sum(1 for r in results if r["exit_code"] != 0),
-               "execution": "disabled_no_broker_orders"}
-    print(json.dumps(summary))
-    return 0
+    counts = {}
+    for r in results:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    summary = {
+        "as_of": datetime.now(timezone.utc).isoformat(),
+        "runs": len(results),
+        "status_counts": counts,
+        "execution": "disabled_no_broker_orders"
+    }
+    print(json.dumps(summary), flush=True)
+    return 0 if all(r["status"] in (
+        "success", "no_signal", "skipped_outside_session"
+    ) for r in results) else 1
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
