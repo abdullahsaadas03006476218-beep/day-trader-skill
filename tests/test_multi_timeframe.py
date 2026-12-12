@@ -1,7 +1,8 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from railway_app.mtf_analysis import (multi_timeframe_analysis, _timeframe_snapshot,\n                                      _load_timeframe_candles)
+from railway_app.mtf_analysis import (multi_timeframe_analysis, _timeframe_snapshot,
+                                      _load_timeframe_candles)
 
 
 class MultiTimeframeTests(unittest.TestCase):
