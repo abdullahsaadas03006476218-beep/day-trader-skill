@@ -1,0 +1,123 @@
+"""Fail-closed multi-timeframe market structure analysis; no order execution."""
+from datetime import datetime, timezone
+from railway_app.analysis import fetch_candles
+from railway_app.risk_gate import broker_readiness_gate, configured_risk_cap_usd
+
+TIMEFRAMES = (("4h", 4 * 60 * 60), ("1h", 60 * 60),
+              ("15m", 15 * 60), ("5m", 5 * 60))
+
+
+def _ema(values, period):
+    alpha = 2.0 / (period + 1)
+    value = values[0]
+    for item in values[1:]:
+        value = alpha * item + (1 - alpha) * value
+    return value
+
+
+def _parse_time(value):
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _timeframe_snapshot(candles, interval_seconds, now):
+    if not isinstance(candles, list) or len(candles) < 60:
+        raise ValueError("At least 60 candles are required per timeframe.")
+    # Exclude the newest candle because it may still be forming.
+    closed = candles[:-1]
+    if len(closed) < 55:
+        raise ValueError("Insufficient closed candle history.")
+    last = closed[-1]
+    stamp = _parse_time(last["time"])
+    age = (now - stamp).total_seconds()
+    if age < -interval_seconds or age > interval_seconds * 3:
+        raise ValueError("Latest closed candle is stale or has an invalid timestamp.")
+    closes = [float(item["close"]) for item in closed]
+    highs = [float(item["high"]) for item in closed]
+    lows = [float(item["low"]) for item in closed]
+    if any(v <= 0 for v in closes + highs + lows):
+        raise ValueError("Candle prices must be positive.")
+    last_close = closes[-1]
+    ema20 = _ema(closes[-20:], 20)
+    ema50 = _ema(closes[-50:], 50)
+    changes = [closes[i] - closes[i - 1] for i in range(1, len(closes))]
+    gains = [max(v, 0.0) for v in changes[-14:]]
+    losses = [max(-v, 0.0) for v in changes[-14:]]
+    avg_gain, avg_loss = sum(gains) / 14, sum(losses) / 14
+    rsi = 100.0 if avg_loss == 0 else 100.0 - 100.0 / (1.0 + avg_gain / avg_loss)
+    tr = []
+    for i in range(len(closed) - 14, len(closed)):
+        previous = closes[i - 1]
+        tr.append(max(highs[i] - lows[i], abs(highs[i] - previous),
+                      abs(lows[i] - previous)))
+    atr = sum(tr) / len(tr)
+    if last_close > ema20 > ema50 and rsi >= 52:
+        bias = "bullish"
+    elif last_close < ema20 < ema50 and rsi <= 48:
+        bias = "bearish"
+    else:
+        bias = "neutral"
+    recent_high = max(highs[-20:])
+    recent_low = min(lows[-20:])
+    return {
+        "bias": bias, "as_of": stamp.isoformat(), "age_seconds": round(age),
+        "close": round(last_close, 5), "ema20": round(ema20, 5),
+        "ema50": round(ema50, 5), "rsi14": round(rsi, 2),
+        "atr14": round(atr, 5), "range_high_20": round(recent_high, 5),
+        "range_low_20": round(recent_low, 5), "closed_candles": len(closed)
+    }
+
+
+def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
+    """Build 4h/1h/15m/5m context and always fail closed on missing evidence."""
+    symbol = str(symbol or "").strip().upper()
+    if symbol not in ("BTCUSD", "XAUUSD"):
+        raise ValueError("Use BTCUSD or XAUUSD.")
+    loader = candle_loader or fetch_candles
+    now = now or datetime.now(timezone.utc)
+    frames, providers, errors = {}, {}, {}
+    for interval, seconds in TIMEFRAMES:
+        try:
+            candles, provider = loader(symbol, interval)
+            frames[interval] = _timeframe_snapshot(candles, seconds, now)
+            providers[interval] = provider
+        except Exception as exc:
+            errors[interval] = str(exc)[:180]
+    biases = [frames[key]["bias"] for key, _ in TIMEFRAMES if key in frames]
+    all_frames = len(frames) == len(TIMEFRAMES)
+    directional = all_frames and frames["4h"]["bias"] in ("bullish", "bearish")
+    aligned = directional and all(frames[key]["bias"] == frames["4h"]["bias"]
+                                   for key in ("1h", "15m", "5m"))
+    direction = frames["4h"]["bias"] if directional else "neutral"
+    setup = "none"
+    if aligned:
+        setup = "watch_only"
+    reasons = []
+    if errors:
+        reasons.append("One or more timeframe feeds failed or returned stale/incomplete data.")
+    if not all_frames:
+        reasons.append("All four timeframes are required before setup evaluation.")
+    elif not aligned:
+        reasons.append("4h, 1h, 15m and 5m directional filters are not fully aligned.")
+    risk_gate = broker_readiness_gate(symbol)
+    reasons.append("Broker quote and contract verification are not available inside this Railway service.")
+    return {
+        "symbol": symbol,
+        "as_of": now.astimezone(timezone.utc).isoformat(),
+        "timeframes": frames,
+        "providers": providers,
+        "timeframe_errors": errors,
+        "alignment": {"complete": all_frames, "direction": direction,
+                      "all_four_aligned": bool(aligned), "observed_biases": biases},
+        "setup": setup,
+        "decision": "NO TRADE" if not aligned or risk_gate["status"] != "PASS FOR MANUAL REVIEW" else "WAIT",
+        "reasons": reasons,
+        "risk_gate": risk_gate,
+        "risk_policy": {"max_planned_loss_usd": configured_risk_cap_usd(),
+                        "hard_ceiling_usd": 0.50, "manual_only": True,
+                        "orders_placed": False, "risk_sizing_permitted": False},
+        "execution": "read_only_analysis_no_orders",
+        "warning": "Public candles are reference data, not verified Exness bid/ask execution quotes. This endpoint never creates an entry, stop, target, lot size or broker order."
+    }
