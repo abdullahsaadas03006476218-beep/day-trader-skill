@@ -70,6 +70,37 @@ def _timeframe_snapshot(candles, interval_seconds, now):
     }
 
 
+def _load_timeframe_candles(symbol, interval, loader):
+    """Yahoo gold has hourly history; aggregate complete UTC 4h bars locally."""
+    if symbol != "XAUUSD" or interval != "4h":
+        return loader(symbol, interval)
+    hourly, provider = loader(symbol, "1h")
+    buckets = {}
+    for candle in hourly:
+        stamp = _parse_time(candle["time"])
+        epoch = int(stamp.timestamp())
+        bucket = epoch - (epoch % (4 * 60 * 60))
+        buckets.setdefault(bucket, []).append(candle)
+    aggregated = []
+    for bucket in sorted(buckets):
+        rows = sorted(buckets[bucket], key=lambda item: _parse_time(item["time"]))
+        stamps = [_parse_time(item["time"]) for item in rows]
+        if len(rows) != 4 or any((stamps[i] - stamps[i-1]).total_seconds() != 3600
+                                 for i in range(1, 4)):
+            continue
+        aggregated.append({
+            "time": datetime.fromtimestamp(bucket, timezone.utc).isoformat(),
+            "open": float(rows[0]["open"]),
+            "high": max(float(item["high"]) for item in rows),
+            "low": min(float(item["low"]) for item in rows),
+            "close": float(rows[-1]["close"]),
+            "volume": sum(float(item.get("volume", 0) or 0) for item in rows)
+        })
+    if len(aggregated) < 60:
+        raise ValueError("Insufficient complete aggregated 4h gold candles.")
+    return aggregated, provider + " (hourly candles aggregated into UTC 4h bars)"
+
+
 def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     """Build 4h/1h/15m/5m context and always fail closed on missing evidence."""
     symbol = str(symbol or "").strip().upper()
@@ -80,7 +111,7 @@ def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     frames, providers, errors = {}, {}, {}
     for interval, seconds in TIMEFRAMES:
         try:
-            candles, provider = loader(symbol, interval)
+            candles, provider = _load_timeframe_candles(symbol, interval, loader)
             frames[interval] = _timeframe_snapshot(candles, seconds, now)
             providers[interval] = provider
         except Exception as exc:
