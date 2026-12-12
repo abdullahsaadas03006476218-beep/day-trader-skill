@@ -53,6 +53,8 @@ class FakeClient:
                     "commission_value": {"amount": "0", "currency": "USD"},
                 },
             }
+        if path.endswith("/account"):
+            return {"account_id": self.account_id, "settings": {"currency": "USD", "leverage": "1:400"}}
         return {
             "account_id": self.account_id,
             "access_point": "https://ap.example.exness.com",
@@ -145,12 +147,16 @@ class ExnessMarketDataTests(unittest.TestCase):
             result = read_market_snapshot(client, "BTCUSD", now=self.now)
         self.assertTrue(result["contract_spec_verified"])
         self.assertTrue(result["fees_verified"])
+        self.assertTrue(result["pnl_rule_verified"])
+        self.assertEqual(result["instrument_conditions"]["account_currency"], "USD")
+        self.assertEqual(result["instrument_conditions"]["pnl_calculation"]["result_currency"], "USD")
         self.assertEqual(result["instrument_conditions"]["price_step"], 0.01)
         self.assertEqual(result["instrument_conditions"]["values"]["contract_size"], "1")
         self.assertEqual(result["instrument_conditions"]["values"]["trade_mode"], "enabled")
         self.assertEqual(result["decision"], "NO TRADE")
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)
         self.assertTrue(client.requests[1][1].endswith("/instruments/BTCUSD/conditions"))
+        self.assertTrue(client.requests[2][1].endswith("/account"))
 
     def test_rejects_unsupported_symbol_before_connecting(self):
         with patch("railway_app.exness_market_data.websocket.create_connection") as connect:
