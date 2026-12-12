@@ -9,6 +9,7 @@ from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
 from railway_app.risk_gate import configured_risk_cap_usd
 from railway_app.backtest import run_backtest
+from railway_app.cost_audit import audit_trade_costs
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -39,7 +40,7 @@ class Handler(BaseHTTPRequestHandler):
                                "skills_total":len(SKILLS),
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSD":"Yahoo Finance reference; Exness must be checked separately"},
-                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout"},
+                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
             return
@@ -61,6 +62,37 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self.respond(503, {"error":"multi_timeframe_data_unavailable","detail":str(exc),
                                    "trade_execution":"disabled"})
+            return
+        if parsed.path == "/cost-audit":
+            q = parse_qs(parsed.query)
+            required = ("symbol", "side", "entry", "stop", "lots", "contract_size",
+                        "spread_cost_usd", "commission_cost_usd",
+                        "slippage_reserve_usd", "financing_reserve_usd")
+            missing = [key for key in required if key not in q]
+            if missing:
+                self.respond(400, {
+                    "error": "missing_required_cost_audit_inputs",
+                    "missing": missing,
+                    "note": "Provide the proposed entry/stop, broker-matched lots/contract size and conservative round-trip USD cost estimates. No defaults are guessed."
+                })
+                return
+            try:
+                result = audit_trade_costs(
+                    symbol=q["symbol"][0], side=q["side"][0],
+                    entry=q["entry"][0], stop=q["stop"][0],
+                    lots=q["lots"][0], contract_size=q["contract_size"][0],
+                    spread_cost_usd=q["spread_cost_usd"][0],
+                    commission_cost_usd=q["commission_cost_usd"][0],
+                    slippage_reserve_usd=q["slippage_reserve_usd"][0],
+                    financing_reserve_usd=q["financing_reserve_usd"][0])
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {"error": str(exc), "decision": "NO TRADE",
+                                   "manual_only": True, "orders_placed": False})
+            except Exception as exc:
+                self.respond(503, {"error": "cost_audit_unavailable",
+                                   "detail": str(exc), "decision": "NO TRADE",
+                                   "manual_only": True, "orders_placed": False})
             return
         if parsed.path == "/backtest":
             q = parse_qs(parsed.query)
