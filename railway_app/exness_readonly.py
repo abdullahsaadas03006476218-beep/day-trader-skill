@@ -110,9 +110,12 @@ class ExnessReadOnlyClient:
         return cls(*(os.environ[name] for name in names))
 
     def _get_json(self, host: str, path: str) -> dict:
+        request_headers = signed_get_headers(self.api_key, self.key, path)
+        request_headers["User-Agent"] = "DayTraderAnalysis/1.0"
+        request_headers["Accept"] = "application/json"
         request = urllib.request.Request(
             host + path,
-            headers=signed_get_headers(self.api_key, self.key, path),
+            headers=request_headers,
             method="GET",
         )
         try:
@@ -127,7 +130,18 @@ class ExnessReadOnlyClient:
                 raise ExnessAPIError("Exness returned an unexpected response shape")
             return payload
         except urllib.error.HTTPError as exc:
-            raise ExnessAPIError(f"Exness returned HTTP {exc.code}") from None
+            # Surface only the stable numeric auth code/name, never raw response data.
+            diagnostic = ""
+            try:
+                error_payload = json.loads(exc.read(16_384).decode("utf-8"))
+                if isinstance(error_payload, dict):
+                    code = error_payload.get("code")
+                    error_name = error_payload.get("error_message")
+                    if isinstance(code, int) and isinstance(error_name, str):
+                        diagnostic = f" (code {code}: {error_name[:80]})"
+            except (UnicodeDecodeError, json.JSONDecodeError, OSError):
+                pass
+            raise ExnessAPIError(f"Exness returned HTTP {exc.code}{diagnostic}") from None
         except urllib.error.URLError:
             raise ExnessAPIError("Could not reach the Exness API host") from None
         except (TimeoutError, OSError):
