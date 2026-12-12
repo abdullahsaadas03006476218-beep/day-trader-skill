@@ -44,6 +44,9 @@ class FakeClient:
                 "volume_max": "200",
                 "volume_step": "0.01",
                 "point_digits": 2,
+                "calc_mode": "forex",
+                "base_currency": "BTC",
+                "quote_currency": "USD",
                 "trade_mode": "enabled",
                 "commission_settings": {
                     "commission_type": "per_lot_per_side",
