@@ -7,7 +7,8 @@ from datetime import datetime, timezone
 from railway_app.analysis import analyze, fetch_candles
 from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
-from railway_app.risk_gate import configured_risk_cap_usd\nfrom railway_app.backtest import run_backtest
+from railway_app.risk_gate import configured_risk_cap_usd
+from railway_app.backtest import run_backtest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
