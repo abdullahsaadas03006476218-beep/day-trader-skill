@@ -4,7 +4,7 @@ from urllib.parse import urlparse, parse_qs
 import json, os
 from pathlib import Path
 from datetime import datetime, timezone
-from railway_app.analysis import analyze
+from railway_app.analysis import analyze, fetch_candles
 from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
 from railway_app.risk_gate import configured_risk_cap_usd\nfrom railway_app.backtest import run_backtest
@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
             symbol = q.get("symbol", ["BTCUSD"])[0].upper()
             interval = q.get("interval", ["5m"])[0]
             try:
-                candles, provider = __import__("railway_app.analysis", fromlist=["fetch_candles"]).fetch_candles(symbol, interval)
+                candles, provider = fetch_candles(symbol, interval)
                 result = run_backtest(
                     candles, symbol=symbol, interval=interval,
                     lots=q["lots"][0], contract_size=q["contract_size"][0],
