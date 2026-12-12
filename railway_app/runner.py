@@ -215,8 +215,11 @@ def main():
             results.append(run(skill, [script, "--help"], 30))
 
     # Run the full offline unit suite once per day; it never calls a broker or market API.
-    if once_per("unit_tests", "day", now, markers):
-        results.append(run_repo_tests())
+    if once_per("unit_tests_v2", "day", now, markers):
+        test_result = run_repo_tests()
+        results.append(test_result)
+        if test_result["status"] != "success":
+            markers.pop("unit_tests_v2", None)
 
     # Refresh the US-listed universe weekly, then scan a bounded liquid subset.
     if once_per("universe", "week", now, markers):
