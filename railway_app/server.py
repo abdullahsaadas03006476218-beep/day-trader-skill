@@ -5,6 +5,7 @@ import json, os
 from pathlib import Path
 from datetime import datetime, timezone
 from railway_app.analysis import analyze
+from railway_app.market_sources import market_intelligence
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -33,11 +34,18 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, {"service":"day-trader-analysis","skills":modules,
                                "skills_present":sum(v["present"] for v in modules.values()),
                                "skills_total":len(SKILLS),
-                               "market_adapters":{"BTCUSD":"binance_spot_btcusdt_public_reference",
-                                                  "XAUUSD":"yahoo_finance_chart",
-                                                  "XAUUSDT":"binance_usdm_tradifi_perpetual"},
+                               "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
+                                                  "XAUUSD":"Yahoo Finance reference; Exness must be checked separately"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":0.50,"manual_only":True}})
+            return
+        if parsed.path == "/market-intelligence":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            try:
+                self.respond(200, market_intelligence(symbol))
+            except ValueError as exc:
+                self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
             return
         if parsed.path == "/analyze":
             q = parse_qs(parsed.query)
