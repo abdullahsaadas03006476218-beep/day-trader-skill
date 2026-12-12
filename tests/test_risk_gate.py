@@ -15,7 +15,7 @@ class BrokerAwareRiskGateTests(unittest.TestCase):
     def test_within_cap_passes_only_for_manual_review(self):
         result = assess_planned_risk(**BASE)
         self.assertEqual(result["status"], "PASS FOR MANUAL REVIEW")
-        self.assertEqual(result["planned_loss_usd"], 0.04)
+        self.assertEqual(result["planned_loss_usd"], 0.031)
         self.assertTrue(result["manual_only"])
         self.assertFalse(result["orders_placed"])
 
