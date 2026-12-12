@@ -115,6 +115,26 @@ def main():
     markers = read_json(MARKERS, {})
     results = []
 
+    # Daily CLI smoke test for every installed skill. This verifies each module
+    # is present and its argument parser loads, even when user data/config means
+    # its live workflow must remain conditional.
+    if once_per("skill_cli_smoke", "day", now, markers):
+        smoke = [
+            ("trader-alerts", "alerts.py"),
+            ("trader-analyst", "facts.py"),
+            ("trader-broker", "ticket.py"),
+            ("trader-budget", "size.py"),
+            ("trader-entry", "entry.py"),
+            ("trader-exit", "exit.py"),
+            ("trader-news", "news.py"),
+            ("trader-pelosi", "ptr.py"),
+            ("trader-risk", "check.py"),
+            ("trader-scanner", "scan.py"),
+            ("trader-timemachine", "timemachine.py"),
+        ]
+        for skill, script in smoke:
+            results.append(run(skill, [script, "--help"], 30))
+
     # Refresh the US-listed universe weekly, then scan a bounded liquid subset.
     if once_per("universe", "week", now, markers):
         results.append(run("trader-scanner", ["scan.py", "universe"], 300))
