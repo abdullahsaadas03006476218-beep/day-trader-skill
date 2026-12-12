@@ -42,7 +42,7 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
         provider = "Binance spot BTCUSDT public klines (BTCUSD reference only)"
     elif symbol == "XAUUSD":
         path = ("/v8/finance/chart/" + YAHOO_SYMBOLS[symbol]
-                + "?interval=" + interval + "&range=5d")
+                + "?interval=" + interval + "&range=" + ("1mo" if interval == "1h" else "5d"))
         payload = None
         last_error = "no response"
         for host in ("query2.finance.yahoo.com", "query1.finance.yahoo.com"):

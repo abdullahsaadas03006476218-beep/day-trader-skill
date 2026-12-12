@@ -1,7 +1,8 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from railway_app.mtf_analysis import multi_timeframe_analysis, _timeframe_snapshot
+from railway_app.mtf_analysis import (multi_timeframe_analysis, _timeframe_snapshot,
+                                      _load_timeframe_candles)
 
 
 class MultiTimeframeTests(unittest.TestCase):
@@ -43,6 +44,25 @@ class MultiTimeframeTests(unittest.TestCase):
         self.assertFalse(result["alignment"]["complete"])
         self.assertEqual(result["decision"], "NO TRADE")
         self.assertIn("5m", result["timeframe_errors"])
+
+    def test_gold_four_hour_bars_are_aggregated_from_complete_hourly_bars(self):
+        start = self.now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=14)
+        hourly = []
+        for i in range(14 * 24):
+            stamp = start + timedelta(hours=i)
+            price = 2000 + i * 0.1
+            hourly.append({"time": stamp.isoformat(), "open": price,
+                           "high": price + 1, "low": price - 1,
+                           "close": price + 0.5, "volume": 2})
+        def hourly_loader(symbol, interval):
+            self.assertEqual(symbol, "XAUUSD")
+            self.assertEqual(interval, "1h")
+            return hourly, "mock Yahoo hourly"
+        bars, provider = _load_timeframe_candles("XAUUSD", "4h", hourly_loader)
+        self.assertGreaterEqual(len(bars), 60)
+        self.assertEqual(bars[0]["high"], max(row["high"] for row in hourly[:4]))
+        self.assertEqual(bars[0]["low"], min(row["low"] for row in hourly[:4]))
+        self.assertIn("aggregated into UTC 4h bars", provider)
 
     def test_unknown_symbol_rejected(self):
         with self.assertRaises(ValueError):
