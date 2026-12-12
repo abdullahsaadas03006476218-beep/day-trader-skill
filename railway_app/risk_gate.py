@@ -6,8 +6,35 @@ broker quote, including explicit cost reserves. Public reference prices alone
 are not sufficient.
 """
 import math
+import os
 
-MAX_PLANNED_LOSS_USD = 0.50
+HARD_MAX_PLANNED_LOSS_USD = 0.50
+
+
+def configured_risk_cap_usd():
+    """Return configured cap, clamped so it can never exceed $0.50."""
+    raw = os.environ.get("TRADER_MAX_LOSS_PER_TRADE_USD", "0.50")
+    try:
+        configured = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError("TRADER_MAX_LOSS_PER_TRADE_USD must be numeric")
+    if not math.isfinite(configured) or configured <= 0:
+        raise ValueError("TRADER_MAX_LOSS_PER_TRADE_USD must be positive and finite")
+    return min(configured, HARD_MAX_PLANNED_LOSS_USD)
+
+
+def broker_readiness_gate(symbol):
+    """Analysis cannot pass without independently verified broker data."""
+    return {
+        "symbol": str(symbol or "").strip().upper(),
+        "status": "NO TRADE",
+        "reason": "Exness bid/ask quote and instrument contract specification are not connected and verified.",
+        "broker_quote_verified": False,
+        "contract_spec_verified": False,
+        "max_planned_loss_usd": configured_risk_cap_usd(),
+        "manual_only": True,
+        "orders_placed": False,
+    }
 
 
 def _positive_number(value, name):
@@ -46,6 +73,10 @@ def assess_planned_risk(*, symbol, side, entry, stop, lots, contract_size,
     side = str(side or "").strip().upper()
     if not symbol or side not in ("BUY", "SELL"):
         return {"status": "NO TRADE", "reason": "A symbol and BUY/SELL side are required."}
+    try:
+        risk_cap = configured_risk_cap_usd()
+    except ValueError as exc:
+        return {"status": "NO TRADE", "reason": str(exc)}
     if not broker_quote_verified:
         return {"status": "NO TRADE", "reason": "A current broker bid/ask quote is not verified."}
     if not contract_spec_verified:
@@ -79,17 +110,17 @@ def assess_planned_risk(*, symbol, side, entry, stop, lots, contract_size,
     result = {
         "symbol": symbol,
         "side": side,
-        "status": "PASS FOR MANUAL REVIEW" if planned_loss <= MAX_PLANNED_LOSS_USD else "NO TRADE",
+        "status": "PASS FOR MANUAL REVIEW" if planned_loss <= risk_cap else "NO TRADE",
         "price_risk_usd": round(price_risk, 6),
         "cost_reserves_usd": {k: round(v, 6) for k, v in costs.items()},
         "total_cost_reserve_usd": round(total_costs, 6),
         "planned_loss_usd": round(planned_loss, 6),
-        "max_planned_loss_usd": MAX_PLANNED_LOSS_USD,
+        "max_planned_loss_usd": risk_cap,
         "manual_only": True,
         "orders_placed": False,
     }
-    if planned_loss > MAX_PLANNED_LOSS_USD:
-        result["reason"] = "Price risk plus all cost reserves exceeds the $0.50 hard cap."
+    if planned_loss > risk_cap:
+        result["reason"] = "Price risk plus all cost reserves exceeds the configured hard risk cap."
     else:
         result["reason"] = "Risk is within the cap; this is not a trade recommendation or broker order."
     return result
