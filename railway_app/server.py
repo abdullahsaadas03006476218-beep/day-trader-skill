@@ -11,6 +11,7 @@ from railway_app.risk_gate import configured_risk_cap_usd
 from railway_app.backtest import run_backtest
 from railway_app.cost_audit import audit_trade_costs
 from railway_app.data_quality import assess_public_feed_quality
+from railway_app.broker_readiness import broker_readiness_diagnostics
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -58,6 +59,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(503, {"error": "public_feed_quality_unavailable",
                                    "detail": str(exc)[:180], "trade_decision": "NO TRADE",
                                    "trade_execution": "disabled"})
+            return
+        if parsed.path == "/broker-readiness":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            try:
+                self.respond(200, broker_readiness_diagnostics(symbol))
+            except ValueError as exc:
+                self.respond(400, {"error": str(exc), "decision": "NO TRADE",
+                                   "trade_execution": "disabled", "orders_placed": False})
+            except Exception:
+                self.respond(503, {"error": "broker_readiness_unavailable",
+                                   "decision": "NO TRADE", "trade_execution": "disabled",
+                                   "orders_placed": False})
             return
         if parsed.path == "/market-intelligence":
             q = parse_qs(parsed.query)
