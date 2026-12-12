@@ -19,7 +19,7 @@ STATE.mkdir(parents=True, exist_ok=True)
 LOG = STATE / "scheduled-runs.jsonl"
 MARKERS = STATE / "schedule-markers.json"
 PY = sys.executable
-TIMEOUT = int(os.environ.get("SKILL_TIMEOUT_SECONDS", "240"))
+TIMEOUT = int(os.environ.get("SKILL_TIMEOUT_SECONDS", "300"))
 
 
 def read_json(path, default):
@@ -185,8 +185,8 @@ def main():
     # Intraday scan is bounded to avoid repeatedly querying the entire universe.
     results.append(run(
         "trader-scanner",
-        ["scan.py", "orb", "--limit", "100", "--max-confirm", "10"],
-        600
+        ["scan.py", "orb", "--limit", "60", "--max-confirm", "8"],
+        420
     ))
 
     watchlist = read_json(DATA / "watchlist.json", {})
@@ -200,16 +200,16 @@ def main():
         # not a single comma-separated argument.
         results.append(run(
             "trader-news",
-            ["news.py", "--tickers", *tickers[:12], "--hours", "12", "--json", "--no-sec"],
-            240
+            ["news.py", "--tickers", *tickers[:6], "--hours", "12", "--json", "--no-sec"],
+            360
         ))
-        # Entry polling is capped to the eight highest-ranked scanner hits.
+        # Entry polling is capped to the five highest-ranked scanner hits to bound serial Yahoo requests.
         entry_watch = DATA / "state" / "entry-watchlist.json"
-        write_json(entry_watch, {"hits": hits[:8]})
+        write_json(entry_watch, {"hits": hits[:5]})
         results.append(run(
             "trader-entry",
             ["entry.py", "watchlist", "--watchlist", "trader/state/entry-watchlist.json"],
-            180
+            240
         ))
     else:
         print("trader-news/trader-entry skipped: scanner watchlist has no symbols", flush=True)
