@@ -52,6 +52,19 @@ def _ws_url(base_url, path):
     return "wss://" + base_url.split("://", 1)[1] + path
 
 
+def _resolve_access_point(client):
+    cached = getattr(client, "_market_access_point", None)
+    if cached:
+        return cached
+    path = f"/v1/trading/access-point?account_id={client.account_id}"
+    discovery = client._get_json(client.gateway, path)
+    if discovery.get("account_id") not in (None, client.account_id):
+        raise ExnessMarketDataError("Exness discovery returned a different account ID")
+    access_point = validate_base_url(discovery.get("access_point"))
+    client._market_access_point = access_point
+    return access_point
+
+
 def read_instrument_conditions(client, symbol):
     symbol = str(symbol or "").strip().upper()
     if symbol not in SUPPORTED:
@@ -60,26 +73,26 @@ def read_instrument_conditions(client, symbol):
         f"/v1/configuration/accounts/{client.account_id}/"
         f"instruments/{symbol}/conditions"
     )
-    payload = client._get_json(client._access_point_for_market_data(), path)
+    payload = client._get_json(_resolve_access_point(client), path)
     if str(payload.get("instrument", "")).upper() != symbol:
         raise ExnessMarketDataError("Exness returned conditions for a different instrument")
 
     conditions = {key: payload[key] for key in CONDITION_FIELDS if key in payload}
     digits = conditions.get("point_digits")
-    if isinstance(digits, int) and not isinstance(digits, bool) and 0 <= digits <= 10:
-        conditions["price_step"] = 10 ** (-digits)
-    else:
-        conditions["price_step"] = None
-
-    required = (
+    price_step = (
+        10 ** (-digits)
+        if isinstance(digits, int) and not isinstance(digits, bool) and 0 <= digits <= 10
+        else None
+    )
+    contract_verified = (
         _positive_number(conditions.get("contract_size")) is not None
         and _positive_number(conditions.get("volume_min")) is not None
         and _positive_number(conditions.get("volume_step")) is not None
-        and conditions.get("price_step") is not None
+        and price_step is not None
         and conditions.get("trade_mode") in ("enabled", "trading_disabled")
     )
     commission = conditions.get("commission_settings")
-    commission_available = (
+    fees_verified = (
         isinstance(commission, dict)
         and isinstance(commission.get("commission_type"), str)
         and isinstance(commission.get("commission_value"), dict)
@@ -87,10 +100,11 @@ def read_instrument_conditions(client, symbol):
     return {
         "source": "Exness account instrument-conditions REST endpoint",
         "retrieved_at": datetime.now(timezone.utc).isoformat(),
-        "instrument": conditions,
-        "contract_spec_verified": bool(required),
-        "commission_settings_available": bool(commission_available),
-        "fees_verified": bool(commission_available),
+        "values": conditions,
+        "price_step": price_step,
+        "contract_spec_verified": bool(contract_verified),
+        "commission_settings_available": bool(fees_verified),
+        "fees_verified": bool(fees_verified),
     }
 
 
@@ -99,13 +113,7 @@ def read_live_tick(client, symbol, timeout=8.0, now=None):
     if symbol not in SUPPORTED:
         raise ValueError("Use BTCUSD or XAUUSD.")
     timeout = min(max(float(timeout), 2.0), 12.0)
-
-    discovery_path = f"/v1/trading/access-point?account_id={client.account_id}"
-    discovery = client._get_json(client.gateway, discovery_path)
-    access_point = validate_base_url(discovery.get("access_point"))
-    if discovery.get("account_id") not in (None, client.account_id):
-        raise ExnessMarketDataError("Exness discovery returned a different account ID")
-    client._market_access_point = access_point
+    access_point = _resolve_access_point(client)
 
     path = f"/v1/server-events/accounts/{client.account_id}/ws/ticks"
     headers = signed_get_headers(client.api_key, client.key, path)
@@ -193,48 +201,10 @@ def read_market_snapshot(client, symbol, timeout=8.0, now=None):
     symbol = str(symbol or "").strip().upper()
     if symbol not in SUPPORTED:
         raise ValueError("Use BTCUSD or XAUUSD.")
-    discovery_path = f"/v1/trading/access-point?account_id={client.account_id}"
-    discovery = client._get_json(client.gateway, discovery_path)
-    access_point = validate_base_url(discovery.get("access_point"))
-    if discovery.get("account_id") not in (None, client.account_id):
-        raise ExnessMarketDataError("Exness discovery returned a different account ID")
-    client._market_access_point = access_point
-    conditions_path = (
-        f"/v1/configuration/accounts/{client.account_id}/"
-        f"instruments/{symbol}/conditions"
-    )
-    raw_conditions = client._get_json(access_point, conditions_path)
-    if str(raw_conditions.get("instrument", "")).upper() != symbol:
-        raise ExnessMarketDataError("Exness returned conditions for a different instrument")
-
-    conditions = {key: raw_conditions[key] for key in CONDITION_FIELDS if key in raw_conditions}
-    digits = conditions.get("point_digits")
-    price_step = 10 ** (-digits) if isinstance(digits, int) and not isinstance(digits, bool) and 0 <= digits <= 10 else None
-    contract_verified = (
-        _positive_number(conditions.get("contract_size")) is not None
-        and _positive_number(conditions.get("volume_min")) is not None
-        and _positive_number(conditions.get("volume_step")) is not None
-        and price_step is not None
-        and conditions.get("trade_mode") in ("enabled", "trading_disabled")
-    )
-    commission = conditions.get("commission_settings")
-    fees_verified = (
-        isinstance(commission, dict)
-        and isinstance(commission.get("commission_type"), str)
-        and isinstance(commission.get("commission_value"), dict)
-    )
-
+    conditions = read_instrument_conditions(client, symbol)
     tick = read_live_tick(client, symbol, timeout=timeout, now=now)
-    tick["instrument_conditions"] = {
-        "source": "Exness account instrument-conditions REST endpoint",
-        "retrieved_at": datetime.now(timezone.utc).isoformat(),
-        "values": conditions,
-        "price_step": price_step,
-        "contract_spec_verified": bool(contract_verified),
-        "commission_settings_available": bool(fees_verified),
-        "fees_verified": bool(fees_verified),
-    }
-    tick["contract_spec_verified"] = bool(contract_verified)
-    tick["fees_verified"] = bool(fees_verified)
+    tick["instrument_conditions"] = conditions
+    tick["contract_spec_verified"] = conditions["contract_spec_verified"]
+    tick["fees_verified"] = conditions["fees_verified"]
     tick["decision"] = "NO TRADE"
     return tick
