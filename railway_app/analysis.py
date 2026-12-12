@@ -2,6 +2,8 @@
 import json
 import urllib.parse
 import urllib.request
+import urllib.error
+import time
 from datetime import datetime, timezone
 
 YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X"}
@@ -14,11 +16,31 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
     candles = []
     provider = None
     if symbol == "XAUUSD":
-        url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
-               + YAHOO_SYMBOLS[symbol] + "?interval=" + interval + "&range=5d")
-        req = urllib.request.Request(url, headers=req_headers)
-        with urllib.request.urlopen(req, timeout=15) as response:
-            payload = json.loads(response.read().decode())
+        path = ("/v8/finance/chart/" + YAHOO_SYMBOLS[symbol]
+                + "?interval=" + interval + "&range=5d")
+        payload = None
+        last_error = "no response"
+        # Yahoo has two chart hosts; try both and retry transient failures once.
+        for host in ("query2.finance.yahoo.com", "query1.finance.yahoo.com"):
+            url = "https://" + host + path
+            for attempt in range(2):
+                req = urllib.request.Request(url, headers=req_headers)
+                try:
+                    with urllib.request.urlopen(req, timeout=20) as response:
+                        payload = json.loads(response.read().decode())
+                    break
+                except urllib.error.HTTPError as exc:
+                    last_error = "Yahoo HTTP %s" % exc.code
+                    if exc.code != 429 and exc.code < 500:
+                        break
+                except (urllib.error.URLError, OSError, ValueError) as exc:
+                    last_error = str(getattr(exc, "reason", exc))
+                if attempt == 0:
+                    time.sleep(1)
+            if payload is not None:
+                break
+        if payload is None:
+            raise RuntimeError("Yahoo chart feed unavailable: " + last_error)
         result = payload["chart"]["result"][0]
         quote = result["indicators"]["quote"][0]
         for i, stamp in enumerate(result.get("timestamp", [])):
