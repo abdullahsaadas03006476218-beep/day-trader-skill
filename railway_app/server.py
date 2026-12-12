@@ -10,6 +10,7 @@ from railway_app.market_sources import market_intelligence
 from railway_app.risk_gate import configured_risk_cap_usd
 from railway_app.backtest import run_backtest
 from railway_app.cost_audit import audit_trade_costs
+from railway_app.data_quality import assess_public_feed_quality
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -43,6 +44,20 @@ class Handler(BaseHTTPRequestHandler):
                                "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
+            return
+        if parsed.path == "/data-quality":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            try:
+                payload = market_intelligence(symbol)
+                self.respond(200, assess_public_feed_quality(symbol, payload))
+            except ValueError as exc:
+                self.respond(400, {"error": str(exc), "trade_decision": "NO TRADE",
+                                   "trade_execution": "disabled"})
+            except Exception as exc:
+                self.respond(503, {"error": "public_feed_quality_unavailable",
+                                   "detail": str(exc)[:180], "trade_decision": "NO TRADE",
+                                   "trade_execution": "disabled"})
             return
         if parsed.path == "/market-intelligence":
             q = parse_qs(parsed.query)
