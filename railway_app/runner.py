@@ -51,6 +51,20 @@ def run(skill, args, timeout=TIMEOUT, expected_noop=None):
         # Several skills use exit 1 for an ordinary no-signal/no-trigger result.
         if code == 1 and expected_noop and any(token in combined for token in expected_noop):
             status = "no_signal"
+        if skill == "trader-news" and code == 1:
+            try:
+                payload = json.loads(stdout)
+                status = "no_signal" if not payload.get("items") and not payload.get("notes") else "failed"
+            except Exception:
+                status = "failed"
+        if skill == "trader-alerts" and code == 1:
+            try:
+                payload = json.loads(stdout)
+                status = "no_signal" if not payload.get("rings") and not payload.get("errors") else "failed"
+            except Exception:
+                status = "failed"
+        if skill == "trader-entry" and code == 1:
+            status = "no_signal" if "0 of " in stdout and "error:" not in stdout.lower() else "failed"
         # ORB is intentionally polled every 15m; closed-market / pre-open
         # messages are expected outside the NYSE opening-range window.
         if skill == "trader-scanner" and args[0] == "scan.py" and args[1] == "orb":
@@ -79,9 +93,12 @@ def run(skill, args, timeout=TIMEOUT, expected_noop=None):
         }
     with LOG.open("a") as f:
         f.write(json.dumps(result) + "\n")
-    print(json.dumps({k: result[k] for k in (
+    summary = {k: result[k] for k in (
         "skill", "command", "exit_code", "status", "started_at", "finished_at"
-    )}), flush=True)
+    )}
+    if result["status"] in ("failed", "timeout"):
+        summary["diagnostic"] = (result.get("stderr") or result.get("stdout") or "")[-1500:]
+    print(json.dumps(summary), flush=True)
     return result
 
 
@@ -122,12 +139,16 @@ def main():
         # not a single comma-separated argument.
         results.append(run(
             "trader-news",
-            ["news.py", "--tickers", *tickers[:20], "--hours", "12"],
-            300
+            ["news.py", "--tickers", *tickers[:12], "--hours", "12", "--json"],
+            240
         ))
+        # Entry polling is capped to the eight highest-ranked scanner hits.
+        entry_watch = DATA / "state" / "entry-watchlist.json"
+        write_json(entry_watch, {"hits": hits[:8]})
         results.append(run(
-            "trader-entry", ["entry.py", "watchlist"], 300,
-            expected_noop=("0 of ", "waiting", "no-data", "expired")
+            "trader-entry",
+            ["entry.py", "watchlist", "--watchlist", "trader/state/entry-watchlist.json"],
+            180
         ))
     else:
         print("trader-news/trader-entry skipped: scanner watchlist has no symbols", flush=True)
@@ -136,8 +157,7 @@ def main():
     alert_rules = read_json(DATA / "alerts.json", {"rules": []})
     if alert_rules.get("rules"):
         results.append(run(
-            "trader-alerts", ["alerts.py", "check", "--json"], 180,
-            expected_noop=('"rings": []', '"rings": []')
+            "trader-alerts", ["alerts.py", "check", "--json"], 180
         ))
     else:
         print("trader-alerts skipped: no user-defined alert rules", flush=True)
