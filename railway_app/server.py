@@ -6,6 +6,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from railway_app.analysis import analyze
 from railway_app.market_sources import market_intelligence
+from railway_app.risk_gate import configured_risk_cap_usd
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -37,7 +38,7 @@ class Handler(BaseHTTPRequestHandler):
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSD":"Yahoo Finance reference; Exness must be checked separately"},
                                "trade_execution":"disabled",
-                               "risk_policy":{"max_planned_loss_usd":0.50,"manual_only":True}})
+                               "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
             return
         if parsed.path == "/market-intelligence":
             q = parse_qs(parsed.query)
