@@ -4,6 +4,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 import time
+from railway_app.risk_gate import broker_readiness_gate, configured_risk_cap_usd
 from datetime import datetime, timezone
 
 YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X"}
@@ -142,7 +143,8 @@ def analyze(symbol="XAUUSD", interval="15m"):
         }[bias],
         "candles_used": len(candles),
         "execution": "analysis_only_no_orders",
-        "risk_policy": {"max_planned_loss_usd": 0.50, "manual_only": True,
+        "risk_gate": broker_readiness_gate(symbol),
+        "risk_policy": {"max_planned_loss_usd": configured_risk_cap_usd(), "manual_only": True,
                         "risk_sizing_permitted": False,
                         "note": "No order ticket is generated; broker contract value and all costs must be verified first."},
         "warning": PUBLIC_FEED_WARNING if is_btc else

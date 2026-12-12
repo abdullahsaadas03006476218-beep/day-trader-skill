@@ -1,4 +1,6 @@
 import unittest
+import os
+from unittest.mock import patch
 
 from railway_app.risk_gate import assess_planned_risk
 
@@ -48,6 +50,30 @@ class BrokerAwareRiskGateTests(unittest.TestCase):
     def test_sell_direction_and_costs_are_supported(self):
         result = assess_planned_risk(**dict(BASE, side="SELL", entry=100.0, stop=101.0))
         self.assertEqual(result["status"], "PASS FOR MANUAL REVIEW")
+
+    def test_configured_cap_cannot_exceed_hard_ceiling(self):
+        from railway_app.risk_gate import configured_risk_cap_usd
+        with patch.dict(os.environ, {"TRADER_MAX_LOSS_PER_TRADE_USD": "25"}):
+            self.assertEqual(configured_risk_cap_usd(), 0.50)
+
+    def test_configured_cap_can_be_tighter(self):
+        from railway_app.risk_gate import configured_risk_cap_usd
+        with patch.dict(os.environ, {"TRADER_MAX_LOSS_PER_TRADE_USD": "0.20"}):
+            self.assertEqual(configured_risk_cap_usd(), 0.20)
+
+    def test_invalid_configured_cap_fails_closed(self):
+        result = assess_planned_risk(**BASE)
+        with patch.dict(os.environ, {"TRADER_MAX_LOSS_PER_TRADE_USD": "NaN"}):
+            result = assess_planned_risk(**BASE)
+        self.assertEqual(result["status"], "NO TRADE")
+
+    def test_market_analysis_readiness_blocks_without_broker_verification(self):
+        from railway_app.risk_gate import broker_readiness_gate
+        result = broker_readiness_gate("XAUUSD")
+        self.assertEqual(result["status"], "NO TRADE")
+        self.assertFalse(result["broker_quote_verified"])
+        self.assertFalse(result["contract_spec_verified"])
+        self.assertFalse(result["orders_placed"])
 
     def test_unknown_side_is_rejected(self):
         result = assess_planned_risk(**dict(BASE, side="HOLD"))
