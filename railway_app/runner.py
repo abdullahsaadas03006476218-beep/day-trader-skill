@@ -130,7 +130,7 @@ def run_repo_tests(timeout=600):
             "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat()
         }
     with LOG.open("a") as f:
-        f.write(json.dumps(result) + "\\n")
+        f.write(json.dumps(result) + "\n")
     summary = {k: result[k] for k in (
         "skill", "command", "exit_code", "status", "started_at", "finished_at"
     )}
@@ -214,7 +214,11 @@ def main():
         for skill, script in smoke:
             results.append(run(skill, [script, "--help"], 30))
 
-    # Run the full offline unit suite once per day; it never calls a broker or market API.\n    if once_per("unit_tests", "day", now, markers):\n        results.append(run_repo_tests())\n\n    # Refresh the US-listed universe weekly, then scan a bounded liquid subset.
+    # Run the full offline unit suite once per day; it never calls a broker or market API.
+    if once_per("unit_tests", "day", now, markers):
+        results.append(run_repo_tests())
+
+    # Refresh the US-listed universe weekly, then scan a bounded liquid subset.
     if once_per("universe", "week", now, markers):
         results.append(run("trader-scanner", ["scan.py", "universe"], 300))
     if once_per("daily_scan", "day", now, markers):
