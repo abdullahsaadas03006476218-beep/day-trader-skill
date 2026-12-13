@@ -77,6 +77,8 @@ def run_walk_forward(candles, *, symbol, interval, lots, contract_size,
     total_pnl = sum(item["out_of_sample"].get("net_pnl_usd", 0.0) for item in results)
     total_wins = sum(item["out_of_sample"].get("wins", 0) for item in results)
     total_losses = sum(item["out_of_sample"].get("losses", 0) for item in results)
+    gross_profit = sum(item["out_of_sample"].get("gross_profit_usd", 0.0) for item in results)
+    gross_loss = sum(item["out_of_sample"].get("gross_loss_usd", 0.0) for item in results)
     return {
         "status": "WALK_FORWARD_RESEARCH_COMPLETE",
         "simulation_mode": "HYPOTHETICAL_STRATEGY_PERFORMANCE_WITH_SEPARATE_LIVE_RISK_GATE",
@@ -87,7 +89,12 @@ def run_walk_forward(candles, *, symbol, interval, lots, contract_size,
         "aggregate_out_of_sample": {
             "trades": total_trades, "wins": total_wins, "losses": total_losses,
             "net_pnl_usd": round(total_pnl, 6),
+            "gross_profit_usd": round(gross_profit, 6),
+            "gross_loss_usd": round(gross_loss, 6),
+            "profit_factor": round(gross_profit / gross_loss, 4) if gross_loss else (None if not gross_profit else "infinite"),
+            "expectancy_usd_per_trade": round(total_pnl / total_trades, 6) if total_trades else 0.0,
             "win_rate_pct": round(100.0 * total_wins / total_trades, 2) if total_trades else 0.0,
+            "sample_size_warning": "Small sample; do not treat win rate as calibrated." if total_trades < 30 else None,
         },
         "selection_policy": "No best-fold, parameter optimization, or in-sample selection.",
         "limitations": [

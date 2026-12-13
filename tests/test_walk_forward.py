@@ -43,6 +43,20 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
 
+    def test_aggregate_oos_reports_combined_profit_factor_and_expectancy(self):
+        with patch("railway_app.walk_forward.run_backtest", side_effect=self.fake_backtest):
+            result = run_walk_forward(
+                self.candles(), symbol="EURUSD", interval="1h", lots=0.01,
+                contract_size=100000, min_lots=0.01, folds=4,
+                max_loss_usd=0.50,
+            )
+        aggregate = result["aggregate_out_of_sample"]
+        self.assertEqual(aggregate["gross_profit_usd"], 0.0)
+        self.assertEqual(aggregate["gross_loss_usd"], 0.0)
+        self.assertIsNone(aggregate["profit_factor"])
+        self.assertAlmostEqual(aggregate["expectancy_usd_per_trade"], -0.05)
+        self.assertEqual(aggregate["trades"], 8)
+
     def test_rejects_insufficient_history(self):
         with self.assertRaises(ValueError):
             run_walk_forward(self.candles(120), symbol="EURUSD", interval="1h",

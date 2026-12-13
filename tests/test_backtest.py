@@ -49,6 +49,19 @@ class BacktestTests(unittest.TestCase):
                 + diagnostic["sell_signals"]
             )
 
+    def test_win_rate_interval_is_reported_with_small_sample_warning(self):
+        result = run_backtest(self.candles(), **self.params())
+        for segment in ("train", "out_of_sample"):
+            stats = result[segment]
+            interval = stats["win_rate_95_ci_pct"]
+            self.assertIsNotNone(interval)
+            self.assertLessEqual(interval["lower_pct"], stats["win_rate_pct"])
+            self.assertGreaterEqual(interval["upper_pct"], stats["win_rate_pct"])
+            self.assertEqual(interval["method"], "95% Wilson score interval")
+            self.assertIn("serial dependence", interval["assumption"])
+            if stats["trades"] < 30:
+                self.assertIsNotNone(stats["sample_size_warning"])
+
     def test_signal_diagnostics_explain_zero_trade_segments(self):
         result = run_backtest(self.candles(), **self.params())
         for segment in ("train", "out_of_sample"):
