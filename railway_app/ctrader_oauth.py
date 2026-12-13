@@ -140,7 +140,7 @@ def save_tokens(tokens, path, encryption_key):
     _atomic_write(path, encrypted)
 
 
-def token_store_status(path, encryption_key):
+def token_status(path, encryption_key):
     target = Path(path)
     if not target.exists():
         return {"oauth_authorized": False, "token_store_configured": bool(encryption_key)}
