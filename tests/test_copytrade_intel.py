@@ -21,30 +21,41 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
                 "timestamp": now.isoformat(), "entry": entry,
                 "stop_loss": stop, "take_profit": target}
 
-    def test_provider_with_strong_verified_history_is_eligible(self):
+    def test_provider_claims_are_never_source_verification(self):
         result = assess_provider(self.provider())
-        self.assertTrue(result["metrics_passed"])
-        self.assertEqual(result["verification_status"], "not_independently_verified")
-        self.assertGreaterEqual(result["score"], 65)
+        self.assertTrue(result["quantitative_eligible"])
+        self.assertFalse(result["source_verified"])
+        self.assertEqual(result["verification_status"], "UNVERIFIED")
 
     def test_martingale_provider_is_rejected(self):
         result = assess_provider(self.provider(martingale=True))
-        self.assertFalse(result["metrics_passed"])
+        self.assertFalse(result["quantitative_eligible"])
         self.assertTrue(any("Martingale" in reason for reason in result["reasons"]))
 
     def test_short_history_and_high_drawdown_are_rejected(self):
         result = assess_provider(self.provider(track_record_days=30, max_drawdown_pct=30))
-        self.assertFalse(result["metrics_passed"])
+        self.assertFalse(result["quantitative_eligible"])
 
-    def test_two_eligible_fresh_providers_agree(self):
+    def test_unverified_provider_claims_cannot_create_consensus(self):
         now = datetime.now(timezone.utc)
         result = evaluate_copy_consensus({
             "providers": [self.provider("p1"), self.provider("p2")],
             "signals": [self.signal("p1", now), self.signal("p2", now)],
         }, now=now)
         self.assertEqual(result["decision"], "WAIT")
+        self.assertIsNone(result["candidate_direction"])
+        self.assertEqual(result["independently_verified_provider_count"], 0)
+        self.assertEqual(result["copy_signal_status"], "UNVERIFIED_WAIT")
+
+    def test_trusted_adapter_attestation_is_required_for_consensus(self):
+        now = datetime.now(timezone.utc)
+        result = evaluate_copy_consensus({
+            "providers": [self.provider("p1"), self.provider("p2")],
+            "signals": [self.signal("p1", now), self.signal("p2", now)],
+        }, now=now, verified_provider_ids={"p1", "p2"})
+        self.assertEqual(result["decision"], "WAIT")
         self.assertEqual(result["candidate_direction"], "BUY")
-        self.assertEqual(result["consensus"]["provider_count"], 2)
+        self.assertEqual(result["independently_verified_provider_count"], 2)
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
         self.assertEqual(result["exness_access"], "not_used")
@@ -55,7 +66,7 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
         result = evaluate_copy_consensus({
             "providers": [self.provider("p1"), self.provider("p2")],
             "signals": [self.signal("p1", old), self.signal("p2", now)],
-        }, now=now)
+        }, now=now, verified_provider_ids={"p1", "p2"})
         self.assertEqual(result["decision"], "WAIT")
 
     def test_conflicting_consensus_returns_wait(self):
@@ -64,7 +75,7 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
             "providers": [self.provider("p1"), self.provider("p2"), self.provider("p3"), self.provider("p4")],
             "signals": [self.signal("p1", now, "BUY"), self.signal("p2", now, "BUY"),
                         self.signal("p3", now, "SELL"), self.signal("p4", now, "SELL")],
-        }, now=now)
+        }, now=now, verified_provider_ids={"p1", "p2", "p3", "p4"})
         self.assertEqual(result["decision"], "WAIT")
         self.assertIsNone(result["candidate_direction"])
 
@@ -75,7 +86,7 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
         result = evaluate_copy_consensus({
             "providers": [self.provider("p1"), self.provider("p2")],
             "signals": [bad, self.signal("p2", now)],
-        }, now=now)
+        }, now=now, verified_provider_ids={"p1", "p2"})
         self.assertEqual(result["decision"], "WAIT")
 
     def test_invalid_payload_is_rejected(self):

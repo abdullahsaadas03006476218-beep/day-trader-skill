@@ -31,7 +31,7 @@ def _timestamp(value):
 
 
 def assess_provider(provider):
-    """Score a provider only when independently supplied performance facts pass gates."""
+    """Check submitted metrics, but never treat provider claims as source verification."""
     if not isinstance(provider, dict):
         raise ValueError("each provider must be an object")
     required = ("provider_id", "verified_live", "track_record_days", "closed_trades",
@@ -40,7 +40,9 @@ def assess_provider(provider):
     missing = [key for key in required if key not in provider]
     if missing:
         return {"provider_id": str(provider.get("provider_id", "unknown")),
-                "metrics_passed": False, "verification_status": "not_independently_verified", "score": 0, "reasons": ["Missing fields: " + ", ".join(missing)]}
+                "metrics_passed": False, "quantitative_eligible": False,
+                "source_verified": False, "verification_status": "UNVERIFIED",
+                "score": 0, "reasons": ["Missing fields: " + ", ".join(missing)]}
     pid = str(provider["provider_id"]).strip()
     if not pid:
         raise ValueError("provider_id cannot be empty")
@@ -52,7 +54,7 @@ def assess_provider(provider):
     avg_r = _number(provider["avg_r_multiple"], "avg_r_multiple")
     risk = _number(provider["max_risk_per_trade_pct"], "max_risk_per_trade_pct")
     if provider["verified_live"] is not True:
-        reasons.append("Live track record is not independently verified.")
+        reasons.append("Live account status is not evidenced.")
     if days < MIN_TRACK_RECORD_DAYS:
         reasons.append("Track record is shorter than 90 days.")
     if trades < MIN_CLOSED_TRADES:
@@ -80,17 +82,27 @@ def assess_provider(provider):
         score += min(10, max(0, (days - 90) / 30))
         score += min(10, max(0, (trades - 100) / 50))
         score = round(min(100, score), 2)
-    eligible = not reasons and score >= MIN_PROVIDER_SCORE
-    if not eligible and not reasons:
+    quantitative_eligible = not reasons and score >= MIN_PROVIDER_SCORE
+    if not quantitative_eligible and not reasons:
         reasons.append("Provider score is below the eligibility threshold.")
-    return {"provider_id": pid, "metrics_passed": eligible, "verification_status": "not_independently_verified", "score": score, "reasons": reasons,
-            "metrics": {"track_record_days": days, "closed_trades": int(trades),
-                        "profit_factor": pf, "max_drawdown_pct": dd,
-                        "avg_r_multiple": avg_r, "max_risk_per_trade_pct": risk}}
+    # Crucial: verified_live and every performance figure above are payload claims.
+    # Only a trusted platform adapter may attest an ID via verified_provider_ids.
+    return {
+        "provider_id": pid,
+        "metrics_passed": quantitative_eligible,
+        "quantitative_eligible": quantitative_eligible,
+        "source_verified": False,
+        "verification_status": "UNVERIFIED",
+        "score": score,
+        "reasons": reasons + ["Platform identity, live-account status and raw history are not independently verified."],
+        "metrics": {"track_record_days": days, "closed_trades": int(trades),
+                    "profit_factor": pf, "max_drawdown_pct": dd,
+                    "avg_r_multiple": avg_r, "max_risk_per_trade_pct": risk},
+    }
 
 
-def evaluate_copy_consensus(payload, now=None):
-    """Evaluate supplied provider stats and recent signals; never sends or copies orders."""
+def evaluate_copy_consensus(payload, now=None, verified_provider_ids=None):
+    """Evaluate claims and fresh signals; consensus requires trusted adapter attestation."""
     if not isinstance(payload, dict):
         raise ValueError("request body must be a JSON object")
     providers = payload.get("providers", [])
@@ -100,7 +112,12 @@ def evaluate_copy_consensus(payload, now=None):
     if len(providers) > 100 or len(signals) > 500:
         raise ValueError("request exceeds provider or signal limit")
     assessed = [assess_provider(item) for item in providers]
-    eligible = {item["provider_id"]: item for item in assessed if item["metrics_passed"]}
+    trusted_ids = {str(item).strip() for item in (verified_provider_ids or set()) if str(item).strip()}
+    by_id = {item["provider_id"]: item for item in assessed}
+    eligible = {
+        pid: item for pid, item in by_id.items()
+        if item["quantitative_eligible"] and pid in trusted_ids
+    }
     clock = now or datetime.now(timezone.utc)
     if clock.tzinfo is None:
         raise ValueError("now must be timezone-aware")
@@ -114,7 +131,7 @@ def evaluate_copy_consensus(payload, now=None):
         symbol = str(signal.get("symbol", "")).upper().strip()
         side = str(signal.get("side", "")).upper().strip()
         if pid not in eligible:
-            rejected.append("Signal from an ineligible or unknown provider was ignored.")
+            rejected.append("Signal from an unverified, ineligible or unknown provider was ignored.")
             continue
         if not symbol or side not in ("BUY", "SELL"):
             rejected.append("Signal with invalid symbol or side was ignored.")
@@ -149,9 +166,11 @@ def evaluate_copy_consensus(payload, now=None):
             rejected.append("Signal below 1.5 reward-to-risk was ignored.")
             continue
         key = (symbol, side)
-        groups.setdefault(key, {})[pid] = {"provider_id": pid, "entry": entry,
-                                           "stop_loss": stop, "take_profit": target,
-                                           "reward_to_risk": round(rr, 3), "age_seconds": round(age, 1)}
+        groups.setdefault(key, {})[pid] = {
+            "provider_id": pid, "entry": entry, "stop_loss": stop,
+            "take_profit": target, "reward_to_risk": round(rr, 3),
+            "age_seconds": round(age, 1),
+        }
     ranked = sorted(
         [{"symbol": key[0], "side": key[1], "provider_count": len(items),
           "providers": list(items.values()),
@@ -165,15 +184,21 @@ def evaluate_copy_consensus(payload, now=None):
                           and item["provider_count"] >= MIN_CONSENSUS_PROVIDERS for item in ranked)
         if not conflicting:
             candidate_direction = winner["side"]
-        reason = ("Conflicting provider directions." if conflicting else
-                  "Provider consensus is only a research candidate. Platform identity and performance are not independently verified by a live adapter.")
+        reason = "Conflicting independently verified provider directions." if conflicting else (
+            "Verified provider consensus is a research candidate only; broker compatibility and risk checks remain separate.")
     else:
-        reason = "Insufficient fresh agreement from at least two metrics-qualified providers."
-    return {"decision": "WAIT", "candidate_direction": candidate_direction,
-            "copy_signal_status": "RESEARCH_ONLY_SOURCE_NOT_VERIFIED",
-            "consensus": winner, "provider_assessments": assessed,
-            "rejected_signal_reasons": rejected[:30],
-            "minimum_consensus_providers": MIN_CONSENSUS_PROVIDERS,
-            "signal_execution": "disabled", "trade_execution": "disabled",
-            "orders_placed": False, "exness_access": "not_used",
-            "warning": reason + " No copy signal is approved; historical performance is not a win probability."}
+        reason = "No consensus: fewer than two independently verified, metrics-qualified providers agree."
+    return {
+        "decision": "WAIT",
+        "candidate_direction": candidate_direction,
+        "copy_signal_status": "RESEARCH_ONLY" if candidate_direction else "UNVERIFIED_WAIT",
+        "quantitatively_eligible_provider_count": sum(1 for item in assessed if item["quantitative_eligible"]),
+        "independently_verified_provider_count": len(eligible),
+        "consensus": winner,
+        "provider_assessments": assessed,
+        "rejected_signal_reasons": rejected[:30],
+        "minimum_consensus_providers": MIN_CONSENSUS_PROVIDERS,
+        "signal_execution": "disabled", "trade_execution": "disabled",
+        "orders_placed": False, "exness_access": "not_used",
+        "warning": reason + " No order is approved; historical performance is not a win probability.",
+    }
