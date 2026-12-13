@@ -1,0 +1,67 @@
+import json
+import threading
+import unittest
+from datetime import datetime, timedelta, timezone
+from http.server import HTTPServer
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import urlopen
+
+from railway_app.server import Handler
+
+
+class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = HTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base_url = "http://127.0.0.1:%s" % cls.server.server_port
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def test_insufficient_exness_history_reports_actual_count_and_range(self):
+        start = datetime.now(timezone.utc) - timedelta(days=30)
+        candles = []
+        for index in range(83):
+            stamp = (start + timedelta(hours=index)).isoformat()
+            candles.append({
+                "time": stamp,
+                "bid": {"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5},
+                "ask": {"open": 100.1, "high": 101.1, "low": 99.1, "close": 100.6},
+            })
+        market = {
+            "candles": candles,
+            "count": len(candles),
+            "complete_request": True,
+        }
+        url = (self.base_url + "/backtest?source=exness&symbol=BTCUSD&interval=1h"
+               "&days=30&lots=0.01&contract_size=1&commission_cost_usd=0"
+               "&slippage_reserve_usd=0&financing_reserve_usd=0")
+        with patch("railway_app.server.ExnessReadOnlyClient.from_env", return_value=object()), patch(
+            "railway_app.server.read_historical_candles", return_value=market
+        ), patch("railway_app.server.run_backtest") as run_backtest:
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(url, timeout=3)
+        self.assertEqual(caught.exception.code, 400)
+        result = json.loads(caught.exception.read().decode())
+        self.assertEqual(result["status"], "INSUFFICIENT_HISTORICAL_CANDLES")
+        self.assertEqual(result["source_candles"], 83)
+        self.assertEqual(result["required_candles"], 160)
+        self.assertEqual(result["shortfall"], 77)
+        self.assertEqual(result["requested_days"], 30)
+        self.assertEqual(result["source_timeframe"], "H1")
+        self.assertEqual(result["oldest_candle_time"], candles[0]["time"])
+        self.assertEqual(result["latest_candle_time"], candles[-1]["time"])
+        self.assertTrue(result["complete_request"])
+        self.assertEqual(result["trade_execution"], "disabled")
+        self.assertFalse(result["orders_placed"])
+        run_backtest.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

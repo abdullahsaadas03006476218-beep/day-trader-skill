@@ -325,6 +325,32 @@ class Handler(BaseHTTPRequestHandler):
                                                      end.isoformat(), price_type="both",
                                                      max_total_candles=5000)
                     broker_candles = market["candles"]
+                    if len(broker_candles) < 160:
+                        candle_times = [
+                            candle.get("time") for candle in broker_candles
+                            if isinstance(candle, dict) and isinstance(candle.get("time"), str)
+                        ]
+                        self.respond(400, {
+                            "status": "INSUFFICIENT_HISTORICAL_CANDLES",
+                            "error": "At least 160 candles are required for warmup and holdout.",
+                            "symbol": symbol,
+                            "interval": interval,
+                            "source_timeframe": timeframe,
+                            "requested_days": days,
+                            "requested_from": start.isoformat(),
+                            "requested_to_exclusive": end.isoformat(),
+                            "source_candles": len(broker_candles),
+                            "required_candles": 160,
+                            "shortfall": 160 - len(broker_candles),
+                            "oldest_candle_time": candle_times[0] if candle_times else None,
+                            "latest_candle_time": candle_times[-1] if candle_times else None,
+                            "complete_request": bool(market.get("complete_request")),
+                            "decision": "NO TRADE",
+                            "trade_execution": "disabled",
+                            "orders_placed": False,
+                            "credentials_exposed": False,
+                        })
+                        return
                     mid_candles = [{"time":c["time"],
                         **{field:(float(c["bid"][field])+float(c["ask"][field]))/2
                            for field in ("open","high","low","close")}}
