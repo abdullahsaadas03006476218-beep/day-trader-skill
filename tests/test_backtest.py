@@ -58,6 +58,11 @@ class BacktestTests(unittest.TestCase):
             self.assertIn("buy_signals", diagnostic)
             self.assertIn("sell_signals", diagnostic)
             self.assertIn("risk_limit_rejections", diagnostic)
+            rejection_risk = diagnostic["risk_rejection_planned_loss_usd"]
+            self.assertEqual(rejection_risk["rejections"], diagnostic["risk_limit_rejections"])
+            if rejection_risk["rejections"]:
+                self.assertGreater(rejection_risk["minimum"], 0.50)
+                self.assertGreaterEqual(rejection_risk["maximum"], rejection_risk["minimum"])
             self.assertIn("eligible_entries", diagnostic)
             self.assertEqual(diagnostic["executed_trades"], result[segment]["trades"])
 
