@@ -48,8 +48,8 @@ class PublicFeedQualityTests(unittest.TestCase):
         self.assertEqual(result["trade_decision"], "NO TRADE")
 
     def test_unsupported_symbol_rejected(self):
-        with self.assertRaisesRegex(ValueError, "BTCUSD or XAUUSD"):
-            assess_public_feed_quality("EURUSD", {})
+        with self.assertRaisesRegex(ValueError, "Use BTCUSD"):
+            assess_public_feed_quality("USDCAD", {})
 
 
 if __name__ == "__main__":
