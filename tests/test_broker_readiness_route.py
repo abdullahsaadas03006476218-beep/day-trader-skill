@@ -23,7 +23,7 @@ class BrokerReadinessRouteTests(unittest.TestCase):
         cls.thread.join(timeout=2)
 
     def test_supported_symbols_return_no_trade_until_verified(self):
-        for symbol in ("BTCUSD", "XAUUSD"):
+        for symbol in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
             with urlopen(self.base_url + "/broker-readiness?symbol=" + symbol, timeout=3) as response:
                 result = json.loads(response.read().decode())
                 self.assertEqual(response.status, 200)
@@ -34,7 +34,7 @@ class BrokerReadinessRouteTests(unittest.TestCase):
 
     def test_unsupported_symbol_returns_400_and_no_trade(self):
         with self.assertRaises(HTTPError) as caught:
-            urlopen(self.base_url + "/broker-readiness?symbol=EURUSD", timeout=3)
+            urlopen(self.base_url + "/broker-readiness?symbol=USDCAD", timeout=3)
         self.assertEqual(caught.exception.code, 400)
         result = json.loads(caught.exception.read().decode())
         self.assertEqual(result["decision"], "NO TRADE")

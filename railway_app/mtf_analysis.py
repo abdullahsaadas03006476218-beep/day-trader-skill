@@ -72,7 +72,7 @@ def _timeframe_snapshot(candles, interval_seconds, now):
 
 def _load_timeframe_candles(symbol, interval, loader):
     """Yahoo gold has hourly history; aggregate complete UTC 4h bars locally."""
-    if symbol != "XAUUSD" or interval != "4h":
+    if symbol == "BTCUSD" or interval != "4h":
         return loader(symbol, interval)
     hourly, provider = loader(symbol, "1h")
     buckets = {}
@@ -104,8 +104,8 @@ def _load_timeframe_candles(symbol, interval, loader):
 def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     """Build 4h/1h/15m/5m context and always fail closed on missing evidence."""
     symbol = str(symbol or "").strip().upper()
-    if symbol not in ("BTCUSD", "XAUUSD"):
-        raise ValueError("Use BTCUSD or XAUUSD.")
+    if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
+        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     loader = candle_loader or fetch_candles
     now = now or datetime.now(timezone.utc)
     frames, providers, errors = {}, {}, {}

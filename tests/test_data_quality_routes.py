@@ -74,7 +74,7 @@ class DataQualityRouteTests(unittest.TestCase):
     def test_unsupported_symbol_returns_bad_request(self):
         with patch("railway_app.server.market_intelligence", return_value={}):
             with self.assertRaises(HTTPError) as caught:
-                self.get_json("/data-quality?symbol=EURUSD")
+                self.get_json("/data-quality?symbol=USDCAD")
         self.assertEqual(caught.exception.code, 400)
         result = json.loads(caught.exception.read().decode())
         self.assertEqual(result["trade_decision"], "NO TRADE")

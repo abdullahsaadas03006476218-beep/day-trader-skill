@@ -7,7 +7,7 @@ import time
 from railway_app.risk_gate import broker_readiness_gate, configured_risk_cap_usd
 from datetime import datetime, timezone
 
-YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X"}
+YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X", "GBPJPY": "GBPJPY=X"}
 BINANCE_INTERVALS = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"}
 PUBLIC_FEED_WARNING = (
     "Public reference data is not an Exness quote. Bid/ask, spread, execution price, "
@@ -40,9 +40,12 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
                 "close": float(row[4]), "volume": float(row[5])
             })
         provider = "Binance spot BTCUSDT public klines (BTCUSD reference only)"
-    elif symbol == "XAUUSD":
+    elif symbol in YAHOO_SYMBOLS:
+        yahoo_interval = "60m" if interval == "1h" else interval
+        if yahoo_interval not in ("1m", "2m", "5m", "15m", "30m", "60m", "1d"):
+            raise ValueError("Yahoo reference feed does not support this interval.")
         path = ("/v8/finance/chart/" + YAHOO_SYMBOLS[symbol]
-                + "?interval=" + interval + "&range=" + ("1mo" if interval == "1h" else "5d"))
+                + "?interval=" + yahoo_interval + "&range=" + ("1mo" if yahoo_interval == "60m" else "5d"))
         payload = None
         last_error = "no response"
         for host in ("query2.finance.yahoo.com", "query1.finance.yahoo.com"):
@@ -73,7 +76,7 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
                 candles.append({"time": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
                                 "open": float(vals[0]), "high": float(vals[1]),
                                 "low": float(vals[2]), "close": float(vals[3])})
-        provider = "Yahoo Finance chart feed (XAUUSD spot reference)"
+        provider = "Yahoo Finance chart feed (" + symbol + " public reference)"
     elif symbol == "XAUUSDT":
         params = urllib.parse.urlencode({
             "pair": "XAUUSDT", "contractType": "TRADIFI_PERPETUAL",
@@ -91,7 +94,7 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
             })
         provider = "Binance USD-M Futures TRADIFI_PERPETUAL continuous klines"
     else:
-        raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD or XAUUSDT.")
+        raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, EURUSD, USDJPY, GBPJPY or XAUUSDT.")
     if len(candles) < 55:
         raise RuntimeError("Insufficient candle history from the selected market-data provider.")
     return candles, provider
@@ -148,5 +151,5 @@ def analyze(symbol="XAUUSD", interval="15m"):
                         "risk_sizing_permitted": False,
                         "note": "No order ticket is generated; broker contract value and all costs must be verified first."},
         "warning": PUBLIC_FEED_WARNING if is_btc else
-            "Perpetual futures differ from broker spot/CFD gold; weekend pricing, funding, basis and liquidity may differ. " + PUBLIC_FEED_WARNING
+            "Yahoo FX/gold reference candles are not Exness executable quotes; weekend closures, spreads, financing, contract sizes and currency conversion can differ. " + PUBLIC_FEED_WARNING
     }

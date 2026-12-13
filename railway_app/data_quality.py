@@ -8,8 +8,8 @@ MIN_BTC_SPOT_SOURCES = 2
 
 def assess_public_feed_quality(symbol, payload):
     symbol = str(symbol or "").strip().upper()
-    if symbol not in ("BTCUSD", "XAUUSD"):
-        raise ValueError("Use BTCUSD or XAUUSD.")
+    if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
+        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     if not isinstance(payload, dict) or payload.get("symbol") != symbol:
         return {
             "symbol": symbol,
@@ -21,14 +21,14 @@ def assess_public_feed_quality(symbol, payload):
             "trade_execution": "disabled",
         }
 
-    if symbol == "XAUUSD":
+    if symbol != "BTCUSD":
         return {
             "symbol": symbol,
             "quality": "LIMITED_REFERENCE",
             "usable_for_reference_context": bool(payload.get("available_reference")),
             "trade_decision": "NO TRADE",
             "reasons": [
-                "Only a single public gold reference adapter is available; independent cross-source validation is absent.",
+                "Only a single public Yahoo reference adapter is available; independent cross-source validation is absent.",
                 "Public reference data is not a verified Exness bid/ask quote.",
             ],
             "broker_quote_verified": False,

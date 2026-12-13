@@ -43,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
                                "skills_present":sum(v["present"] for v in modules.values()),
                                "skills_total":len(modules),
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
-                                                  "XAUUSD":"Yahoo Finance reference; Exness must be checked separately"},
+                                                  "XAUUSD":"Yahoo Finance reference + Exness account-scoped quote/conditions", "EURUSD":"Yahoo Finance reference + Exness account-scoped quote/conditions", "USDJPY":"Yahoo Finance reference + Exness account-scoped quote/conditions", "GBPJPY":"Yahoo Finance reference + Exness account-scoped quote/conditions"},
                                "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
