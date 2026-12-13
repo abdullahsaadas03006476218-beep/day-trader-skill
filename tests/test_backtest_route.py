@@ -138,6 +138,10 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
             self.assertFalse(profile["risk_budget_verified"])
             self.assertEqual(profile["swap_unit_status"], "UNVERIFIED_UNDOCUMENTED")
             self.assertEqual(len(profile["risk_feasibility_stress"]), 3)
+            fixed = profile["fixed_signal_combined_cost_sensitivity"]
+            self.assertTrue(fixed["candidate_set_is_identical_across_all_scenarios"])
+            self.assertEqual(len(fixed["summary"]), 30)
+            self.assertEqual(fixed["decision"], "NO TRADE")
             for stress in profile["risk_feasibility_stress"]:
                 self.assertTrue(stress["sensitivity_only"])
                 self.assertTrue(stress["not_a_bound_or_guarantee"])
