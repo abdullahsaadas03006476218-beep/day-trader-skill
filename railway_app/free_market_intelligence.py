@@ -150,6 +150,16 @@ def free_source_coverage():
                    "minimum_independent_sources": 2, "maximum_mid_dispersion_pct": 0.50},
         "forex": {"status": "daily_reference_only", "provider": "European Central Bank",
                   "pairs": sorted(ECB_PAIRS), "live_intraday": False},
+        "historical_crypto": {
+            "status": "cross_venue_reference_bars",
+            "symbols": ["BTCUSD", "ETHUSD"],
+            "venues": ["Binance spot", "Coinbase Exchange spot", "Kraken spot"],
+            "intervals": ["1m", "5m", "15m", "1h", "4h", "1d"],
+            "minimum_common_closed_bars": 60,
+            "maximum_bars": 300,
+            "maximum_close_dispersion_pct": 0.50,
+            "note": "4h bars use Binance and Kraken; Coinbase has no native 4h candle interval.",
+        },
         "equities_etfs_futures_options_commodities": {
             "status": "no_verified_universal_free_live_feed",
             "policy": "Use existing source-specific research adapters only; mark unavailable where no verified free feed exists."},
