@@ -20,7 +20,7 @@ ASSET_CLASSES: dict[str, dict[str, Any]] = {
 
 PROVIDER_CANDIDATES: dict[str, dict[str, Any]] = {
     "twelve_data": {"role": "broad_market_candidate", "asset_classes": ["equities", "etfs", "forex", "crypto"], "status": "not_connected"},
-    "finnhub": {"role": "market_fundamentals_news_candidate", "asset_classes": ["equities", "forex", "crypto"], "status": "not_connected"},
+    "finnhub": {"role": "equities_quote_candidate", "asset_classes": ["equities"], "status": "not_connected"},
     "databento": {"role": "institutional_venue_data_candidate", "asset_classes": ["equities", "futures", "options", "indices"], "status": "not_connected"},
     "cme_market_data": {"role": "official_exchange_data_candidate", "asset_classes": ["futures", "options", "indices"], "status": "not_connected"},
     "fred_alfred": {"role": "macro_and_rates_reference", "asset_classes": ["rates_bonds", "forex", "equities", "commodities"], "status": "not_connected"},
