@@ -14,6 +14,7 @@ from railway_app.data_quality import assess_public_feed_quality
 from railway_app.broker_readiness import broker_readiness_diagnostics
 from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
 from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, read_live_tick, read_historical_candles, ExnessMarketDataError
+from railway_app.exness_mtf import build_exness_candle_loader
 from railway_app.currency_conversion import convert_jpy_to_usd
 from railway_app.execution_costs import build_execution_cost_profile
 from railway_app.swap_schedule import audit_swap_schedule
@@ -309,16 +310,17 @@ class Handler(BaseHTTPRequestHandler):
             q = parse_qs(parsed.query)
             symbol = q.get("symbol", ["BTCUSD"])[0].upper()
             try:
-                analysis = multi_timeframe_analysis(symbol)
-                # The signal-quality endpoint must obtain a fresh, account-scoped
-                # Exness quote and exact instrument conditions itself. Public
-                # reference candles alone can never satisfy broker verification.
+                # Signal decisions must use Exness account-scoped bid/ask candles,
+                # never public proxy candles. The same read-only client is used for
+                # the independent live quote and exact contract checks.
+                client = ExnessReadOnlyClient.from_env()
+                analysis = multi_timeframe_analysis(
+                    symbol, candle_loader=build_exness_candle_loader(client)
+                )
                 broker_snapshot = None
                 broker_snapshot_error = None
                 try:
-                    broker_snapshot = read_market_snapshot(
-                        ExnessReadOnlyClient.from_env(), symbol
-                    )
+                    broker_snapshot = read_market_snapshot(client, symbol)
                 except (ExnessAPIError, ExnessMarketDataError, ValueError):
                     broker_snapshot_error = "Fresh Exness quote or instrument conditions unavailable."
                 quote_verified = bool(
@@ -378,7 +380,11 @@ class Handler(BaseHTTPRequestHandler):
             q = parse_qs(parsed.query)
             symbol = q.get("symbol", ["BTCUSD"])[0].upper()
             try:
-                self.respond(200, multi_timeframe_analysis(symbol))
+                client = ExnessReadOnlyClient.from_env()
+                analysis = multi_timeframe_analysis(
+                    symbol, candle_loader=build_exness_candle_loader(client)
+                )
+                self.respond(200, analysis)
             except ValueError as exc:
                 self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
             except Exception as exc:
