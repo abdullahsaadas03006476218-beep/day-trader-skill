@@ -16,6 +16,9 @@ class OptionalSourceOutageTests(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertTrue(optional_source_unavailable("trader-analyst", "HTTP %s for SEC" % code))
 
+    def test_sec_timeout_is_an_optional_source_outage(self):
+        self.assertTrue(optional_source_unavailable("trader-analyst", "Timed out"))
+
     def test_sec_not_found_is_not_silently_ignored(self):
         self.assertFalse(optional_source_unavailable("trader-analyst", "HTTP 404 for SEC"))
 
