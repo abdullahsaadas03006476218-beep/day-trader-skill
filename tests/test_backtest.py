@@ -29,6 +29,10 @@ class BacktestTests(unittest.TestCase):
         self.assertIn("out_of_sample", result)
         self.assertEqual(result["split"]["method"], "chronological_no_shuffle")
         self.assertFalse(result["execution"]["orders_placed"])
+        self.assertEqual(result["research_status"], "RESEARCH_ONLY")
+        self.assertEqual(result["decision"], "NO TRADE")
+        self.assertFalse(result["broker_quote_verified"])
+        self.assertEqual(result["trade_execution"], "disabled")
         self.assertLessEqual(result["assumptions"]["max_planned_loss_usd"], 0.50)
 
     def test_hard_cap_clamps_user_value(self):
@@ -47,9 +51,12 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "chronological"):
             run_backtest(rows, **self.params())
 
-    def test_unsupported_symbol_rejected(self):
-        with self.assertRaisesRegex(ValueError, "BTCUSD or XAUUSD"):
-            run_backtest(self.candles(), **dict(self.params(), symbol="ETHUSD"))
+    def test_eurusd_supported_and_jpy_pairs_require_conversion(self):
+        result = run_backtest(self.candles(), **dict(self.params(), symbol="EURUSD"))
+        self.assertEqual(result["symbol"], "EURUSD")
+        for symbol in ("USDJPY", "GBPJPY", "ETHUSD"):
+            with self.assertRaisesRegex(ValueError, "historical USDJPY conversion"):
+                run_backtest(self.candles(), **dict(self.params(), symbol=symbol))
 
     def test_invalid_ohlc_rejected(self):
         rows = self.candles()

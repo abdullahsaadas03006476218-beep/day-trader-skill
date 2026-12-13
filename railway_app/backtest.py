@@ -145,8 +145,8 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                  max_hold_bars=24):
     """Chronological 70/30 holdout; costs are USD per completed round trip."""
     symbol = str(symbol or "").strip().upper()
-    if symbol not in ("BTCUSD", "XAUUSD"):
-        raise ValueError("Use BTCUSD or XAUUSD.")
+    if symbol not in ("BTCUSD", "XAUUSD", "EURUSD"):
+        raise ValueError("Use BTCUSD, XAUUSD or EURUSD. JPY pairs require historical USDJPY conversion first.")
     if not isinstance(candles, list) or len(candles) < 160:
         raise ValueError("At least 160 candles are required for warmup and holdout.")
     lots = _number(lots, "lots")
@@ -195,6 +195,10 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         max_hold_bars=max_hold_bars)
     return {
         "symbol": symbol, "interval": interval, "data_candles": len(normalized),
+        "research_status": "RESEARCH_ONLY",
+        "decision": "NO TRADE",
+        "broker_quote_verified": False,
+        "trade_execution": "disabled",
         "split": {"train_fraction": train_fraction, "train_end_index": split,
                   "test_start_index": split, "method": "chronological_no_shuffle"},
         "assumptions": {
