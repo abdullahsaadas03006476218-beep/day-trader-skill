@@ -204,7 +204,7 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["historical_reference"]["source_count"], 3)
         self.assertEqual(result["source_candles"], 210)
         self.assertEqual(result["decision"], "NO TRADE")
-        self.assertFalse(result["orders_placed"])
+        self.assertFalse(result["execution"]["orders_placed"])
         self.assertEqual(result["trade_execution"], "disabled")
 
     def test_free_crypto_backtest_blocks_degraded_history(self):
