@@ -4,6 +4,7 @@ Scores are evidence points, not probabilities or win-rate estimates. This module
 never authorizes broker execution; missing broker verification always means WAIT.
 """
 from datetime import datetime, timezone
+import math
 
 REQUIRED_FRAMES = ("4h", "1h", "15m", "5m")
 MAX_CANDLE_AGE_SECONDS = {"4h": 4 * 60 * 60 * 3, "1h": 60 * 60 * 3,
@@ -63,14 +64,14 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
             reasons.append(key + " trend or RSI confirmation is weak/overextended.")
 
     if reasons:
-        return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence, direction)
+        return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence)
 
     if not broker_quote_verified:
         reasons.append("A fresh Exness bid/ask quote has not been verified by this signal request.")
     if not contract_spec_verified:
         reasons.append("The exact Exness contract specification has not been verified by this signal request.")
     if not broker_quote_verified or not contract_spec_verified:
-        return _wait("BROKER_VERIFICATION_REQUIRED", reasons, points, evidence, direction)
+        return _wait("BROKER_VERIFICATION_REQUIRED", reasons, points, evidence, direction, frames)
 
     # This layer deliberately remains a candidate filter, not an order generator.
     return {
@@ -80,6 +81,8 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
         "evidence_score": points,
         "score_is_probability": False,
         "score_note": "Evidence points only; not a calibrated win probability or accuracy estimate.",
+        "candidate_signal": "BUY" if direction == "bullish" else "SELL",
+        "reference_levels": _reference_levels(direction, frames),
         "evidence": evidence,
         "reasons": ["Broker verification passed, but this endpoint does not generate executable entries or orders."],
         "trade_execution": "disabled",
@@ -87,10 +90,39 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
     }
 
 
-def _wait(status, reasons, points, evidence=None, direction=None):
+def _reference_levels(direction, frames):
+    """Indicative levels from the latest closed public-reference 5m candle only."""
+    if direction not in ("bullish", "bearish") or not isinstance(frames, dict):
+        return None
+    frame = frames.get("5m") or {}
+    try:
+        entry, atr = float(frame["close"]), float(frame["atr14"])
+        if not (entry > 0 and atr > 0 and math.isfinite(entry) and math.isfinite(atr)):
+            return None
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    distance = atr * 1.5
+    sign = 1.0 if direction == "bullish" else -1.0
+    return {
+        "candidate": direction.upper(),
+        "entry_reference": round(entry, 8),
+        "stop_loss_reference": round(entry - sign * distance, 8),
+        "take_profit_reference": round(entry + sign * distance * 1.5, 8),
+        "risk_reward": 1.5,
+        "method": "latest closed 5m reference close; 1.5x ATR stop; 1.5R target",
+        "source": "public_reference_candles",
+        "as_of": frame.get("as_of"),
+        "status": "RESEARCH_ONLY_NOT_EXECUTABLE",
+        "warning": "Not an Exness quote or executable price. Verify current broker bid/ask, contract size, spread, fees and slippage independently before any decision."
+    }
+
+def _wait(status, reasons, points, evidence=None, direction=None, frames=None):
+    candidate = direction.upper() if direction in ("bullish", "bearish") else None
     return {
         "signal": "WAIT",
-        "candidate_direction": direction.upper() if direction in ("bullish", "bearish") else None,
+        "candidate_direction": candidate,
+        "candidate_signal": ("BUY" if direction == "bullish" else "SELL") if candidate else "WAIT",
+        "reference_levels": _reference_levels(direction, frames or {}),
         "quality_status": status,
         "evidence_score": points,
         "score_is_probability": False,

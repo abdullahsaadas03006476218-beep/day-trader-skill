@@ -21,6 +21,11 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(result["evidence_score"], 70)
         self.assertFalse(result["score_is_probability"])
         self.assertFalse(result["orders_placed"])
+        self.assertEqual(result["candidate_signal"], "BUY")
+        self.assertEqual(result["reference_levels"]["entry_reference"], 110.0)
+        self.assertEqual(result["reference_levels"]["stop_loss_reference"], 107.75)
+        self.assertEqual(result["reference_levels"]["take_profit_reference"], 113.375)
+        self.assertEqual(result["reference_levels"]["status"], "RESEARCH_ONLY_NOT_EXECUTABLE")
 
     def test_conflicting_timeframe_fails_closed(self):
         self.frames["5m"]["bias"] = "bearish"
@@ -33,6 +38,8 @@ class SignalQualityTests(unittest.TestCase):
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["quality_status"], "QUALITY_FILTER_FAILED")
         self.assertTrue(any("stale" in reason for reason in result["reasons"]))
+        self.assertEqual(result["candidate_signal"], "WAIT")
+        self.assertIsNone(result["reference_levels"])
 
     def test_bearish_structure_supported(self):
         stamp = (self.now - timedelta(minutes=5)).isoformat()
@@ -42,6 +49,10 @@ class SignalQualityTests(unittest.TestCase):
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["candidate_direction"], "BEARISH")
         self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["candidate_signal"], "SELL")
+        self.assertEqual(result["reference_levels"]["entry_reference"], 90.0)
+        self.assertEqual(result["reference_levels"]["stop_loss_reference"], 92.25)
+        self.assertEqual(result["reference_levels"]["take_profit_reference"], 86.625)
 
     def test_score_never_claims_probability(self):
         result = grade_signal_quality(self.payload, self.now,

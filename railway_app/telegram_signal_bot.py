@@ -22,24 +22,25 @@ def parse_chat_allowlist(value):
 
 def format_signal_message(symbol, result):
     signal = str(result.get("signal", "WAIT")).upper()
-    candidate = result.get("candidate_direction")
+    candidate = result.get("candidate_signal") or result.get("candidate_direction")
     status = result.get("quality_status", "UNKNOWN")
     score = result.get("evidence_score")
     reasons = result.get("reasons") or []
     lines = ["%s - %s" % (symbol, signal)]
     if candidate:
-        lines.append("Directional bias: %s (observation only)" % candidate)
+        candidate = {"BULLISH": "BUY", "BEARISH": "SELL"}.get(str(candidate).upper(), str(candidate).upper())
+        lines.append("Candidate: %s (research-only; not an approved trade)" % candidate)
+    levels = result.get("reference_levels") or {}
+    if levels:
+        lines.append("Reference Entry: %s | SL: %s | TP: %s" % (
+            levels.get("entry_reference"), levels.get("stop_loss_reference"),
+            levels.get("take_profit_reference")))
+        lines.append("Indicative R:R: %s | %s" % (
+            levels.get("risk_reward"), levels.get("status", "research-only")))
     lines.append("Quality: %s" % status)
     if score is not None:
         lines.append("Evidence points: %s (not win probability)" % score)
-    broker = result.get("broker_verification") or {}
-    quote = broker.get("quote") or {}
-    if quote:
-        lines.append("Exness bid/ask: %s / %s | spread: %s" % (
-            quote.get("bid"), quote.get("ask"), quote.get("spread")))
-        lines.append("Quote age: %ss | quote verified: %s | contract verified: %s" % (
-            quote.get("age_seconds"), broker.get("quote_verified"),
-            broker.get("contract_spec_verified")))
+    lines.append("Broker / Exness: NOT ACCESSED by this signal scan.")
     frames = result.get("timeframes") or {}
     if frames:
         lines.append("MTF: " + " | ".join(
@@ -47,8 +48,10 @@ def format_signal_message(symbol, result):
             for frame in ("4h", "1h", "15m", "5m")))
     if reasons:
         lines.append("Checks: " + "; ".join(str(x) for x in reasons[:3]))
-    lines.extend(["Entry/SL/TP: NOT APPROVED (cost and risk gates required).",
-                  "Execution: DISABLED | Exness orders: NONE"])
+    if not levels:
+        lines.append("Reference Entry/SL/TP: unavailable - insufficient aligned reference data.")
+    lines.extend(["Public-reference prices only; not Exness prices. Broker was not accessed.",
+                  "Execution: DISABLED | Broker orders: NONE"])
     return "\n".join(lines)
 
 
@@ -95,7 +98,7 @@ class TelegramSignalBot:
         signal = self._local_json("signal-quality", symbol, timeout=55)
         market = self._local_json("market-intelligence", symbol, timeout=25)
         copytrade = self._local_json("copytrade/status", symbol, timeout=15)
-        broker = self._local_json("broker-readiness", symbol, timeout=15)
+        # Deliberately do not call broker-readiness: this scan must not access Exness.
         data_quality = assess_public_feed_quality(symbol, market)
         lines = ["FULL EVIDENCE SCAN - " + symbol, format_signal_message(symbol, signal)]
         sources = market.get("sources") or []
@@ -118,19 +121,12 @@ class TelegramSignalBot:
             lines.append("Independent BTC spot sources: %s | max dispersion: %s%%" % (
                 data_quality.get("available_spot_sources"),
                 data_quality.get("max_reference_dispersion_percent")))
-        missing_broker_checks = broker.get("missing_or_unverified") or []
-        lines.append("Broker readiness: %s | missing/unverified checks: %s" % (
-            broker.get("status", "UNKNOWN"), len(missing_broker_checks)))
-        if missing_broker_checks:
-            missing_names = [str(item.get("field") or item.get("check") or item.get("name") or "unspecified")
-                             for item in missing_broker_checks if isinstance(item, dict)]
-            if missing_names:
-                lines.append("Broker checks to resolve: " + ", ".join(missing_names[:20]))
+        lines.append("Broker / Exness: NOT ACCESSED by this scan.")
         lines.append("Copy-trade providers: %s | verified native connectors: %s" % (
             copytrade.get("status", "unknown"),
             len(copytrade.get("native_platform_connectors") or [])))
         lines.append("Copy-trade evidence is not counted as a signal until source and raw history are independently verified.")
-        lines.append("Final decision remains WAIT unless every live broker, cost, risk and evidence gate passes.")
+        lines.append("Final status remains WAIT; candidate levels are public-reference research only, not executable prices.")
         return "\n".join(lines)
 
     def _authorized(self, chat_id):
@@ -152,7 +148,7 @@ class TelegramSignalBot:
             self.send(chat_id, "Day Trader signal assistant\n/signal BTCUSD - concise Exness read-only analysis\n/fullscan BTCUSD - joined broker, timeframe, public-market and copy-trade evidence\n/copytrade - copy-provider verification status\n/status - bot and execution status\n/watch BTCUSD - watch for high-evidence observations\n/unwatch BTCUSD - stop watching\n/watchlist - show watched markets\n\nAll outputs remain WAIT/observation-only. No automatic trades.")
             return
         if command == "/status":
-            self.send(chat_id, "Telegram bot: running\nSignal source: Exness read-only /signal-quality\nFull scan: broker + MTF + public context + copy-trade status\nCopy-trade source verification: pending\nExecution: DISABLED\nExness order access: NONE")
+            self.send(chat_id, "Telegram bot: running\nSignal source: public-reference MTF /signal-quality\nFull scan: MTF + public context + copy-trade research\nBroker / Exness: NOT ACCESSED\nCopy-trade source verification: pending\nExecution: DISABLED\nExness order access: NONE")
             return
         if command == "/copytrade":
             self.send(chat_id, "COPY-TRADE INTELLIGENCE: RESEARCH ONLY\nProvider source verification: NOT CONNECTED\ncTrader view-only onboarding: https://day-trader-analysis-production.up.railway.app/copytrade/ctrader/connect\nConnection status: https://day-trader-analysis-production.up.railway.app/copytrade/ctrader/status\nOAuth requests accounts-only permission; account-history verification remains a separate pending adapter.\nOther platforms to assess: Myfxbook, MQL5 Signals, Darwinex (not endorsements).\nHard gates: >=90 days live history (prefer 12+ months), >=100 closed trades, net profit factor >=1.20, equity max drawdown <=15%, per-trade risk <=1%, positive average R, no martingale/grid.\nSignal gate: <=180 seconds old, valid entry/stop/target, >=1.5R, two independently verified providers in agreement.\nCurrent decision: WAIT - no provider is approved. A provider-submitted claim or screenshot is not independent verification.\nExecution: DISABLED | Exness order access: NONE")
