@@ -128,6 +128,14 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
         self.assertEqual([item["symbol"] for item in result["markets"]],list(symbols))
         self.assertTrue(all(item["decision"]=="NO TRADE" for item in result["markets"]))
         for item in result["markets"]:
+            self.assertIn("SWAP_UNITS_OR_CONVERSION_NOT_VERIFIED",
+                          item["risk_verification_blockers"])
+            self.assertIn("SLIPPAGE_NOT_BOUNDED",
+                          item["risk_verification_blockers"])
+            self.assertIn("FULL_EXECUTION_COST_RISK_BUDGET_NOT_VERIFIED",
+                          item["risk_verification_blockers"])
+            self.assertIn("BROKER_MINIMUM_VOLUME_EXCEEDS_RISK_CAP",
+                          item["risk_verification_blockers"])
             profile = item["execution_cost_profile"]
             self.assertEqual(profile["status"], "HISTORICAL_SPREAD_PROFILE")
             self.assertEqual(profile["source"], "Exness account-scoped historical bid/ask candles")

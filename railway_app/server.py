@@ -446,6 +446,22 @@ class Handler(BaseHTTPRequestHandler):
                             feasibility_status = "MIN_VOLUME_WITHIN_RISK_BUDGET"
                         else:
                             feasibility_status = "INSUFFICIENT_SIGNALS_OR_MIXED"
+
+                        # Explicit blockers explain why the full execution-cost
+                        # risk gate cannot pass for this assessed market.
+                        risk_verification_blockers = []
+                        if not conditions.get("fees_verified", False):
+                            risk_verification_blockers.append("COMMISSION_COST_NOT_VERIFIED")
+                        if not conditions.get("swap_costs_verified", False):
+                            risk_verification_blockers.append("SWAP_UNITS_OR_CONVERSION_NOT_VERIFIED")
+                        if not conditions.get("slippage_costs_verified", False):
+                            risk_verification_blockers.append("SLIPPAGE_NOT_BOUNDED")
+                        if not conditions.get("risk_budget_verified", False):
+                            risk_verification_blockers.append("FULL_EXECUTION_COST_RISK_BUDGET_NOT_VERIFIED")
+                        if feasibility_status == "MIN_VOLUME_EXCEEDS_RISK_BUDGET":
+                            risk_verification_blockers.append("BROKER_MINIMUM_VOLUME_EXCEEDS_RISK_CAP")
+                        elif feasibility_status == "INSUFFICIENT_SIGNALS_OR_MIXED":
+                            risk_verification_blockers.append("HISTORICAL_SIGNAL_FEASIBILITY_INCOMPLETE")
                         reports.append({
                             "symbol":symbol, "status":"ASSESSED",
                             "risk_feasibility_status":feasibility_status,
@@ -458,6 +474,7 @@ class Handler(BaseHTTPRequestHandler):
                             "execution_cost_profile":execution_cost_profile,
                             "stop_distance_sensitivity":sensitivity,
                             "sensitivity_disclaimer":"Alternative ATR stop distances are research-only diagnostics. They are not optimized, validated, or recommended; all runs retain the $0.50 hard cap and zero-cost placeholders.",
+                            "risk_verification_blockers":risk_verification_blockers,
                             "cost_verification":{
                                 "commission_verified":conditions.get("fees_verified",False),
                                 "swap_verified":conditions.get("swap_costs_verified",False),
