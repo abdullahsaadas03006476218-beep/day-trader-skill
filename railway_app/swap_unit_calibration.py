@@ -37,10 +37,13 @@ def _parse_timestamp(value):
     return stamp.astimezone(timezone.utc), age
 
 
-def calibrate_swap_units(*, symbol, swap_long, swap_short, pip_value_usd,
+def calibrate_swap_units(*, symbol, calculator_symbol, swap_long, swap_short, pip_value_usd,
                          calculator_swap_long_usd, calculator_swap_short_usd,
                          calculator_checked_at):
-    symbol = str(symbol or "").upper()
+    symbol = str(symbol or "").strip().upper()
+    calculator_symbol = str(calculator_symbol or "").strip().upper()
+    if not calculator_symbol or calculator_symbol != symbol:
+        raise ValueError("Calculator instrument must exactly match the connected Exness API instrument; suffix variants are not interchangeable.")
     if symbol not in SUPPORTED:
         raise ValueError("Unsupported symbol for swap unit calibration.")
     raw = {"long": _decimal(swap_long, "swap_long"),

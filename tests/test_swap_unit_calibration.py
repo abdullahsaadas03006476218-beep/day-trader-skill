@@ -10,7 +10,7 @@ def recent():
 class SwapUnitCalibrationTests(unittest.TestCase):
     def call(self, **overrides):
         args = dict(
-            symbol="EURUSD", swap_long="-6", swap_short="0",
+            symbol="EURUSD", calculator_symbol="EURUSD", swap_long="-6", swap_short="0",
             pip_value_usd="0.10",
             calculator_swap_long_usd="-0.60",
             calculator_swap_short_usd="0",
@@ -18,6 +18,10 @@ class SwapUnitCalibrationTests(unittest.TestCase):
         )
         args.update(overrides)
         return calibrate_swap_units(**args)
+
+    def test_calculator_symbol_suffix_mismatch_fails_closed(self):
+        with self.assertRaisesRegex(ValueError, "exactly match"):
+            self.call(calculator_symbol="EURUSDm")
 
     def test_pips_match(self):
         result = self.call()
