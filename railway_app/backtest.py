@@ -43,6 +43,26 @@ def _atr(candles, end, period=14):
     return sum(values) / len(values)
 
 
+def _wilson_win_rate_interval(wins, trades):
+    """95% Wilson interval for positive-PnL frequency; not adjusted for trade dependence."""
+    if trades <= 0:
+        return None
+    z = 1.959963984540054
+    observed = wins / trades
+    z2 = z * z
+    denominator = 1.0 + z2 / trades
+    center = (observed + z2 / (2.0 * trades)) / denominator
+    margin = (z * math.sqrt(
+        observed * (1.0 - observed) / trades + z2 / (4.0 * trades * trades)
+    ) / denominator)
+    return {
+        "lower_pct": round(max(0.0, center - margin) * 100.0, 2),
+        "upper_pct": round(min(1.0, center + margin) * 100.0, 2),
+        "method": "95% Wilson score interval",
+        "assumption": "Treats trade outcomes as independent; serial dependence is not adjusted.",
+    }
+
+
 def _stats(trades, equity_curve, initial_equity=0.0):
     pnls = [item["net_pnl_usd"] for item in trades]
     wins = [p for p in pnls if p > 0]
@@ -57,6 +77,8 @@ def _stats(trades, equity_curve, initial_equity=0.0):
         "wins": len(wins),
         "losses": len(losses),
         "win_rate_pct": round(100.0 * len(wins) / len(trades), 2) if trades else 0.0,
+        "win_rate_95_ci_pct": _wilson_win_rate_interval(len(wins), len(trades)),
+        "sample_size_warning": "Small sample; do not treat win rate as calibrated." if len(trades) < 30 else None,
         "net_pnl_usd": round(sum(pnls), 6),
         "gross_profit_usd": round(gross_profit, 6),
         "gross_loss_usd": round(gross_loss, 6),
