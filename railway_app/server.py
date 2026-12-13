@@ -21,6 +21,7 @@ from railway_app.swap_unit_calibration import calibrate_swap_units
 from railway_app.fixed_signal_sensitivity import build_fixed_signal_cost_sensitivity
 from railway_app.market_availability import classify_broker_availability
 from railway_app.walk_forward import run_walk_forward
+from railway_app.signal_quality import grade_signal_quality
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -303,6 +304,34 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(200, market_intelligence(symbol))
             except ValueError as exc:
                 self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
+            return
+        if parsed.path == "/signal-quality":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            try:
+                analysis = multi_timeframe_analysis(symbol)
+                result = grade_signal_quality(analysis)
+                result.update({
+                    "symbol": symbol,
+                    "as_of": analysis.get("as_of"),
+                    "timeframes": analysis.get("timeframes", {}),
+                    "timeframe_errors": analysis.get("timeframe_errors", {}),
+                    "alignment": analysis.get("alignment", {}),
+                    "risk_gate": analysis.get("risk_gate", {}),
+                    "trade_execution": "disabled",
+                    "orders_placed": False,
+                    "warning": "Evidence score is not a win probability. Public candles are not executable Exness bid/ask quotes. WAIT is mandatory until all required verification passes."
+                })
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {"symbol": symbol, "signal": "WAIT",
+                                   "quality_status": "INVALID_INPUT", "reasons": [str(exc)],
+                                   "trade_execution": "disabled", "orders_placed": False})
+            except Exception:
+                self.respond(503, {"symbol": symbol, "signal": "WAIT",
+                                   "quality_status": "ANALYSIS_UNAVAILABLE",
+                                   "reasons": ["Signal-quality analysis is unavailable."],
+                                   "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path == "/multi-timeframe":
             q = parse_qs(parsed.query)
