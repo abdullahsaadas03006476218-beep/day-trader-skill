@@ -140,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/exness-swap-unit-calibration":
             q = parse_qs(parsed.query)
-            required = ("symbol", "pip_value_usd", "calculator_swap_long_usd",
+            required = ("symbol", "calculator_symbol", "pip_value_usd", "calculator_swap_long_usd",
                         "calculator_swap_short_usd", "calculator_checked_at")
             missing = [key for key in required if key not in q]
             if missing:
@@ -154,7 +154,10 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             try:
-                symbol = q["symbol"][0].upper()
+                symbol = q["symbol"][0].strip().upper()
+                calculator_symbol = q["calculator_symbol"][0].strip().upper()
+                if calculator_symbol != symbol:
+                    raise ValueError("Calculator instrument must exactly match the connected Exness API instrument; suffix variants are not interchangeable.")
                 conditions = read_instrument_conditions(ExnessReadOnlyClient.from_env(), symbol)
                 values = conditions.get("values", {})
                 if values.get("swap_long") is None or str(values.get("swap_long")).strip() == "":
@@ -163,6 +166,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Current Exness swap_short value is unavailable.")
                 result = calibrate_swap_units(
                     symbol=symbol,
+                    calculator_symbol=calculator_symbol,
                     swap_long=values.get("swap_long"),
                     swap_short=values.get("swap_short"),
                     pip_value_usd=q["pip_value_usd"][0],
