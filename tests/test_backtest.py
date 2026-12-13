@@ -104,6 +104,38 @@ class BacktestTests(unittest.TestCase):
             run_backtest(rows, **dict(self.params(), symbol="GBPJPY"),
                          historical_usdjpy_quotes=quotes)
 
+    def test_two_sided_backtest_uses_ask_for_buy_entry_and_bid_for_exit(self):
+        rows = self.candles()
+        quotes = []
+        for row in rows:
+            quotes.append({"time": row["time"],
+                           "bid": {k: row[k] - 0.05 for k in ("open","high","low","close")},
+                           "ask": {k: row[k] + 0.05 for k in ("open","high","low","close")}})
+        result = run_backtest(rows, **self.params(), bid_ask_candles=quotes)
+        for segment in ("train", "out_of_sample"):
+            for trade in result["trades"][segment]:
+                entry_i = next(i for i, row in enumerate(rows) if row["time"] == trade["entry_time"])
+                if trade["side"] == "BUY":
+                    self.assertAlmostEqual(trade["entry"], quotes[entry_i]["ask"]["open"])
+                else:
+                    self.assertAlmostEqual(trade["entry"], quotes[entry_i]["bid"]["open"])
+        self.assertIn("BUY enters ask/exits bid", result["assumptions"]["fill_prices"])
+
+    def test_two_sided_backtest_rejects_misaligned_or_crossed_candles(self):
+        rows = self.candles()
+        quotes = [{"time": row["time"],
+                   "bid": {k: row[k] - .01 for k in ("open","high","low","close")},
+                   "ask": {k: row[k] + .01 for k in ("open","high","low","close")}}
+                  for row in rows]
+        broken = [dict(x) for x in quotes]
+        broken[5] = dict(broken[5], time="2026-01-02T00:00:00+00:00")
+        with self.assertRaisesRegex(ValueError, "timestamps"):
+            run_backtest(rows, **self.params(), bid_ask_candles=broken)
+        crossed = [dict(x) for x in quotes]
+        crossed[6] = dict(crossed[6], ask={k: crossed[6]["bid"][k] - .01 for k in ("open","high","low","close")})
+        with self.assertRaisesRegex(ValueError, "crossed"):
+            run_backtest(rows, **self.params(), bid_ask_candles=crossed)
+
     def test_invalid_ohlc_rejected(self):
         rows = self.candles()
         rows[5]["high"] = 1

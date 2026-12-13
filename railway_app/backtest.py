@@ -101,10 +101,11 @@ def _convert_jpy_pnl_to_usd(amount_jpy, quote):
 
 def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
                  contract_size, costs, max_loss_usd, stop_atr, target_r,
-                 max_hold_bars, pnl_currency, conversion_quotes):
+                 max_hold_bars, pnl_currency, conversion_quotes, execution_candles=None):
     trades, equity_curve = [], []
     equity = 0.0
     next_signal_index = max(50, start_index - 1)
+    execution_candles = execution_candles or candles
     closes = [float(c["close"]) for c in candles]
     for signal_i in range(max(50, start_index-1), end_index-1):
         if signal_i < next_signal_index:
@@ -123,9 +124,16 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             continue
         direction = 1.0 if side == "BUY" else -1.0
         entry_i = signal_i + 1
-        entry = float(candles[entry_i]["open"])
+        entry_bar = execution_candles[entry_i]
+        entry_side = ("ask" if side == "BUY" else "bid") if "bid" in entry_bar else None
+        entry = float(entry_bar[entry_side]["open"] if entry_side else entry_bar["open"])
         stop_distance = atr * stop_atr
-        price_risk = stop_distance * contract_size * lots
+        entry_spread = 0.0
+        if "bid" in entry_bar:
+            entry_spread = float(entry_bar["ask"]["open"]) - float(entry_bar["bid"]["open"])
+        # A stop is triggered on the exit side, so planned price risk includes
+        # the entry spread as well as the ATR stop distance.
+        price_risk = (stop_distance + entry_spread) * contract_size * lots
         stop = entry - direction * stop_distance
         target = entry + direction * stop_distance * target_r
         last_i = min(end_index-1, entry_i + max_hold_bars - 1)
@@ -142,8 +150,10 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             continue
         exit_price, exit_reason, exit_i = None, None, None
         for j in range(entry_i, last_i+1):
-            bar = candles[j]
-            o, h, l = float(bar["open"]), float(bar["high"]), float(bar["low"])
+            bar = execution_candles[j]
+            exit_side = ("bid" if side == "BUY" else "ask") if "bid" in bar else None
+            prices = bar[exit_side] if exit_side else bar
+            o, h, l = float(prices["open"]), float(prices["high"]), float(prices["low"])
             if side == "BUY":
                 stop_hit, target_hit = l <= stop, h >= target
                 if stop_hit:  # stop wins if both levels are touched in one bar
@@ -163,7 +173,9 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
                 break
         if exit_price is None:
             exit_i = last_i
-            exit_price = float(candles[exit_i]["close"])
+            final_bar = execution_candles[exit_i]
+            final_side = ("bid" if side == "BUY" else "ask") if "bid" in final_bar else None
+            exit_price = float(final_bar[final_side]["close"] if final_side else final_bar["close"])
             exit_reason = "time_or_segment_end"
         gross_quote = (exit_price-entry) * direction * contract_size * lots
         if pnl_currency == "JPY":
@@ -195,7 +207,8 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                  spread_cost_usd, commission_cost_usd, slippage_reserve_usd,
                  financing_reserve_usd, max_loss_usd=HARD_RISK_CAP_USD,
                  train_fraction=0.70, stop_atr=1.5, target_r=2.0,
-                 max_hold_bars=24, historical_usdjpy_quotes=None):
+                 max_hold_bars=24, historical_usdjpy_quotes=None,
+                 bid_ask_candles=None):
     """Chronological 70/30 holdout; costs are USD per completed round trip."""
     symbol = str(symbol or "").strip().upper()
     if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
@@ -233,8 +246,38 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
             raise ValueError("Candles must be strictly chronological.")
         previous_time = stamp
         normalized.append({"time": stamp.isoformat(), "open": o, "high": h, "low": l, "close": c})
+    execution_candles = None
+    if bid_ask_candles is not None:
+        if not isinstance(bid_ask_candles, list) or len(bid_ask_candles) != len(normalized):
+            raise ValueError("Bid/ask candles must exactly match every market candle.")
+        execution_candles = []
+        for i, quote_bar in enumerate(bid_ask_candles):
+            if not isinstance(quote_bar, dict) or quote_bar.get("time") != normalized[i]["time"]:
+                raise ValueError("Bid/ask candle timestamps must exactly match market candles.")
+            sides = {}
+            for side_name in ("bid", "ask"):
+                side_values = quote_bar.get(side_name)
+                if not isinstance(side_values, dict):
+                    raise ValueError("Every two-sided candle requires bid and ask OHLC.")
+                values = {}
+                for field in ("open", "high", "low", "close"):
+                    values[field] = _number(side_values.get(field), "bid/ask " + field)
+                if values["high"] < max(values["open"], values["close"], values["low"]) or values["low"] > min(values["open"], values["close"]):
+                    raise ValueError("Invalid bid/ask OHLC candle.")
+                sides[side_name] = values
+            for field in ("open", "high", "low", "close"):
+                if sides["ask"][field] < sides["bid"][field]:
+                    raise ValueError("Bid/ask candles contain crossed prices.")
+            execution_candles.append({"time": normalized[i]["time"], **sides})
+        normalized = [{
+            "time": item["time"],
+            **{field: (execution_candles[i]["bid"][field] + execution_candles[i]["ask"][field]) / 2.0
+               for field in ("open", "high", "low", "close")}
+        } for i, item in enumerate(normalized)]
     # Discard latest bar because it may still be forming.
     normalized = normalized[:-1]
+    if execution_candles is not None:
+        execution_candles = execution_candles[:-1]
     pnl_currency = "JPY" if symbol in ("USDJPY", "GBPJPY") else "USD"
     conversion_quotes = None
     if pnl_currency == "JPY":
@@ -245,14 +288,15 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         normalized, 50, split, symbol=symbol, interval=interval, lots=lots,
         contract_size=contract_size, costs=costs, max_loss_usd=max_loss_usd,
         stop_atr=stop_atr, target_r=target_r, max_hold_bars=max_hold_bars,
-        pnl_currency=pnl_currency, conversion_quotes=conversion_quotes)
+        pnl_currency=pnl_currency, conversion_quotes=conversion_quotes,
+        execution_candles=execution_candles)
     # Test uses prior bars only as indicator warmup; no trades before split.
     test_trades, test_curve = _run_segment(
         normalized, split, len(normalized), symbol=symbol, interval=interval,
         lots=lots, contract_size=contract_size, costs=costs,
         max_loss_usd=max_loss_usd, stop_atr=stop_atr, target_r=target_r,
         max_hold_bars=max_hold_bars, pnl_currency=pnl_currency,
-        conversion_quotes=conversion_quotes)
+        conversion_quotes=conversion_quotes, execution_candles=execution_candles)
     return {
         "symbol": symbol, "interval": interval, "data_candles": len(normalized),
         "pnl_currency": pnl_currency,
@@ -283,13 +327,15 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
             "entry": "next candle open after closed-bar signal",
             "intrabar_rule": "stop first if stop and target both touched in one candle",
             "latest_candle": "excluded as potentially incomplete",
-            "sizing": "fixed user-supplied lots; no automatic position sizing"
+            "sizing": "fixed user-supplied lots; no automatic position sizing",
+            "fill_prices": "BUY enters ask/exits bid; SELL enters bid/exits ask" if execution_candles is not None else "single-price OHLC approximation; spread is a separate supplied cost"
         },
         "train": _stats(train_trades, train_curve),
         "out_of_sample": _stats(test_trades, test_curve),
         "trades": {"train": train_trades, "out_of_sample": test_trades},
         "limitations": [
             "Public reference OHLC is not an Exness executable bid/ask feed.",
+            "Two-sided mode uses midpoint OHLC for indicators and side-correct bid/ask OHLC for simulated fills." if execution_candles is not None else "No two-sided broker candle data was supplied; fills use single-price OHLC.",
             "JPY P/L conversion uses caller-supplied timestamp-matched USDJPY bid/ask quotes; it is not an Exness historical execution feed.",
             "Costs are user-supplied round-trip USD estimates and may differ from actual fills.",
             "OHLC cannot reveal intrabar path; stop-first handling is conservative but not tick-accurate.",
