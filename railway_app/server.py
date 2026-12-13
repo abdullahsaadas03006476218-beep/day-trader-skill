@@ -13,7 +13,8 @@ from railway_app.cost_audit import audit_trade_costs
 from railway_app.data_quality import assess_public_feed_quality
 from railway_app.broker_readiness import broker_readiness_diagnostics
 from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
-from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, ExnessMarketDataError
+from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, read_live_tick, ExnessMarketDataError
+from railway_app.currency_conversion import convert_jpy_to_usd
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -132,6 +133,53 @@ class Handler(BaseHTTPRequestHandler):
                     "trade_execution": "disabled", "orders_placed": False,
                     "credentials_exposed": False,
                 })
+            return
+        if parsed.path == "/exness-jpy-usd-conversion":
+            q = parse_qs(parsed.query)
+            try:
+                amount_values = q.get("amount_jpy")
+                if not amount_values:
+                    self.respond(400, {
+                        "status": "INVALID_INPUT",
+                        "error": "amount_jpy is required; use a signed JPY P/L amount.",
+                        "decision": "NO TRADE",
+                        "trade_execution": "disabled",
+                        "orders_placed": False,
+                    })
+                    return
+                amount_jpy = float(amount_values[0])
+                tick = read_live_tick(ExnessReadOnlyClient.from_env(), "USDJPY")
+                result = convert_jpy_to_usd(
+                    amount_jpy,
+                    usd_jpy_bid=tick["bid"],
+                    usd_jpy_ask=tick["ask"],
+                    quote_verified=bool(tick.get("broker_quote_verified") and tick.get("fresh")),
+                )
+                result.update({
+                    "status": result["status"],
+                    "conversion_quote": {
+                        "symbol": "USDJPY",
+                        "bid": tick["bid"],
+                        "ask": tick["ask"],
+                        "timestamp": tick["timestamp"],
+                        "age_seconds": tick["age_seconds"],
+                        "source": tick["source"],
+                    },
+                    "credentials_exposed": False,
+                })
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {"status": "INVALID_INPUT", "error": str(exc),
+                                   "decision": "NO TRADE", "trade_execution": "disabled",
+                                   "orders_placed": False, "credentials_exposed": False})
+            except (ExnessAPIError, ExnessMarketDataError):
+                self.respond(503, {"status": "CONVERSION_QUOTE_UNAVAILABLE",
+                                   "decision": "NO TRADE", "trade_execution": "disabled",
+                                   "orders_placed": False, "credentials_exposed": False})
+            except Exception:
+                self.respond(503, {"status": "CONVERSION_UNAVAILABLE",
+                                   "decision": "NO TRADE", "trade_execution": "disabled",
+                                   "orders_placed": False, "credentials_exposed": False})
             return
         if parsed.path == "/exness-market-data":
             q = parse_qs(parsed.query)
