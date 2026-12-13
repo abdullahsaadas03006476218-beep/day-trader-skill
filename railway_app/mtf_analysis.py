@@ -1,5 +1,6 @@
 """Fail-closed multi-timeframe market structure analysis; no order execution."""
 from datetime import datetime, timezone
+import math
 from railway_app.analysis import fetch_candles
 from railway_app.risk_gate import broker_readiness_gate, configured_risk_cap_usd
 
@@ -16,9 +17,9 @@ def _ema(values, period):
 
 
 def _parse_time(value):
-    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("Candle timestamps must include an explicit timezone.")
     return parsed.astimezone(timezone.utc)
 
 
@@ -30,15 +31,27 @@ def _timeframe_snapshot(candles, interval_seconds, now):
     if len(closed) < 55:
         raise ValueError("Insufficient closed candle history.")
     last = closed[-1]
-    stamp = _parse_time(last["time"])
+    stamps, opens, closes, highs, lows = [], [], [], [], []
+    for candle in closed:
+        try:
+            stamps.append(_parse_time(candle["time"]))
+            o, h, l, c = (float(candle[key]) for key in ("open", "high", "low", "close"))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Every closed candle needs timezone-aware time and valid OHLC values.") from exc
+        if not all(math.isfinite(value) and value > 0 for value in (o, h, l, c)):
+            raise ValueError("Candle OHLC prices must be finite and positive.")
+        if h < max(o, c, l) or l > min(o, c):
+            raise ValueError("Invalid OHLC candle.")
+        opens.append(o)
+        highs.append(h)
+        lows.append(l)
+        closes.append(c)
+    if any(stamps[i] <= stamps[i - 1] for i in range(1, len(stamps))):
+        raise ValueError("Candle timestamps must be strictly chronological.")
+    stamp = stamps[-1]
     age = (now - stamp).total_seconds()
     if age < -interval_seconds or age > interval_seconds * 3:
         raise ValueError("Latest closed candle is stale or has an invalid timestamp.")
-    closes = [float(item["close"]) for item in closed]
-    highs = [float(item["high"]) for item in closed]
-    lows = [float(item["low"]) for item in closed]
-    if any(v <= 0 for v in closes + highs + lows):
-        raise ValueError("Candle prices must be positive.")
     last_close = closes[-1]
     ema20 = _ema(closes[-20:], 20)
     ema50 = _ema(closes[-50:], 50)
