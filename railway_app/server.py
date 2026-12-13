@@ -45,7 +45,7 @@ class Handler(BaseHTTPRequestHandler):
                                "skills_total":len(modules),
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSD":"Yahoo Finance reference + Exness account-scoped quote/conditions", "EURUSD":"Yahoo Finance reference + Exness account-scoped quote/conditions", "USDJPY":"Yahoo Finance reference + Exness account-scoped quote/conditions", "GBPJPY":"Yahoo Finance reference + Exness account-scoped quote/conditions"},
-                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
+                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
             return
@@ -287,6 +287,145 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(503, {"error": "cost_audit_unavailable",
                                    "detail": str(exc), "decision": "NO TRADE",
                                    "manual_only": True, "orders_placed": False})
+            return
+        if parsed.path == "/multi-market-risk-report":
+            q = parse_qs(parsed.query)
+            interval = q.get("interval", ["1h"])[0].lower()
+            days = int(q.get("days", ["30"])[0])
+            timeframe_map = {"1m":"M1","5m":"M5","15m":"M15","30m":"M30",
+                             "1h":"H1","2h":"H2","4h":"H4","1d":"D1"}
+            if interval not in timeframe_map:
+                self.respond(400, {"error":"unsupported_interval",
+                                   "allowed_intervals":list(timeframe_map),
+                                   "trade_execution":"disabled","orders_placed":False})
+                return
+            if not 7 <= days <= 90:
+                self.respond(400, {"error":"days_must_be_between_7_and_90",
+                                   "trade_execution":"disabled","orders_placed":False})
+                return
+            try:
+                client = ExnessReadOnlyClient.from_env()
+                from datetime import timedelta
+                end = datetime.now(timezone.utc)
+                start = end - timedelta(days=days)
+                timeframe = timeframe_map[interval]
+                symbols = ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY")
+                market_cache = {}
+                reports = []
+                risk_cap = configured_risk_cap_usd()
+                for symbol in symbols:
+                    try:
+                        conditions = read_instrument_conditions(client, symbol)
+                        values = conditions.get("values", {})
+                        if not conditions.get("contract_spec_verified"):
+                            raise ValueError("Exness contract specification is not verified.")
+                        min_lots = float(values.get("volume_min") or 0)
+                        contract_size = float(values.get("contract_size") or 0)
+                        if min_lots <= 0 or contract_size <= 0:
+                            raise ValueError("Exness minimum volume or contract size is unavailable.")
+                        if symbol not in market_cache:
+                            market_cache[symbol] = read_historical_candles(
+                                client, symbol, timeframe, start.isoformat(), end.isoformat(),
+                                price_type="both", max_total_candles=5000)
+                        market = market_cache[symbol]
+                        broker_candles = market["candles"]
+                        if len(broker_candles) < 160:
+                            reports.append({
+                                "symbol":symbol, "status":"INSUFFICIENT_HISTORICAL_CANDLES",
+                                "source_candles":len(broker_candles), "required_candles":160,
+                                "shortfall":160-len(broker_candles),
+                                "trade_mode":values.get("trade_mode"),
+                                "decision":"NO TRADE"})
+                            continue
+                        mid_candles = [{"time":c["time"],
+                            **{field:(float(c["bid"][field])+float(c["ask"][field]))/2
+                               for field in ("open","high","low","close")}}
+                            for c in broker_candles]
+                        conversion_quotes = None
+                        if symbol in ("USDJPY", "GBPJPY"):
+                            if "USDJPY" not in market_cache:
+                                market_cache["USDJPY"] = read_historical_candles(
+                                    client, "USDJPY", timeframe, start.isoformat(), end.isoformat(),
+                                    price_type="both", max_total_candles=5000)
+                            fx_by_time = {c["time"]:c for c in market_cache["USDJPY"]["candles"]}
+                            conversion_quotes = []
+                            for candle in broker_candles:
+                                quote = fx_by_time.get(candle["time"])
+                                if quote is None:
+                                    raise ValueError("Missing timestamp-matched USDJPY conversion candle.")
+                                conversion_quotes.append({
+                                    "time":candle["time"],
+                                    "bid":float(quote["bid"]["close"]),
+                                    "ask":float(quote["ask"]["close"]),
+                                    "bid_low":float(quote["bid"]["low"]),
+                                    "ask_high":float(quote["ask"]["high"]),
+                                })
+                        result = run_backtest(
+                            mid_candles, symbol=symbol, interval=interval,
+                            lots=min_lots, contract_size=contract_size, min_lots=min_lots,
+                            spread_cost_usd=0, commission_cost_usd=0,
+                            slippage_reserve_usd=0, financing_reserve_usd=0,
+                            max_loss_usd=risk_cap,
+                            historical_usdjpy_quotes=conversion_quotes,
+                            bid_ask_candles=broker_candles)
+                        diagnostics = result.get("signal_diagnostics", {})
+                        train = diagnostics.get("train", {}).get("minimum_volume_feasibility", {})
+                        oos = diagnostics.get("out_of_sample", {}).get("minimum_volume_feasibility", {})
+                        statuses = (train.get("status"), oos.get("status"))
+                        if "MIN_VOLUME_EXCEEDS_RISK_BUDGET" in statuses:
+                            feasibility_status = "MIN_VOLUME_EXCEEDS_RISK_BUDGET"
+                        elif statuses == ("MIN_VOLUME_WITHIN_RISK_BUDGET",
+                                          "MIN_VOLUME_WITHIN_RISK_BUDGET"):
+                            feasibility_status = "MIN_VOLUME_WITHIN_RISK_BUDGET"
+                        else:
+                            feasibility_status = "INSUFFICIENT_SIGNALS_OR_MIXED"
+                        reports.append({
+                            "symbol":symbol, "status":"ASSESSED",
+                            "risk_feasibility_status":feasibility_status,
+                            "market_status_at_snapshot":values.get("trade_mode"),
+                            "broker_minimum_lots":min_lots,
+                            "contract_size":contract_size,
+                            "contract_spec_verified":True,
+                            "source_candles":len(broker_candles),
+                            "train":train, "out_of_sample":oos,
+                            "cost_verification":{
+                                "commission_verified":conditions.get("fees_verified",False),
+                                "swap_verified":conditions.get("swap_costs_verified",False),
+                                "slippage_verified":conditions.get("slippage_costs_verified",False),
+                                "risk_budget_verified":conditions.get("risk_budget_verified",False),
+                                "zero_cost_inputs_are_placeholders":True,
+                            },
+                            "decision":"NO TRADE",
+                        })
+                    except Exception as exc:
+                        reports.append({
+                            "symbol":symbol, "status":"DATA_UNAVAILABLE",
+                            "error":str(exc)[:180], "decision":"NO TRADE"})
+                self.respond(200, {
+                    "status":"MULTI_MARKET_RISK_REPORT",
+                    "generated_at":datetime.now(timezone.utc).isoformat(),
+                    "interval":interval, "source_timeframe":timeframe,
+                    "requested_days":days, "risk_cap_usd":risk_cap,
+                    "markets":reports,
+                    "summary":{
+                        "markets_requested":len(symbols),
+                        "markets_assessed":sum(1 for item in reports if item.get("status")=="ASSESSED"),
+                        "markets_with_data_errors":sum(1 for item in reports if item.get("status")=="DATA_UNAVAILABLE"),
+                        "markets_with_insufficient_history":sum(1 for item in reports if item.get("status")=="INSUFFICIENT_HISTORICAL_CANDLES"),
+                        "markets_exceeding_risk_budget":sum(1 for item in reports if item.get("risk_feasibility_status")=="MIN_VOLUME_EXCEEDS_RISK_BUDGET"),
+                    },
+                    "research_status":"RESEARCH_ONLY",
+                    "decision":"NO TRADE",
+                    "trade_execution":"disabled",
+                    "manual_only":True,
+                    "orders_placed":False,
+                    "credentials_exposed":False,
+                })
+            except Exception as exc:
+                self.respond(503, {"status":"MULTI_MARKET_RISK_REPORT_UNAVAILABLE",
+                                   "error":str(exc)[:180], "decision":"NO TRADE",
+                                   "trade_execution":"disabled","orders_placed":False,
+                                   "credentials_exposed":False})
             return
         if parsed.path == "/backtest":
             q = parse_qs(parsed.query)
