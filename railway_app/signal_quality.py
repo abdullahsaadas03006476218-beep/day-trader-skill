@@ -64,7 +64,7 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
             reasons.append(key + " trend or RSI confirmation is weak/overextended.")
 
     if reasons:
-        return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence, direction, frames)
+        return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence)
 
     if not broker_quote_verified:
         reasons.append("A fresh Exness bid/ask quote has not been verified by this signal request.")
