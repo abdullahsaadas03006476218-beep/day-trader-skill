@@ -20,6 +20,7 @@ from railway_app.swap_schedule import audit_swap_schedule
 from railway_app.swap_unit_calibration import calibrate_swap_units
 from railway_app.fixed_signal_sensitivity import build_fixed_signal_cost_sensitivity
 from railway_app.market_availability import classify_broker_availability
+from railway_app.walk_forward import run_walk_forward
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -501,6 +502,24 @@ class Handler(BaseHTTPRequestHandler):
                             "No swap conversion is applied: the Exness instrument-conditions API response "
                             "does not document the units of swap_long/swap_short."
                         )
+                        walk_forward_validation = (
+                            run_walk_forward(
+                                mid_candles, symbol=symbol, interval=interval,
+                                lots=min_lots, contract_size=contract_size, min_lots=min_lots,
+                                spread_cost_usd=0, commission_cost_usd=0,
+                                slippage_reserve_usd=0, financing_reserve_usd=0,
+                                max_loss_usd=risk_cap, stop_atr=1.5,
+                                historical_usdjpy_quotes=conversion_quotes,
+                                bid_ask_candles=broker_candles, folds=4,
+                                initial_train_fraction=0.50,
+                            )
+                            if symbol in ("EURUSD", "USDJPY") else {
+                                "status":"NOT_RUN_BY_RESEARCH_PRIORITY",
+                                "reason":"Initial walk-forward validation is scoped to EURUSD and USDJPY.",
+                                "decision":"NO TRADE", "trade_execution":"disabled",
+                                "orders_placed":False,
+                            }
+                        )
                         diagnostics = result.get("signal_diagnostics", {})
                         train = diagnostics.get("train", {}).get("minimum_volume_feasibility", {})
                         oos = diagnostics.get("out_of_sample", {}).get("minimum_volume_feasibility", {})
@@ -541,6 +560,7 @@ class Handler(BaseHTTPRequestHandler):
                             "train":train, "out_of_sample":oos,
                             "execution_cost_profile":execution_cost_profile,
                             "stop_distance_sensitivity":sensitivity,
+                            "walk_forward_validation":walk_forward_validation,
                             "sensitivity_disclaimer":"Alternative ATR stop distances are research-only diagnostics. They are not optimized, validated, or recommended; all runs retain the $0.50 hard cap and zero-cost placeholders.",
                             "risk_verification_blockers":risk_verification_blockers,
                             "cost_verification":{
