@@ -78,15 +78,20 @@ def _normalize_usdjpy_quotes(quotes, candle_times):
         try:
             stamp = datetime.fromisoformat(str(quote["time"]).replace("Z", "+00:00"))
             bid, ask = float(quote["bid"]), float(quote["ask"])
+            bid_low = float(quote.get("bid_low", bid))
+            ask_high = float(quote.get("ask_high", ask))
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Every USDJPY quote needs time, bid and ask.") from exc
         import math
-        if not math.isfinite(bid) or not math.isfinite(ask) or bid <= 0 or ask < bid:
-            raise ValueError("USDJPY historical bid/ask quotes must be finite, positive and non-crossed.")
+        if (not all(math.isfinite(x) and x > 0 for x in (bid, ask, bid_low, ask_high))
+                or ask < bid or bid_low > bid or ask_high < ask):
+            raise ValueError("USDJPY historical bid/ask OHLC bounds must be finite, positive, ordered and non-crossed.")
         if previous_time is not None and stamp <= previous_time:
             raise ValueError("USDJPY quotes must be strictly chronological.")
         previous_time = stamp
-        normalized[stamp.isoformat()] = {"bid": bid, "ask": ask}
+        normalized[stamp.isoformat()] = {
+            "bid": bid, "ask": ask, "bid_low": bid_low, "ask_high": ask_high
+        }
     missing = [stamp for stamp in candle_times if stamp not in normalized]
     if missing:
         raise ValueError("USDJPY quotes must exactly match every market-candle timestamp; missing " + str(len(missing)) + ".")
@@ -94,8 +99,12 @@ def _normalize_usdjpy_quotes(quotes, candle_times):
 
 
 def _convert_jpy_pnl_to_usd(amount_jpy, quote):
-    """Conservative conversion: proceeds at ask, liabilities at bid."""
-    rate = quote["ask"] if amount_jpy >= 0 else quote["bid"]
+    """Conservative OHLC-bounded conversion for intrabar exits.
+
+    Positive JPY proceeds use the highest ask in the exit candle (least USD
+    proceeds); negative JPY liabilities use the lowest bid (largest USD loss).
+    """
+    rate = quote["ask_high"] if amount_jpy >= 0 else quote["bid_low"]
     return amount_jpy / rate, rate, ("ask" if amount_jpy >= 0 else "bid")
 
 
@@ -140,7 +149,7 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         if pnl_currency == "JPY":
             # Use the least favourable USDJPY bid across the possible holding window
             # to avoid understating the USD value of a JPY-denominated loss.
-            worst_bid = min(conversion_quotes[candles[k]["time"]]["bid"]
+            worst_bid = min(conversion_quotes[candles[k]["time"]]["bid_low"]
                             for k in range(entry_i, last_i+1))
             price_risk_usd = price_risk / worst_bid
         else:
