@@ -64,7 +64,7 @@ def build_fixed_signal_cost_sensitivity(*, candles, bid_ask_candles, symbol,
         holding_end = min(len(usable) - 1, entry_i + max_hold_bars - 1)
         conversion_rate = (min(fx[usable[k]["time"]] for k in range(entry_i, holding_end + 1))
                            if symbol in ("USDJPY", "GBPJPY") else 1.0)
-        split_name = "train" if signal_i < split else "out_of_sample"
+        split_name = "train" if signal_i < split - 1 else "out_of_sample"
         per_stop = {}
         for stop_atr in STOP_MULTIPLIERS:
             price_risk = (atr * stop_atr + entry_spread) * contract_size * lots
