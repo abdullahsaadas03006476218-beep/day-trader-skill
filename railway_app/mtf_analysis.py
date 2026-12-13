@@ -72,7 +72,7 @@ def _timeframe_snapshot(candles, interval_seconds, now):
 
 def _load_timeframe_candles(symbol, interval, loader):
     """Use broker loaders verbatim; only public Yahoo gold needs local H4 aggregation."""
-    if loader is not fetch_candles:
+    if getattr(loader, "exness_account_scoped", False):
         return loader(symbol, interval)
     if symbol == "BTCUSD" or interval != "4h":
         return loader(symbol, interval)
