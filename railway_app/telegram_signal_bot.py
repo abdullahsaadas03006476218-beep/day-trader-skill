@@ -24,7 +24,7 @@ def format_signal_message(symbol, result):
     status = result.get("quality_status", "UNKNOWN")
     score = result.get("evidence_score")
     reasons = result.get("reasons") or []
-    lines = ["%s — %s" % (symbol, signal)]
+    lines = ["%s - %s" % (symbol, signal)]
     if candidate:
         lines.append("Directional bias: %s (observation only)" % candidate)
     lines.append("Quality: %s" % status)
@@ -87,7 +87,7 @@ class TelegramSignalBot:
         if not self._authorized(chat_id):
             return
         if command in ("/start", "/help"):
-            self.send(chat_id, "Day Trader signal assistant\n/signal BTCUSD — read-only Exness analysis\n/status — bot and execution status\n/watch BTCUSD — watch for high-evidence observations\n/unwatch BTCUSD — stop watching\n/watchlist — show watched markets\n\nAll outputs remain WAIT/observation-only. No automatic trades.")
+            self.send(chat_id, "Day Trader signal assistant\n/signal BTCUSD - read-only Exness analysis\n/status - bot and execution status\n/watch BTCUSD - watch for high-evidence observations\n/unwatch BTCUSD - stop watching\n/watchlist - show watched markets\n\nAll outputs remain WAIT/observation-only. No automatic trades.")
             return
         if command == "/status":
             self.send(chat_id, "Telegram bot: running\nSignal source: existing Exness read-only /signal-quality endpoint\nCopy-trade source verification: pending\nExecution: DISABLED\nExness order access: NONE")
@@ -101,7 +101,7 @@ class TelegramSignalBot:
                 result = self._analysis(symbol)
                 self.send(chat_id, format_signal_message(symbol, result))
             except Exception:
-                self.send(chat_id, "%s — WAIT\nSignal analysis unavailable. No trade is approved." % symbol)
+                self.send(chat_id, "%s - WAIT\nSignal analysis unavailable. No trade is approved." % symbol)
             return
         if command == "/watch":
             if len(parts) < 2:
@@ -144,7 +144,7 @@ class TelegramSignalBot:
                     if self.last_alerts.get(key) == fingerprint:
                         continue
                     self.last_alerts[key] = fingerprint
-                    self.send(chat_id, "HIGH-EVIDENCE OBSERVATION — %s\n%s\n%s\nWAIT ONLY: no entry, stop or target is approved.\nExecution: DISABLED." % (
+                    self.send(chat_id, "HIGH-EVIDENCE OBSERVATION - %s\n%s\n%s\nWAIT ONLY: no entry, stop or target is approved.\nExecution: DISABLED." % (
                         symbol, result.get("candidate_direction", "UNKNOWN"),
                         format_signal_message(symbol, result)))
                 except Exception:
