@@ -110,7 +110,8 @@ def _convert_jpy_pnl_to_usd(amount_jpy, quote):
 
 def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
                  contract_size, costs, max_loss_usd, stop_atr, target_r,
-                 max_hold_bars, pnl_currency, conversion_quotes, execution_candles=None):
+                 max_hold_bars, pnl_currency, conversion_quotes, execution_candles=None,
+                 min_lots=None):
     trades, equity_curve = [], []
     diagnostics = {
         "bars_evaluated": 0,
