@@ -9,6 +9,7 @@ import websocket
 from railway_app.exness_readonly import signed_get_headers, validate_base_url
 
 SUPPORTED = ("BTCUSD", "XAUUSD")
+COMMISSION_FREE_ACCOUNT_TYPES = {"STANDARD", "STANDARD CENT", "PRO"}
 MAX_TICK_AGE_SECONDS = 5.0
 MAX_FUTURE_SKEW_SECONDS = 2.0
 MAX_MESSAGE_BYTES = 65536
@@ -61,9 +62,8 @@ def _valid_commission_settings(value):
     if not (math.isfinite(amount_number) and amount_number >= 0
             and isinstance(currency, str) and bool(currency.strip())):
         return False
-    # Exness documents undefined with a zero amount for instruments with no
-    # commission. Never infer zero commission when the object is absent.
-    return kind != "undefined" or amount_number == 0
+    # "undefined" does not define a fee formula, even when amount is zero.
+    return kind in ("per_lot_per_side", "per_lot_per_trade", "per_million_usd")
 
 
 def _ws_url(base_url, path):
@@ -116,16 +116,42 @@ def read_instrument_conditions(client, symbol):
     settings = account.get("settings") if isinstance(account.get("settings"), dict) else {}
     account_currency = settings.get("currency") or account.get("currency")
     account_currency = account_currency.strip().upper() if isinstance(account_currency, str) else None
+    account_name = account.get("account_name")
+    account_type = account_name.strip().upper() if isinstance(account_name, str) else None
 
     commission = conditions.get("commission_settings")
     commission_value = commission.get("commission_value", {}) if isinstance(commission, dict) else {}
     commission_currency = commission_value.get("currency") if isinstance(commission_value, dict) else None
-    fees_verified = (
+    commission_schedule_verified = (
         _valid_commission_settings(commission)
         and isinstance(account_currency, str)
         and isinstance(commission_currency, str)
         and commission_currency.upper() == account_currency
     )
+    account_type_commission_free = commission is None and account_type in COMMISSION_FREE_ACCOUNT_TYPES
+    fees_verified = bool(commission_schedule_verified or account_type_commission_free)
+    if commission_schedule_verified:
+        commission_verification_source = "Exness instrument commission_settings"
+        fees_verification_reason = "A supported commission formula and amount are present in the account currency."
+        commission_policy = None
+    elif account_type_commission_free:
+        commission_verification_source = "Exness account type policy"
+        fees_verification_reason = (
+            f"Exness identifies the {account_name} account type as commission-free; "
+            "the instrument commission_settings field was omitted."
+        )
+        commission_policy = {
+            "type": "commission_free_account_type",
+            "amount": "0",
+            "currency": account_currency,
+        }
+    else:
+        commission_verification_source = None
+        fees_verification_reason = (
+            "Commission schedule is missing, incomplete, unsupported, or denominated "
+            "in a different currency; account type does not independently establish zero commission."
+        )
+        commission_policy = None
 
     quote_currency = conditions.get("quote_currency")
     pnl_rule_verified = (
@@ -144,14 +170,13 @@ def read_instrument_conditions(client, symbol):
         "price_step": price_step,
         "contract_spec_verified": bool(contract_verified),
         "account_currency": account_currency,
+        "account_name": account_name,
         "commission_settings_available": isinstance(commission, dict),
         "commission_settings": commission if isinstance(commission, dict) else None,
+        "commission_policy": commission_policy,
+        "commission_verification_source": commission_verification_source,
         "fees_verified": bool(fees_verified),
-        "fees_verification_reason": (
-            "Commission schedule is present and denominated in the account currency."
-            if fees_verified else
-            "Commission schedule is missing, incomplete, unsupported, or denominated in a different currency."
-        ),
+        "fees_verification_reason": fees_verification_reason,
         "pnl_rule_verified": bool(pnl_rule_verified),
         "pnl_calculation": {
             "formula": "price_difference * lots * contract_size",

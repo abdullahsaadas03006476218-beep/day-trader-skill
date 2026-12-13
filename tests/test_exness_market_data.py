@@ -32,6 +32,11 @@ class FakeClient:
     api_key = "public-id"
     gateway = "https://api.exness-api.com"
     key = object()
+    account_name = "Standard"
+    commission_settings = {
+        "commission_type": "per_lot_per_side",
+        "commission_value": {"amount": "0", "currency": "USD"},
+    }
 
     def _get_json(self, host, path):
         self.requests = getattr(self, "requests", [])
@@ -48,13 +53,15 @@ class FakeClient:
                 "base_currency": "BTC",
                 "quote_currency": "USD",
                 "trade_mode": "enabled",
-                "commission_settings": {
-                    "commission_type": "per_lot_per_side",
-                    "commission_value": {"amount": "0", "currency": "USD"},
-                },
+                **({"commission_settings": self.commission_settings}
+                   if self.commission_settings is not None else {}),
             }
         if path.endswith("/account"):
-            return {"account_id": self.account_id, "settings": {"currency": "USD", "leverage": "1:400"}}
+            return {
+                "account_id": self.account_id,
+                "account_name": self.account_name,
+                "settings": {"currency": "USD", "leverage": "1:400"},
+            }
         return {
             "account_id": self.account_id,
             "access_point": "https://ap.example.exness.com",
@@ -157,6 +164,64 @@ class ExnessMarketDataTests(unittest.TestCase):
         self.assertEqual(len(client.requests), 3)
         self.assertTrue(client.requests[1][1].endswith("/instruments/BTCUSD/conditions"))
         self.assertTrue(client.requests[2][1].endswith("/account"))
+
+    def test_missing_instrument_commission_uses_only_documented_free_account_types(self):
+        client = FakeClient()
+        client.commission_settings = None
+        with patch("railway_app.exness_market_data.read_live_tick", return_value={
+            "status": "LIVE_TICK_RECEIVED",
+            "symbol": "BTCUSD",
+            "broker_quote_verified": True,
+            "contract_spec_verified": False,
+            "decision": "NO TRADE",
+            "trade_execution": "disabled",
+            "orders_placed": False,
+            "credentials_exposed": False,
+        }):
+            result = read_market_snapshot(client, "BTCUSD", now=self.now)
+        conditions = result["instrument_conditions"]
+        self.assertTrue(result["fees_verified"])
+        self.assertFalse(conditions["commission_settings_available"])
+        self.assertEqual(conditions["commission_policy"]["type"], "commission_free_account_type")
+        self.assertEqual(conditions["commission_policy"]["amount"], "0")
+        self.assertEqual(conditions["commission_verification_source"], "Exness account type policy")
+
+    def test_missing_commission_for_raw_spread_fails_closed(self):
+        client = FakeClient()
+        client.account_name = "Raw Spread"
+        client.commission_settings = None
+        with patch("railway_app.exness_market_data.read_live_tick", return_value={
+            "status": "LIVE_TICK_RECEIVED",
+            "symbol": "BTCUSD",
+            "broker_quote_verified": True,
+            "contract_spec_verified": False,
+            "decision": "NO TRADE",
+            "trade_execution": "disabled",
+            "orders_placed": False,
+            "credentials_exposed": False,
+        }):
+            result = read_market_snapshot(client, "BTCUSD", now=self.now)
+        self.assertFalse(result["fees_verified"])
+        self.assertIsNone(result["instrument_conditions"]["commission_policy"])
+
+    def test_undefined_commission_type_is_not_treated_as_zero(self):
+        client = FakeClient()
+        client.commission_settings = {
+            "commission_type": "undefined",
+            "commission_value": {"amount": "0", "currency": "USD"},
+        }
+        with patch("railway_app.exness_market_data.read_live_tick", return_value={
+            "status": "LIVE_TICK_RECEIVED",
+            "symbol": "BTCUSD",
+            "broker_quote_verified": True,
+            "contract_spec_verified": False,
+            "decision": "NO TRADE",
+            "trade_execution": "disabled",
+            "orders_placed": False,
+            "credentials_exposed": False,
+        }):
+            result = read_market_snapshot(client, "BTCUSD", now=self.now)
+        self.assertFalse(result["fees_verified"])
 
     def test_rejects_unsupported_symbol_before_connecting(self):
         with patch("railway_app.exness_market_data.websocket.create_connection") as connect:
