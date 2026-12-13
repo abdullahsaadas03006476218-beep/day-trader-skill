@@ -51,6 +51,7 @@ class ExnessMultiTimeframeLoaderTests(unittest.TestCase):
         def loader(symbol, interval):
             calls.append(interval)
             return rows, "Exness account-scoped historical bid/ask midpoint candles"
+        loader.exness_account_scoped = True
         with patch("railway_app.mtf_analysis.broker_readiness_gate",
                    return_value={"status": "NO TRADE"}):
             result = multi_timeframe_analysis("XAUUSD", candle_loader=loader,
