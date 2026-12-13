@@ -23,12 +23,13 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
 
     def test_provider_with_strong_verified_history_is_eligible(self):
         result = assess_provider(self.provider())
-        self.assertTrue(result["eligible"])
+        self.assertTrue(result["metrics_passed"])
+        self.assertEqual(result["verification_status"], "not_independently_verified")
         self.assertGreaterEqual(result["score"], 70)
 
     def test_martingale_provider_is_rejected(self):
         result = assess_provider(self.provider(martingale=True))
-        self.assertFalse(result["eligible"])
+        self.assertFalse(result["metrics_passed"])
         self.assertTrue(any("Martingale" in reason for reason in result["reasons"]))
 
     def test_short_history_and_high_drawdown_are_rejected(self):
@@ -41,7 +42,8 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
             "providers": [self.provider("p1"), self.provider("p2")],
             "signals": [self.signal("p1", now), self.signal("p2", now)],
         }, now=now)
-        self.assertEqual(result["decision"], "BUY")
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertEqual(result["candidate_direction"], "BUY")
         self.assertEqual(result["consensus"]["provider_count"], 2)
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
@@ -64,6 +66,7 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
                         self.signal("p3", now, "SELL"), self.signal("p4", now, "SELL")],
         }, now=now)
         self.assertEqual(result["decision"], "WAIT")
+        self.assertIsNone(result["candidate_direction"])
 
     def test_bad_risk_reward_geometry_is_ignored(self):
         now = datetime.now(timezone.utc)
