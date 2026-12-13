@@ -40,9 +40,18 @@ class TelegramSignalBotTests(unittest.TestCase):
         market = {"sources": [{"source": "Exchange A", "status": "ok"}],
                   "cross_exchange_check": {"median_reference_price": 50000}}
         copytrade = {"status": "signal_only", "native_platform_connectors": []}
-        with patch.object(bot, "_local_json", side_effect=[signal, market, copytrade]):
-            report = bot._fullscan("BTCUSD")
+        broker = {"status": "NOT_READY", "missing_or_unverified": [{ "field": "bid" }, { "field": "ask" }]}
+        quality = {"quality": "REFERENCE_OK", "usable_for_reference_context": True,
+                   "available_spot_sources": 3, "max_reference_dispersion_percent": 0.1}
+        with patch.object(bot, "_local_json", side_effect=[signal, market, copytrade, broker]) as local:
+            with patch("railway_app.telegram_signal_bot.assess_public_feed_quality", return_value=quality):
+                report = bot._fullscan("BTCUSD")
+        self.assertEqual([call.args[0] for call in local.call_args_list], [
+            "signal-quality", "market-intelligence", "copytrade/status", "broker-readiness"
+        ])
         self.assertIn("Exchange A: ok", report)
+        self.assertIn("Public-feed quality: REFERENCE_OK", report)
+        self.assertIn("Broker readiness: NOT_READY | missing/unverified checks: 2", report)
         self.assertIn("Copy-trade providers: signal_only", report)
         self.assertIn("Final decision remains WAIT", report)
         self.assertIn("Entry/SL/TP: NOT APPROVED", report)
