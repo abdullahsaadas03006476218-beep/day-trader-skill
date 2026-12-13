@@ -210,6 +210,7 @@ class TelegramSignalBot:
                         try:
                             self._handle(message)
                         except Exception:
+                            # Do not leak tokens, credentials, or exception details to chat/logs.
                             pass
             except Exception:
                 self.stop_event.wait(5)
@@ -232,3 +233,4 @@ def start_configured_bot():
     allowed = parse_chat_allowlist(os.environ.get("TELEGRAM_ALLOWED_CHAT_IDS", ""))
     bot = TelegramSignalBot(token, allowed, int(os.environ.get("PORT", "8080")))
     bot.start()
+    return bot
