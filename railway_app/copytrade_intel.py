@@ -40,7 +40,7 @@ def assess_provider(provider):
     missing = [key for key in required if key not in provider]
     if missing:
         return {"provider_id": str(provider.get("provider_id", "unknown")),
-                "eligible": False, "score": 0, "reasons": ["Missing fields: " + ", ".join(missing)]}
+                "metrics_passed": False, "verification_status": "not_independently_verified", "score": 0, "reasons": ["Missing fields: " + ", ".join(missing)]}
     pid = str(provider["provider_id"]).strip()
     if not pid:
         raise ValueError("provider_id cannot be empty")
@@ -83,7 +83,7 @@ def assess_provider(provider):
     eligible = not reasons and score >= MIN_PROVIDER_SCORE
     if not eligible and not reasons:
         reasons.append("Provider score is below the eligibility threshold.")
-    return {"provider_id": pid, "eligible": eligible, "score": score, "reasons": reasons,
+    return {"provider_id": pid, "metrics_passed": eligible, "verification_status": "not_independently_verified", "score": score, "reasons": reasons,
             "metrics": {"track_record_days": days, "closed_trades": int(trades),
                         "profit_factor": pf, "max_drawdown_pct": dd,
                         "avg_r_multiple": avg_r, "max_risk_per_trade_pct": risk}}
@@ -100,7 +100,7 @@ def evaluate_copy_consensus(payload, now=None):
     if len(providers) > 100 or len(signals) > 500:
         raise ValueError("request exceeds provider or signal limit")
     assessed = [assess_provider(item) for item in providers]
-    eligible = {item["provider_id"]: item for item in assessed if item["eligible"]}
+    eligible = {item["provider_id"]: item for item in assessed if item["metrics_passed"]}
     clock = now or datetime.now(timezone.utc)
     if clock.tzinfo is None:
         raise ValueError("now must be timezone-aware")
@@ -159,18 +159,21 @@ def evaluate_copy_consensus(payload, now=None):
          for key, items in groups.items()],
         key=lambda item: (item["provider_count"], item["average_provider_score"]), reverse=True)
     winner = ranked[0] if ranked else None
+    candidate_direction = None
     if winner and winner["provider_count"] >= MIN_CONSENSUS_PROVIDERS:
         conflicting = any(item["symbol"] == winner["symbol"] and item["side"] != winner["side"]
                           and item["provider_count"] >= MIN_CONSENSUS_PROVIDERS for item in ranked)
-        decision = "WAIT" if conflicting else winner["side"]
-        reason = ("Conflicting eligible-provider consensus." if conflicting else
-                  "Independent eligible providers agree; still requires broker quote, costs and risk validation.")
+        if not conflicting:
+            candidate_direction = winner["side"]
+        reason = ("Conflicting provider directions." if conflicting else
+                  "Provider consensus is only a research candidate. Platform identity and performance are not independently verified by a live adapter.")
     else:
-        decision = "WAIT"
-        reason = "Insufficient fresh agreement from at least two eligible providers."
-    return {"decision": decision, "consensus": winner, "provider_assessments": assessed,
+        reason = "Insufficient fresh agreement from at least two metrics-qualified providers."
+    return {"decision": "WAIT", "candidate_direction": candidate_direction,
+            "copy_signal_status": "RESEARCH_ONLY_SOURCE_NOT_VERIFIED",
+            "consensus": winner, "provider_assessments": assessed,
             "rejected_signal_reasons": rejected[:30],
             "minimum_consensus_providers": MIN_CONSENSUS_PROVIDERS,
             "signal_execution": "disabled", "trade_execution": "disabled",
             "orders_placed": False, "exness_access": "not_used",
-            "warning": reason + " Copy-trader performance is not a guarantee or win probability."}
+            "warning": reason + " No copy signal is approved; historical performance is not a win probability."}
