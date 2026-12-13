@@ -245,7 +245,13 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         "minimum": None, "maximum": None, "average": None, "rejections": 0
     })
     diagnostics["minimum_volume_feasibility"] = ({
-        "status": "ASSESSED",
+        "status": (
+            "MIN_VOLUME_EXCEEDS_RISK_BUDGET"
+            if all(risk > max_loss_usd for risk in minimum_volume_risks)
+            else "MIN_VOLUME_WITHIN_RISK_BUDGET"
+            if all(risk <= max_loss_usd for risk in minimum_volume_risks)
+            else "MIXED_SIGNAL_FEASIBILITY"
+        ),
         "broker_minimum_lots": min_lots,
         "signals_checked": len(minimum_volume_risks),
         "minimum_planned_loss_usd": round(min(minimum_volume_risks), 6),
