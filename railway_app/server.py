@@ -16,6 +16,7 @@ from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
 from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, read_live_tick, read_historical_candles, ExnessMarketDataError
 from railway_app.currency_conversion import convert_jpy_to_usd
 from railway_app.execution_costs import build_execution_cost_profile
+from railway_app.fixed_signal_sensitivity import build_fixed_signal_cost_sensitivity
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -417,6 +418,18 @@ class Handler(BaseHTTPRequestHandler):
                                 "not_a_bound_or_guarantee": True,
                             })
                         execution_cost_profile["risk_feasibility_stress"] = slippage_risk_stress
+                        execution_cost_profile["fixed_signal_combined_cost_sensitivity"] = (
+                            build_fixed_signal_cost_sensitivity(
+                                candles=mid_candles,
+                                bid_ask_candles=broker_candles,
+                                symbol=symbol,
+                                lots=min_lots,
+                                contract_size=contract_size,
+                                risk_cap_usd=risk_cap,
+                                slippage_scenarios=execution_cost_profile["slippage_stress_scenarios"],
+                                conversion_quotes=conversion_quotes,
+                            )
+                        )
                         execution_cost_profile["swap_unit_status"] = "UNVERIFIED_UNDOCUMENTED"
                         execution_cost_profile["swap_unit_note"] = (
                             "No swap conversion is applied: the Exness instrument-conditions API response "
