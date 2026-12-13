@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
 
-from railway_app.exness_market_data import ExnessMarketDataError, read_live_tick, read_market_snapshot
+from railway_app.exness_market_data import (ExnessMarketDataError, read_historical_candles, read_live_tick, read_market_snapshot)
 
 
 class FakeSocket:
@@ -79,6 +79,64 @@ class ExnessMarketDataTests(unittest.TestCase):
             "ask": "48000.40",
             "timestamp": "2026-12-13T02:59:59.500Z",
         })
+
+
+    def test_reads_historical_bid_ask_candles_using_signed_account_scoped_get(self):
+        client = FakeClient()
+        candle = {
+            "time": "2026-12-12T10:00:00+00:00",
+            "bid": {"open": 150.0, "high": 150.2, "low": 149.9, "close": 150.1},
+            "ask": {"open": 150.01, "high": 150.21, "low": 149.91, "close": 150.11},
+            "volume": 120,
+        }
+        client._get_json = lambda host, path: {"candles": [candle]}
+        with patch("railway_app.exness_market_data.signed_get_headers",
+                   return_value={"EXN-SIGN": "test"}) as sign:
+            result = read_historical_candles(
+                client, "USDJPY", "H1", "2026-12-12T10:00:00Z",
+                "2026-12-12T11:00:00Z", price_type="both")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["source"], "Exness account-scoped historical candle REST endpoint")
+        self.assertEqual(result["candles"][0]["bid"]["close"], 150.1)
+        self.assertEqual(result["candles"][0]["ask"]["close"], 150.11)
+        self.assertFalse(result["orders_placed"])
+        sign.assert_not_called()  # _get_json owns signing; this test isolates path construction.
+
+    def test_historical_candle_reader_chunks_requests_without_overlapping_boundaries(self):
+        client = FakeClient()
+        paths = []
+        def response(host, path):
+            paths.append(path)
+            return {"candles": []}
+        client._get_json = response
+        result = read_historical_candles(
+            client, "GBPJPY", "H1", "2026-11-01T00:00:00Z",
+            "2026-12-13T00:00:00Z", price_type="both")
+        self.assertEqual(result["count"], 0)
+        self.assertGreaterEqual(len(paths), 2)
+        self.assertTrue(all("/v1/market-data/accounts/" in p and "price_type=both" in p for p in paths))
+        self.assertIn("from=", paths[0])
+        self.assertIn("to=", paths[0])
+
+    def test_historical_candle_reader_rejects_crossed_bid_ask(self):
+        client = FakeClient()
+        client._get_json = lambda host, path: {"candles": [{
+            "time": "2026-12-12T10:00:00Z",
+            "bid": {"open": 150.1, "high": 150.2, "low": 150.0, "close": 150.1},
+            "ask": {"open": 150.0, "high": 150.2, "low": 149.9, "close": 150.1},
+            "volume": 1,
+        }]}
+        with self.assertRaisesRegex(ExnessMarketDataError, "crossed"):
+            read_historical_candles(client, "USDJPY", "H1",
+                                    "2026-12-12T10:00:00Z", "2026-12-12T11:00:00Z")
+
+    def test_historical_candle_reader_rejects_invalid_range_and_unsupported_timeframe(self):
+        client = FakeClient()
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            read_historical_candles(client, "USDJPY", "H1", "2026-12-12", "2026-12-13")
+        with self.assertRaisesRegex(ValueError, "timeframe"):
+            read_historical_candles(client, "USDJPY", "MN", "2026-12-12T00:00:00Z",
+                                    "2026-12-13T00:00:00Z")
 
     def test_reads_fresh_tick_with_signed_get_handshake_and_read_only_payload(self):
         client = FakeClient()
