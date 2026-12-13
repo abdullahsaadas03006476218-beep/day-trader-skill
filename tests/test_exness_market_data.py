@@ -2,6 +2,7 @@ import json
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
 
 from railway_app.exness_market_data import (ExnessMarketDataError, read_historical_candles, read_live_tick, read_market_snapshot)
 
@@ -102,6 +103,29 @@ class ExnessMarketDataTests(unittest.TestCase):
         self.assertEqual(result["candles"][0]["ask"]["close"], 150.11)
         self.assertFalse(result["orders_placed"])
         sign.assert_not_called()  # _get_json owns signing; this test isolates path construction.
+
+    def test_historical_candle_reader_aligns_start_to_candle_open_boundary(self):
+        client = FakeClient()
+        client._market_access_point = "https://ap.example.exness.com"
+        paths = []
+        candle = {
+            "time": "2026-12-12T10:00:00Z",
+            "bid": {"open": 150.0, "high": 150.2, "low": 149.9, "close": 150.1},
+            "ask": {"open": 150.01, "high": 150.21, "low": 149.91, "close": 150.11},
+            "volume": 1,
+        }
+        def response(host, path):
+            paths.append(path)
+            return {"candles": [candle]}
+        client._get_json = response
+        result = read_historical_candles(
+            client, "USDJPY", "H1", "2026-12-12T10:37:00Z",
+            "2026-12-12T11:30:00Z", price_type="both")
+        query = parse_qs(urlparse(paths[0]).query)
+        self.assertEqual(query["from"][0], "2026-12-12T10:00:00+00:00")
+        self.assertEqual(result["from"], "2026-12-12T10:00:00+00:00")
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["candles"][0]["time"], "2026-12-12T10:00:00Z")
 
     def test_historical_candle_reader_chunks_requests_without_overlapping_boundaries(self):
         client = FakeClient()
