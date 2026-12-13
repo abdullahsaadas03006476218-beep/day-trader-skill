@@ -63,4 +63,5 @@ def build_exness_candle_loader(client, now_factory=None):
                 "volume": float(row.get("volume") or 0),
             })
         return candles, "Exness account-scoped historical bid/ask midpoint candles"
+    load.exness_account_scoped = True
     return load
