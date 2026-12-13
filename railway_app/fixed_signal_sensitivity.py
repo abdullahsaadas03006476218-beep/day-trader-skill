@@ -166,6 +166,9 @@ def build_fixed_signal_cost_sensitivity(*, candles, bid_ask_candles, symbol,
                     "infeasible_signals": len(rows) - feasible,
                     "minimum_planned_loss_usd": min(risks) if risks else None,
                     "maximum_planned_loss_usd": max(risks) if risks else None,
+                    # Arithmetic thresholds only: these do not change the configured cap.
+                    "risk_cap_required_for_at_least_one_signal_usd": min(risks) if risks else None,
+                    "risk_cap_required_for_all_signals_usd": max(risks) if risks else None,
                     "risk_cap_usd": risk_cap_usd,
                 })
     rejection_diagnostics = _build_rejection_diagnostics(
@@ -193,6 +196,7 @@ def build_fixed_signal_cost_sensitivity(*, candles, bid_ask_candles, symbol,
             "The same candidate signal set is used for every stop and slippage combination; this isolates planned-risk arithmetic from simulated holding-period changes.",
             "Slippage values are hypothetical sensitivity reserves, not measured bounds or broker guarantees.",
             "Swap is excluded because the API field units remain undocumented; risk-budget verification remains false.",
+            "Required-cap thresholds are arithmetic feasibility diagnostics, not recommendations to increase the configured risk cap.",
             "This diagnostic does not validate strategy profitability or authorize trading."
         ],
         "sensitivity_only": True,
