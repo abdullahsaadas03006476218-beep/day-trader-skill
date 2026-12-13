@@ -153,6 +153,23 @@ def read_instrument_conditions(client, symbol):
         )
         commission_policy = None
 
+    # Exness returns swap values and weekday multipliers, but the public
+    # instrument-condition schema available to this integration does not define
+    # their calculation unit/formula. Preserve raw values; never convert them
+    # into account-currency costs without an authoritative unit definition.
+    swap_values_available = (
+        conditions.get("swap_long") is not None
+        and conditions.get("swap_short") is not None
+        and isinstance(conditions.get("swap_multipliers"), list)
+    )
+    swap_costs_verified = False
+    swap_verification_reason = (
+        "Raw swap rates and multipliers are present, but their charge unit and "
+        "account-currency calculation are not verified from the available API schema."
+        if swap_values_available else
+        "Swap rates or weekday multipliers are missing."
+    )
+
     quote_currency = conditions.get("quote_currency")
     pnl_rule_verified = (
         _positive_number(conditions.get("contract_size")) is not None
@@ -177,6 +194,15 @@ def read_instrument_conditions(client, symbol):
         "commission_verification_source": commission_verification_source,
         "fees_verified": bool(fees_verified),
         "fees_verification_reason": fees_verification_reason,
+        "swap_values_available": bool(swap_values_available),
+        "swap_costs_verified": bool(swap_costs_verified),
+        "swap_verification_reason": swap_verification_reason,
+        "slippage_costs_verified": False,
+        "slippage_verification_reason": "Slippage is execution-dependent and cannot be proven from a quote snapshot.",
+        "execution_costs_verified": False,
+        "execution_costs_verification_reason": "Commission is verified, but swap charging and execution slippage are not fully verified.",
+        "risk_budget_verified": False,
+        "risk_budget_verification_reason": "The maximum-loss budget cannot be certified until all applicable holding and execution costs are bounded.",
         "pnl_rule_verified": bool(pnl_rule_verified),
         "pnl_calculation": {
             "formula": "price_difference * lots * contract_size",
