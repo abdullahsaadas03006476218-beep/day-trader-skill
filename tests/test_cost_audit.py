@@ -48,7 +48,7 @@ class CostAuditTests(unittest.TestCase):
 
     def test_jpy_pairs_require_verified_conversion_and_use_bid(self):
         args = dict(BASE, symbol="USDJPY", contract_size=100000,
-                    entry=150.0, stop=150.001, lots=0.01,
+                    entry=150.0, stop=149.999, lots=0.01,
                     usd_jpy_bid=150.0, usd_jpy_ask=150.01,
                     conversion_quote_verified=True)
         r = audit_trade_costs(**args)
