@@ -128,6 +128,15 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
         self.assertEqual([item["symbol"] for item in result["markets"]],list(symbols))
         self.assertTrue(all(item["decision"]=="NO TRADE" for item in result["markets"]))
         for item in result["markets"]:
+            profile = item["execution_cost_profile"]
+            self.assertEqual(profile["status"], "HISTORICAL_SPREAD_PROFILE")
+            self.assertEqual(profile["source"], "Exness account-scoped historical bid/ask candles")
+            self.assertEqual(len(profile["slippage_stress_scenarios"]), 3)
+            self.assertFalse(profile["slippage_verified"])
+            self.assertFalse(profile["slippage_bounded"])
+            self.assertFalse(profile["swap_verified"])
+            self.assertFalse(profile["risk_budget_verified"])
+            self.assertEqual(profile["decision"], "NO TRADE")
             sweep = item["stop_distance_sensitivity"]
             self.assertEqual([point["stop_atr"] for point in sweep],
                              [0.5, 0.75, 1.0, 1.25, 1.5])
