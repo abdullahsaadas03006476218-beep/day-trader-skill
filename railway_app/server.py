@@ -24,6 +24,7 @@ from railway_app.market_availability import classify_broker_availability
 from railway_app.walk_forward import run_walk_forward
 from railway_app.signal_quality import grade_signal_quality
 from railway_app.copytrade_intel import evaluate_copy_consensus
+from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_allowlist
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -57,6 +58,22 @@ class Handler(BaseHTTPRequestHandler):
                                "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
+            return
+        if parsed.path == "/telegram/status":
+            token_configured = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
+            allowed = parse_chat_allowlist(os.environ.get("TELEGRAM_ALLOWED_CHAT_IDS", ""))
+            self.respond(200, {
+                "bot": "telegram-signal-assistant",
+                "token_configured": token_configured,
+                "allowed_chat_count": len(allowed),
+                "commands": ["/start", "/help", "/status", "/signal SYMBOL",
+                             "/watch SYMBOL", "/unwatch SYMBOL", "/watchlist"],
+                "watch_scan_interval_seconds": 300,
+                "signal_mode": "WAIT_or_observation_only",
+                "trade_execution": "disabled",
+                "orders_placed": False,
+                "exness_order_access": "none"
+            })
             return
         if parsed.path == "/copytrade/status":
             self.respond(200, {
@@ -887,4 +904,5 @@ class Handler(BaseHTTPRequestHandler):
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
 
 if __name__ == "__main__":
+    start_configured_bot()
     HTTPServer(("0.0.0.0", int(os.environ.get("PORT","8080"))), Handler).serve_forever()
