@@ -99,3 +99,28 @@ No candidate may be promoted based solely on provider-submitted JSON fields or a
 - **Generic provider webhook:** suitable for signal transport only. A shared webhook token authenticates the sender, not the trading account or its performance. It cannot independently attest a provider.
 
 Until a trusted adapter is built and authorized by the user, submitted provider figures may be quantitatively screened for research but cannot contribute to consensus or change the trading signal. Never ask for master/investor passwords, MT4/MT5 credentials, or trading permissions.
+
+
+## cTrader Open API read-only onboarding
+
+The service now exposes an OAuth onboarding flow:
+
+- `GET /copytrade/ctrader/connect` starts cTrader authorization.
+- `GET /copytrade/ctrader/callback` validates one-time signed state, exchanges the authorization code and stores the token bundle encrypted.
+- `GET /copytrade/ctrader/status` reports token-store status without returning credentials.
+
+The authorization request hard-codes `scope=accounts`; it never requests the `trading` scope. OAuth tokens are encrypted with Fernet and written to the Railway persistent mount at `/data/ctrader_tokens.enc`. OAuth state is one-time, signed, and stored at `/data/ctrader_oauth_states.json`. Both files are created with restrictive file permissions.
+
+### Required Railway configuration
+
+- `CTRADER_CLIENT_ID` - application client ID from the cTrader Open API portal.
+- `CTRADER_CLIENT_SECRET` - application secret, entered only in Railway variables.
+- `CTRADER_REDIRECT_URI` - exactly `https://day-trader-analysis-production.up.railway.app/copytrade/ctrader/callback`, and the same URI must be registered in the cTrader application.
+- `CTRADER_OAUTH_STATE_SECRET` - service-generated signing secret.
+- `CTRADER_TOKEN_ENCRYPTION_KEY` - service-generated Fernet key.
+- `CTRADER_TOKEN_STORE_PATH=/data/ctrader_tokens.enc`.
+- `CTRADER_STATE_STORE_PATH=/data/ctrader_oauth_states.json`.
+
+Attach a persistent Railway volume at `/data` before enabling OAuth. Never commit credentials or paste secrets into Telegram/chat.
+
+**Scope limitation:** completing OAuth proves that the user authorized this application for view-only access to selected cTrader accounts. It does not by itself verify a third-party copy provider, fetch raw deal history, or qualify a provider for consensus. The cTrader Protobuf account/history adapter is a separate next engineering stage. Until that adapter independently reconciles account identity and raw history, `provider_history_verified=false`, native provider connector count remains zero, and copy-trade consensus remains blocked.

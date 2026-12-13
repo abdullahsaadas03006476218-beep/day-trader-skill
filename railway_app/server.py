@@ -24,6 +24,7 @@ from railway_app.market_availability import classify_broker_availability
 from railway_app.walk_forward import run_walk_forward
 from railway_app.signal_quality import grade_signal_quality
 from railway_app.copytrade_intel import evaluate_copy_consensus
+from railway_app.ctrader_oauth import (authorization_url as ctrader_authorization_url, issue_state as ctrader_issue_state, consume_state as ctrader_consume_state, exchange_code as ctrader_exchange_code, save_tokens as ctrader_save_tokens, token_status as ctrader_token_status)
 from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_allowlist
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +77,67 @@ class Handler(BaseHTTPRequestHandler):
                 "exness_order_access": "none"
             })
             return
+        if parsed.path == "/copytrade/ctrader/connect":
+            client_id = os.environ.get("CTRADER_CLIENT_ID", "").strip()
+            redirect_uri = os.environ.get("CTRADER_REDIRECT_URI", "").strip()
+            state_secret = os.environ.get("CTRADER_OAUTH_STATE_SECRET", "")
+            state_path = os.environ.get("CTRADER_STATE_STORE_PATH", "/data/ctrader_oauth_states.json")
+            if not all((client_id, redirect_uri, state_secret, os.environ.get("CTRADER_CLIENT_SECRET", ""), os.environ.get("CTRADER_TOKEN_ENCRYPTION_KEY", ""))):
+                self.respond(503, {"error": "ctrader_oauth_not_configured",
+                    "required_variables": ["CTRADER_CLIENT_ID", "CTRADER_CLIENT_SECRET",
+                        "CTRADER_REDIRECT_URI", "CTRADER_OAUTH_STATE_SECRET",
+                        "CTRADER_TOKEN_ENCRYPTION_KEY"],
+                    "scope": "accounts_only", "trade_execution": "disabled"})
+                return
+            try:
+                state = ctrader_issue_state(state_secret, state_path)
+                location = ctrader_authorization_url(client_id, redirect_uri, state)
+                self.send_response(302)
+                self.send_header("Location", location)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+            except Exception:
+                self.respond(503, {"error": "ctrader_oauth_start_failed",
+                    "trade_execution": "disabled"})
+            return
+        if parsed.path == "/copytrade/ctrader/callback":
+            q = parse_qs(parsed.query)
+            code = q.get("code", [""])[0]
+            state = q.get("state", [""])[0]
+            state_secret = os.environ.get("CTRADER_OAUTH_STATE_SECRET", "")
+            state_path = os.environ.get("CTRADER_STATE_STORE_PATH", "/data/ctrader_oauth_states.json")
+            token_path = os.environ.get("CTRADER_TOKEN_STORE_PATH", "/data/ctrader_tokens.enc")
+            try:
+                if q.get("error"):
+                    raise ValueError("cTrader authorization was denied or cancelled")
+                ctrader_consume_state(state, state_secret, state_path)
+                tokens = ctrader_exchange_code(code,
+                    os.environ.get("CTRADER_CLIENT_ID", ""),
+                    os.environ.get("CTRADER_CLIENT_SECRET", ""),
+                    os.environ.get("CTRADER_REDIRECT_URI", ""))
+                ctrader_save_tokens(tokens, token_path,
+                    os.environ.get("CTRADER_TOKEN_ENCRYPTION_KEY", ""))
+                self.respond(200, {"ok": True, "oauth_authorized": True,
+                    "scope": "accounts", "account_history_connected": False,
+                    "provider_history_verified": False,
+                    "next_step": "Complete the read-only account-history adapter before any provider can count toward consensus.",
+                    "trade_execution": "disabled", "orders_placed": False})
+            except Exception as exc:
+                self.respond(400, {"ok": False, "oauth_authorized": False,
+                    "error": str(exc)[:160], "trade_execution": "disabled",
+                    "orders_placed": False})
+            return
+        if parsed.path == "/copytrade/ctrader/status":
+            token_path = os.environ.get("CTRADER_TOKEN_STORE_PATH", "/data/ctrader_tokens.enc")
+            status = ctrader_token_status(token_path,
+                os.environ.get("CTRADER_TOKEN_ENCRYPTION_KEY", ""))
+            self.respond(200, {"platform": "cTrader Open API", **status,
+                "scope": status.get("scope", "accounts_only"),
+                "account_history_connected": False,
+                "provider_history_verified": False,
+                "native_provider_connector": False,
+                "trade_execution": "disabled", "orders_placed": False})
+            return
         if parsed.path == "/copytrade/status":
             self.respond(200, {
                 "module": "copytrade-intelligence",
@@ -85,6 +147,10 @@ class Handler(BaseHTTPRequestHandler):
                 "independent_source_verification": "required",
                 "ingestion": "authenticated JSON webhook; sender authentication does not verify provider identity or performance",
                 "native_platform_connectors": [],
+                "ctrader_oauth_onboarding": "/copytrade/ctrader/connect",
+                "ctrader_oauth_status": "/copytrade/ctrader/status",
+                "ctrader_oauth_scope": "accounts_only",
+                "ctrader_account_history_adapter": "not_connected",
                 "independently_verified_provider_count": 0,
                 "supported_integration_path": "cTrader Open API OAuth accounts-scope adapter requires user-created approved app credentials and account consent",
                 "minimum_provider_history_days": 90,
