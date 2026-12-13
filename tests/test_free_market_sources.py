@@ -63,7 +63,7 @@ class FreeMarketSourcesTests(unittest.TestCase):
     def test_gold_route_does_not_claim_fake_live_multi_source(self):
         result = market_sources.market_intelligence("XAUUSD")
         self.assertEqual(result["status"], "limited_free_sources")
-        self.assertIn("cannot be copied into Railway", result["not_connected_to_railway"])
+        self.assertIn("not an Exness executable CFD quote", result["warning"])
 
 
 if __name__ == "__main__":
