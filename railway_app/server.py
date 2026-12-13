@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from railway_app.analysis import analyze, fetch_candles
 from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
+from railway_app.universal_market_data import coverage_report, read_quote
 from railway_app.risk_gate import configured_risk_cap_usd
 from railway_app.backtest import run_backtest
 from railway_app.cost_audit import audit_trade_costs
@@ -57,8 +58,33 @@ class Handler(BaseHTTPRequestHandler):
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSD":"Yahoo Finance reference + Exness account-scoped quote/conditions", "EURUSD":"Yahoo Finance reference + Exness account-scoped quote/conditions", "USDJPY":"Yahoo Finance reference + Exness account-scoped quote/conditions", "GBPJPY":"Yahoo Finance reference + Exness account-scoped quote/conditions"},
                                "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
+                               "market_intelligence":"/market-intelligence/coverage",
+                               "provider_quote":"/market-intelligence/quote?symbol=SYMBOL&asset_class=CLASS",
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
+            return
+        if parsed.path == "/market-intelligence/coverage":
+            self.respond(200, coverage_report())
+            return
+        if parsed.path == "/market-intelligence/quote":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", [""])[0]
+            asset_class = q.get("asset_class", [""])[0]
+            if not symbol or not asset_class:
+                self.respond(400, {
+                    "error": "symbol_and_asset_class_required",
+                    "example": "/market-intelligence/quote?symbol=AAPL&asset_class=equities",
+                    "trade_execution": "disabled",
+                    "orders_placed": False,
+                })
+                return
+            try:
+                result = read_quote(symbol, asset_class)
+                code = 200 if result.get("status") == "ok" else 503
+                self.respond(code, result)
+            except ValueError as exc:
+                self.respond(400, {"error": str(exc), "decision": "WAIT",
+                                   "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path == "/telegram/status":
             token_configured = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
