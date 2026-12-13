@@ -151,5 +151,5 @@ def analyze(symbol="XAUUSD", interval="15m"):
                         "risk_sizing_permitted": False,
                         "note": "No order ticket is generated; broker contract value and all costs must be verified first."},
         "warning": PUBLIC_FEED_WARNING if is_btc else
-            "Perpetual futures differ from broker spot/CFD gold; weekend pricing, funding, basis and liquidity may differ. " + PUBLIC_FEED_WARNING
+            "Yahoo FX/gold reference candles are not Exness executable quotes; weekend closures, spreads, financing, contract sizes and currency conversion can differ. " + PUBLIC_FEED_WARNING
     }
