@@ -79,7 +79,7 @@ class MultiTimeframeTests(unittest.TestCase):
     def test_timezone_naive_or_non_chronological_closed_candles_are_rejected(self):
         rows = self.candles(300)
         rows[10]["time"] = "2026-12-10T00:00:00"
-        with self.assertRaisesRegex(ValueError, "explicit timezone"):
+        with self.assertRaisesRegex(ValueError, "timezone-aware time"):
             _timeframe_snapshot(rows, 300, self.now)
         rows = self.candles(300)
         rows[10]["time"] = rows[9]["time"]
