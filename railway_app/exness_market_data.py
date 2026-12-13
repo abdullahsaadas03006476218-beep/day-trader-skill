@@ -276,8 +276,16 @@ def read_historical_candles(client, symbol, timeframe, start, end,
             if not isinstance(candle, dict):
                 raise ExnessMarketDataError("Exness returned a malformed historical candle.")
             stamp = _parse_timestamp(candle.get("time"))
-            if stamp is None or stamp < start_time or stamp >= end_time:
-                raise ExnessMarketDataError("Exness returned a candle outside the requested time range.")
+            if stamp is None:
+                raise ExnessMarketDataError(
+                    "Exness returned a candle with an invalid or timezone-naive timestamp.")
+            if stamp < start_time or stamp >= end_time:
+                raise ExnessMarketDataError(
+                    "Exness returned a candle outside the requested time range "
+                    f"(candle_time={stamp.isoformat()}, "
+                    f"requested_from={start_time.isoformat()}, "
+                    f"requested_to_exclusive={end_time.isoformat()}, "
+                    f"timeframe={timeframe}).")
             if previous_time is not None and stamp <= previous_time:
                 raise ExnessMarketDataError("Exness historical candles are not strictly chronological.")
             if price_type == "both":

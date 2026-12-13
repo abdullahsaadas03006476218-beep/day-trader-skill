@@ -120,6 +120,22 @@ class ExnessMarketDataTests(unittest.TestCase):
         self.assertIn("from=", paths[0])
         self.assertIn("to=", paths[0])
 
+    def test_historical_candle_reader_reports_exact_out_of_range_timestamp(self):
+        client = FakeClient()
+        client._market_access_point = "https://ap.example.exness.com"
+        client._get_json = lambda host, path: {"candles": [{
+            "time": "2026-12-12T09:00:00Z",
+            "bid": {"open": 150.0, "high": 150.2, "low": 149.9, "close": 150.1},
+            "ask": {"open": 150.01, "high": 150.21, "low": 149.91, "close": 150.11},
+            "volume": 1,
+        }]}
+        with self.assertRaisesRegex(
+                ExnessMarketDataError,
+                r"candle_time=2026-12-12T09:00:00\+00:00.*requested_from=.*requested_to_exclusive=.*timeframe=H1"):
+            read_historical_candles(
+                client, "USDJPY", "H1", "2026-12-12T10:00:00Z",
+                "2026-12-12T11:00:00Z", price_type="both")
+
     def test_historical_candle_reader_rejects_crossed_bid_ask(self):
         client = FakeClient()
         client._market_access_point = "https://ap.example.exness.com"
