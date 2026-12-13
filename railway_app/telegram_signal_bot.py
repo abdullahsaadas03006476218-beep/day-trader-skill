@@ -28,7 +28,14 @@ def format_signal_message(symbol, result):
     reasons = result.get("reasons") or []
     lines = ["%s - %s" % (symbol, signal)]
     if candidate:
-        lines.append("Directional bias: %s (observation only)" % candidate)
+        lines.append("Candidate: %s (research-only; not an approved trade)" % candidate)
+    levels = result.get("reference_levels") or {}
+    if levels:
+        lines.append("Reference Entry: %s | SL: %s | TP: %s" % (
+            levels.get("entry_reference"), levels.get("stop_loss_reference"),
+            levels.get("take_profit_reference")))
+        lines.append("Indicative R:R: %s | %s" % (
+            levels.get("risk_reward"), levels.get("status", "research-only")))
     lines.append("Quality: %s" % status)
     if score is not None:
         lines.append("Evidence points: %s (not win probability)" % score)
@@ -47,8 +54,10 @@ def format_signal_message(symbol, result):
             for frame in ("4h", "1h", "15m", "5m")))
     if reasons:
         lines.append("Checks: " + "; ".join(str(x) for x in reasons[:3]))
-    lines.extend(["Entry/SL/TP: NOT APPROVED (cost and risk gates required).",
-                  "Execution: DISABLED | Exness orders: NONE"])
+    if not levels:
+        lines.append("Reference Entry/SL/TP: unavailable - insufficient aligned reference data.")
+    lines.extend(["Public-reference prices only; not Exness prices. Broker was not accessed.",
+                  "Execution: DISABLED | Broker orders: NONE"])
     return "\n".join(lines)
 
 
@@ -95,7 +104,7 @@ class TelegramSignalBot:
         signal = self._local_json("signal-quality", symbol, timeout=55)
         market = self._local_json("market-intelligence", symbol, timeout=25)
         copytrade = self._local_json("copytrade/status", symbol, timeout=15)
-        broker = self._local_json("broker-readiness", symbol, timeout=15)
+        # Deliberately do not call broker-readiness: this scan must not access Exness.
         data_quality = assess_public_feed_quality(symbol, market)
         lines = ["FULL EVIDENCE SCAN - " + symbol, format_signal_message(symbol, signal)]
         sources = market.get("sources") or []
@@ -118,19 +127,12 @@ class TelegramSignalBot:
             lines.append("Independent BTC spot sources: %s | max dispersion: %s%%" % (
                 data_quality.get("available_spot_sources"),
                 data_quality.get("max_reference_dispersion_percent")))
-        missing_broker_checks = broker.get("missing_or_unverified") or []
-        lines.append("Broker readiness: %s | missing/unverified checks: %s" % (
-            broker.get("status", "UNKNOWN"), len(missing_broker_checks)))
-        if missing_broker_checks:
-            missing_names = [str(item.get("field") or item.get("check") or item.get("name") or "unspecified")
-                             for item in missing_broker_checks if isinstance(item, dict)]
-            if missing_names:
-                lines.append("Broker checks to resolve: " + ", ".join(missing_names[:20]))
+        lines.append("Broker / Exness: NOT ACCESSED by this scan.")
         lines.append("Copy-trade providers: %s | verified native connectors: %s" % (
             copytrade.get("status", "unknown"),
             len(copytrade.get("native_platform_connectors") or [])))
         lines.append("Copy-trade evidence is not counted as a signal until source and raw history are independently verified.")
-        lines.append("Final decision remains WAIT unless every live broker, cost, risk and evidence gate passes.")
+        lines.append("Final status remains WAIT; candidate levels are public-reference research only, not executable prices.")
         return "\n".join(lines)
 
     def _authorized(self, chat_id):
