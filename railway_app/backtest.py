@@ -83,10 +83,12 @@ def _normalize_usdjpy_quotes(quotes, candle_times):
             ask_high = float(quote.get("ask_high", ask))
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Every USDJPY quote needs time, bid and ask.") from exc
-        import math
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise ValueError("USDJPY quote timestamps must include an explicit timezone.")
         if (not all(math.isfinite(x) and x > 0 for x in (bid, ask, bid_low, ask_high))
                 or ask < bid or bid_low > bid or ask_high < ask):
             raise ValueError("USDJPY historical bid/ask OHLC bounds must be finite, positive, ordered and non-crossed.")
+        stamp = stamp.astimezone(timezone.utc)
         if previous_time is not None and stamp <= previous_time:
             raise ValueError("USDJPY quotes must be strictly chronological.")
         previous_time = stamp
