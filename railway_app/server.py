@@ -82,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
             redirect_uri = os.environ.get("CTRADER_REDIRECT_URI", "").strip()
             state_secret = os.environ.get("CTRADER_OAUTH_STATE_SECRET", "")
             state_path = os.environ.get("CTRADER_STATE_STORE_PATH", "/data/ctrader_oauth_states.json")
-            if not all((client_id, redirect_uri, state_secret, os.environ.get("CTRADER_CLIENT_SECRET", ""), os.environ.get("CTRADER_TOKEN_ENCRYPTION_KEY", "")):
+            if not all((client_id, redirect_uri, state_secret, os.environ.get("CTRADER_CLIENT_SECRET", ""), os.environ.get("CTRADER_TOKEN_ENCRYPTION_KEY", ""))):
                 self.respond(503, {"error": "ctrader_oauth_not_configured",
                     "required_variables": ["CTRADER_CLIENT_ID", "CTRADER_CLIENT_SECRET",
                         "CTRADER_REDIRECT_URI", "CTRADER_OAUTH_STATE_SECRET",
