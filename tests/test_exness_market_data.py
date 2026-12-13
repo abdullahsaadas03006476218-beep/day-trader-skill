@@ -83,6 +83,7 @@ class ExnessMarketDataTests(unittest.TestCase):
 
     def test_reads_historical_bid_ask_candles_using_signed_account_scoped_get(self):
         client = FakeClient()
+        client._market_access_point = "https://ap.example.exness.com"
         candle = {
             "time": "2026-12-12T10:00:00+00:00",
             "bid": {"open": 150.0, "high": 150.2, "low": 149.9, "close": 150.1},
@@ -104,6 +105,7 @@ class ExnessMarketDataTests(unittest.TestCase):
 
     def test_historical_candle_reader_chunks_requests_without_overlapping_boundaries(self):
         client = FakeClient()
+        client._market_access_point = "https://ap.example.exness.com"
         paths = []
         def response(host, path):
             paths.append(path)
@@ -120,6 +122,7 @@ class ExnessMarketDataTests(unittest.TestCase):
 
     def test_historical_candle_reader_rejects_crossed_bid_ask(self):
         client = FakeClient()
+        client._market_access_point = "https://ap.example.exness.com"
         client._get_json = lambda host, path: {"candles": [{
             "time": "2026-12-12T10:00:00Z",
             "bid": {"open": 150.1, "high": 150.2, "low": 150.0, "close": 150.1},
