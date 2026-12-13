@@ -157,9 +157,9 @@ class Handler(BaseHTTPRequestHandler):
                 symbol = q["symbol"][0].upper()
                 conditions = read_instrument_conditions(ExnessReadOnlyClient.from_env(), symbol)
                 values = conditions.get("values", {})
-                if not values.get("swap_long") and values.get("swap_long") != "0":
+                if values.get("swap_long") is None or str(values.get("swap_long")).strip() == "":
                     raise ValueError("Current Exness swap_long value is unavailable.")
-                if not values.get("swap_short") and values.get("swap_short") != "0":
+                if values.get("swap_short") is None or str(values.get("swap_short")).strip() == "":
                     raise ValueError("Current Exness swap_short value is unavailable.")
                 result = calibrate_swap_units(
                     symbol=symbol,
