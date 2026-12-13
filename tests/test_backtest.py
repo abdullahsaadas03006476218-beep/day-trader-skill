@@ -35,6 +35,13 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertLessEqual(result["assumptions"]["max_planned_loss_usd"], 0.50)
 
+    def test_simulated_positions_do_not_overlap(self):
+        result = run_backtest(self.candles(), **self.params())
+        for segment in ("train", "out_of_sample"):
+            trades = result["trades"][segment]
+            for previous, following in zip(trades, trades[1:]):
+                self.assertLessEqual(previous["exit_time"], following["entry_time"])
+
     def test_hard_cap_clamps_user_value(self):
         result = run_backtest(self.candles(), **dict(self.params(), max_loss_usd=50))
         self.assertEqual(result["assumptions"]["max_planned_loss_usd"], 0.50)
