@@ -1,5 +1,5 @@
 """Read-only Railway analysis API. Broker execution is intentionally absent."""
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 import json, os, hmac
 from pathlib import Path
@@ -905,4 +905,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     start_configured_bot()
-    HTTPServer(("0.0.0.0", int(os.environ.get("PORT","8080"))), Handler).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT","8080"))), Handler).serve_forever()
