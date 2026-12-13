@@ -8,7 +8,7 @@ import websocket
 
 from railway_app.exness_readonly import signed_get_headers, validate_base_url
 
-SUPPORTED = ("BTCUSD", "XAUUSD")
+SUPPORTED = ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY")
 COMMISSION_FREE_ACCOUNT_TYPES = {"STANDARD", "STANDARD CENT", "PRO"}
 MAX_TICK_AGE_SECONDS = 5.0
 MAX_FUTURE_SKEW_SECONDS = 2.0
@@ -88,7 +88,7 @@ def _resolve_access_point(client):
 def read_instrument_conditions(client, symbol):
     symbol = str(symbol or "").strip().upper()
     if symbol not in SUPPORTED:
-        raise ValueError("Use BTCUSD or XAUUSD.")
+        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     path = (
         f"/v1/configuration/accounts/{client.account_id}/"
         f"instruments/{symbol}/conditions"
@@ -220,7 +220,7 @@ def read_instrument_conditions(client, symbol):
 def read_live_tick(client, symbol, timeout=8.0, now=None):
     symbol = str(symbol or "").strip().upper()
     if symbol not in SUPPORTED:
-        raise ValueError("Use BTCUSD or XAUUSD.")
+        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     timeout = min(max(float(timeout), 2.0), 12.0)
     access_point = _resolve_access_point(client)
 
@@ -309,7 +309,7 @@ def read_live_tick(client, symbol, timeout=8.0, now=None):
 def read_market_snapshot(client, symbol, timeout=8.0, now=None):
     symbol = str(symbol or "").strip().upper()
     if symbol not in SUPPORTED:
-        raise ValueError("Use BTCUSD or XAUUSD.")
+        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     conditions = read_instrument_conditions(client, symbol)
     tick = read_live_tick(client, symbol, timeout=timeout, now=now)
     tick["instrument_conditions"] = conditions
