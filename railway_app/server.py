@@ -67,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
                 "token_configured": token_configured,
                 "allowed_chat_count": len(allowed),
                 "commands": ["/start", "/help", "/status", "/signal SYMBOL",
-                             "/watch SYMBOL", "/unwatch SYMBOL", "/watchlist"],
+                             "/watch SYMBOL", "/unwatch SYMBOL", "/watchlist", "/copytrade", "/fullscan SYMBOL"],
                 "watch_scan_interval_seconds": 300,
                 "signal_mode": "WAIT_or_observation_only",
                 "trade_execution": "disabled",
