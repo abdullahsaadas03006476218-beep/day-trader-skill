@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/btc-public-reference-adapter]
+    branches: [main]
 permissions:
   contents: read
 jobs:
