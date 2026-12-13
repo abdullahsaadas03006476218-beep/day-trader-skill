@@ -1,5 +1,6 @@
 """Deterministic, cost-aware historical backtesting. Never places orders."""
-from datetime import datetime
+from datetime import datetime, timezone
+import math
 
 HARD_RISK_CAP_USD = 0.50
 
@@ -321,8 +322,13 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
             o, h, l, c = [float(candle[k]) for k in ("open", "high", "low", "close")]
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError("Every candle needs time/open/high/low/close.") from exc
-        if min(o, h, l, c) <= 0 or h < max(o, c, l) or l > min(o, c):
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            raise ValueError("Candle timestamps must include an explicit timezone.")
+        if not all(math.isfinite(value) and value > 0 for value in (o, h, l, c)):
+            raise ValueError("OHLC prices must be finite and positive.")
+        if h < max(o, c, l) or l > min(o, c):
             raise ValueError("Invalid OHLC candle.")
+        stamp = stamp.astimezone(timezone.utc)
         if previous_time is not None and stamp <= previous_time:
             raise ValueError("Candles must be strictly chronological.")
         previous_time = stamp
