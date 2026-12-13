@@ -36,6 +36,24 @@ def write_json(path, value):
     tmp.replace(path)
 
 
+
+def optional_source_unavailable(skill, output):
+    """True only for transient SEC/network failures in the optional fundamentals job."""
+    if skill != "trader-analyst":
+        return False
+    message = str(output or "").lower()
+    network_errors = (
+        "network is unreachable", "network is down", "no route to host",
+        "temporary failure in name resolution", "name or service not known",
+        "connection timed out", "timed out", "connection reset",
+        "remote end closed connection", "could not reach",
+    )
+    if any(token in message for token in network_errors):
+        return True
+    import re
+    return bool(re.search(r"\bhttp (?:408|425|429|500|502|503|504)\b", message))
+
+
 def run(skill, args, timeout=TIMEOUT, expected_noop=None):
     """Run one allow-listed skill CLI; distinguish normal no-op outcomes."""
     cmd = [PY, str(ROOT / skill / args[0]), *args[1:]]
@@ -51,6 +69,8 @@ def run(skill, args, timeout=TIMEOUT, expected_noop=None):
         # Several skills use exit 1 for an ordinary no-signal/no-trigger result.
         if code == 1 and expected_noop and any(token in combined for token in expected_noop):
             status = "no_signal"
+        if status == "failed" and optional_source_unavailable(skill, stdout + "\n" + stderr):
+            status = "source_unavailable"
         if skill == "trader-news" and code == 1:
             try:
                 payload = json.loads(stdout)
@@ -322,8 +342,10 @@ def main():
         "execution": "disabled_no_broker_orders"
     }
     print(json.dumps(summary), flush=True)
+    # SEC fundamentals are optional enrichment. A transient SEC/network outage
+    # is recorded explicitly and must not cancel unrelated scheduled scans.
     return 0 if all(r["status"] in (
-        "success", "no_signal", "skipped_outside_session"
+        "success", "no_signal", "skipped_outside_session", "source_unavailable"
     ) for r in results) else 1
 
 
