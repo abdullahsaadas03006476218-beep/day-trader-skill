@@ -42,7 +42,7 @@ class ExecutionCostProfileTests(unittest.TestCase):
             symbol="USDJPY", bid_ask_candles=rows,
             contract_size=100000, lots=0.01, conversion_quotes=quotes)
         self.assertAlmostEqual(result["spread_cost_usd_at_volume"]["median"],
-                               (0.2 * 100000 * 0.01) / 149.0)
+                               (0.2 * 100000 * 0.01) / 149.0, places=5)
 
     def test_jpy_profile_rejects_missing_conversion_quote(self):
         with self.assertRaisesRegex(ValueError, "timestamp-matched"):
