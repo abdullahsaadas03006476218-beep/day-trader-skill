@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from http.server import HTTPServer
 from urllib.request import urlopen
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 from railway_app.server import Handler
@@ -58,9 +59,10 @@ class SignalQualityRouteTests(unittest.TestCase):
             "railway_app.server.ExnessReadOnlyClient.from_env",
             side_effect=AssertionError("Exness must not be accessed"),
         ):
-            response = urlopen(url, timeout=3)
-            result = json.loads(response.read().decode())
-            self.assertEqual(response.status, 503)
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(url, timeout=3)
+            result = json.loads(caught.exception.read().decode())
+            self.assertEqual(caught.exception.code, 503)
         self.assertEqual(result["signal"], "WAIT")
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
