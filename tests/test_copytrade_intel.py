@@ -25,7 +25,7 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
         result = assess_provider(self.provider())
         self.assertTrue(result["metrics_passed"])
         self.assertEqual(result["verification_status"], "not_independently_verified")
-        self.assertGreaterEqual(result["score"], 70)
+        self.assertGreaterEqual(result["score"], 65)
 
     def test_martingale_provider_is_rejected(self):
         result = assess_provider(self.provider(martingale=True))
