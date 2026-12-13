@@ -237,6 +237,26 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid OHLC"):
             run_backtest(rows, **self.params())
 
+    def test_non_finite_ohlc_prices_are_rejected(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            rows = self.candles()
+            rows[5]["close"] = bad
+            with self.subTest(value=bad):
+                with self.assertRaisesRegex(ValueError, "finite and positive"):
+                    run_backtest(rows, **self.params())
+
+    def test_timezone_naive_candle_timestamps_are_rejected(self):
+        rows = self.candles()
+        rows[5]["time"] = "2026-01-01T01:15:00"
+        with self.assertRaisesRegex(ValueError, "explicit timezone"):
+            run_backtest(rows, **self.params())
+
+    def test_equivalent_timezone_offsets_normalize_to_utc(self):
+        rows = self.candles()
+        rows[0]["time"] = "2026-01-01T01:00:00+01:00"
+        result = run_backtest(rows, **self.params())
+        self.assertEqual(result["data_candles"], len(rows) - 1)
+
 
 if __name__ == "__main__":
     unittest.main()
