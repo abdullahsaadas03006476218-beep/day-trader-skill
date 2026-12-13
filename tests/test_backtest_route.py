@@ -228,6 +228,29 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
         fetch.assert_called_once_with("BTCUSD", "15m", 200)
         run.assert_not_called()
 
+    def test_free_crypto_backtest_blocks_pass_quality_but_insufficient_history(self):
+        candles = [
+            {"time": (datetime.now(timezone.utc) - timedelta(minutes=15 * (100 - i))).isoformat(),
+             "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5}
+            for i in range(100)
+        ]
+        url = (self.base_url + "/backtest?source=free_crypto&symbol=BTCUSD&interval=15m"
+               "&limit=200&lots=0.01&contract_size=1&spread_cost_usd=0.01"
+               "&commission_cost_usd=0&slippage_reserve_usd=0&financing_reserve_usd=0")
+        with patch("railway_app.server.fetch_crypto_history", return_value={
+            "data_quality": "PASS", "candles": candles, "source_count": 2,
+            "source_errors": [], "common_closed_bars": 100,
+        }), patch("railway_app.server.run_backtest") as run:
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(url, timeout=3)
+        self.assertEqual(caught.exception.code, 503)
+        result = json.loads(caught.exception.read().decode())
+        self.assertEqual(result["status"], "INSUFFICIENT_COMMON_CLOSED_BARS")
+        self.assertEqual(result["source_candles"], 100)
+        self.assertEqual(result["required_candles"], 160)
+        self.assertFalse(result["orders_placed"])
+        run.assert_not_called()
+
     def test_free_crypto_backtest_requires_160_candles(self):
         url = (self.base_url + "/backtest?source=free_crypto&symbol=BTCUSD&interval=15m"
                "&limit=100&lots=0.01&contract_size=1&spread_cost_usd=0.01"
