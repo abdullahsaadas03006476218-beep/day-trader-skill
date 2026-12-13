@@ -125,9 +125,14 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["summary"]["markets_requested"],5)
         self.assertEqual(result["summary"]["markets_assessed"],5)
         self.assertEqual(result["summary"]["markets_exceeding_risk_budget"],5)
+        self.assertEqual(result["summary"]["broker_reports_enabled"],5)
+        self.assertEqual(result["summary"]["broker_reports_disabled"],0)
+        self.assertEqual(result["summary"]["broker_availability_unknown"],0)
         self.assertEqual([item["symbol"] for item in result["markets"]],list(symbols))
         self.assertTrue(all(item["decision"]=="NO TRADE" for item in result["markets"]))
         for item in result["markets"]:
+            self.assertEqual(item["broker_availability"]["status"], "BROKER reports ENABLED")
+            self.assertFalse(item["broker_availability"]["session_inferred"])
             self.assertIn("SWAP_UNITS_OR_CONVERSION_NOT_VERIFIED",
                           item["risk_verification_blockers"])
             self.assertIn("SLIPPAGE_NOT_BOUNDED",
