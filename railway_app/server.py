@@ -342,7 +342,9 @@ class Handler(BaseHTTPRequestHandler):
                                 raise ValueError("Missing timestamp-matched Exness USDJPY conversion candle; JPY backtest blocked.")
                             conversion_quotes.append({"time":candle["time"],
                                 "bid":float(quote["bid"]["close"]),
-                                "ask":float(quote["ask"]["close"])})
+                                "ask":float(quote["ask"]["close"]),
+                                "bid_low":float(quote["bid"]["low"]),
+                                "ask_high":float(quote["ask"]["high"])})
                     result = run_backtest(
                         mid_candles, symbol=symbol, interval=interval,
                         lots=q["lots"][0], contract_size=q["contract_size"][0],
