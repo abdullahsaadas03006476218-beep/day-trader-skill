@@ -34,6 +34,32 @@ class BacktestTests(unittest.TestCase):
         self.assertFalse(result["broker_quote_verified"])
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertLessEqual(result["assumptions"]["max_planned_loss_usd"], 0.50)
+        for segment in ("train", "out_of_sample"):
+            diagnostic = result["signal_diagnostics"][segment]
+            self.assertEqual(diagnostic["executed_trades"], result[segment]["trades"])
+            self.assertEqual(diagnostic["eligible_entries"], diagnostic["executed_trades"])
+            self.assertEqual(
+                diagnostic["buy_signals"] + diagnostic["sell_signals"],
+                diagnostic["invalid_atr_signals"] + diagnostic["risk_limit_rejections"]
+                + diagnostic["eligible_entries"]
+            )
+            self.assertEqual(
+                diagnostic["bars_evaluated"],
+                diagnostic["no_signal_bars"] + diagnostic["buy_signals"]
+                + diagnostic["sell_signals"]
+            )
+
+    def test_signal_diagnostics_explain_zero_trade_segments(self):
+        result = run_backtest(self.candles(), **self.params())
+        for segment in ("train", "out_of_sample"):
+            diagnostic = result["signal_diagnostics"][segment]
+            self.assertIn("bars_evaluated", diagnostic)
+            self.assertIn("no_signal_bars", diagnostic)
+            self.assertIn("buy_signals", diagnostic)
+            self.assertIn("sell_signals", diagnostic)
+            self.assertIn("risk_limit_rejections", diagnostic)
+            self.assertIn("eligible_entries", diagnostic)
+            self.assertEqual(diagnostic["executed_trades"], result[segment]["trades"])
 
     def test_simulated_positions_do_not_overlap(self):
         result = run_backtest(self.candles(), **self.params())
