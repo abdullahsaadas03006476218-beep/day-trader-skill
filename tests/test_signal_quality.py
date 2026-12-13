@@ -38,6 +38,8 @@ class SignalQualityTests(unittest.TestCase):
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["quality_status"], "QUALITY_FILTER_FAILED")
         self.assertTrue(any("stale" in reason for reason in result["reasons"]))
+        self.assertEqual(result["candidate_signal"], "WAIT")
+        self.assertIsNone(result["reference_levels"])
 
     def test_bearish_structure_supported(self):
         stamp = (self.now - timedelta(minutes=5)).isoformat()
