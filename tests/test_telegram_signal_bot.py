@@ -52,6 +52,7 @@ class TelegramSignalBotTests(unittest.TestCase):
         self.assertIn("Exchange A: ok", report)
         self.assertIn("Public-feed quality: REFERENCE_OK", report)
         self.assertIn("Broker readiness: NOT_READY | missing/unverified checks: 2", report)
+        self.assertIn("Broker checks to resolve: bid, ask", report)
         self.assertIn("Copy-trade providers: signal_only", report)
         self.assertIn("Final decision remains WAIT", report)
         self.assertIn("Entry/SL/TP: NOT APPROVED", report)

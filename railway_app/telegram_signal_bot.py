@@ -118,9 +118,14 @@ class TelegramSignalBot:
             lines.append("Independent BTC spot sources: %s | max dispersion: %s%%" % (
                 data_quality.get("available_spot_sources"),
                 data_quality.get("max_reference_dispersion_percent")))
+        missing_broker_checks = broker.get("missing_or_unverified") or []
         lines.append("Broker readiness: %s | missing/unverified checks: %s" % (
-            broker.get("status", "UNKNOWN"),
-            len(broker.get("missing_or_unverified") or [])))
+            broker.get("status", "UNKNOWN"), len(missing_broker_checks)))
+        if missing_broker_checks:
+            missing_names = [str(item.get("field") or item.get("check") or item.get("name") or "unspecified")
+                             for item in missing_broker_checks if isinstance(item, dict)]
+            if missing_names:
+                lines.append("Broker checks to resolve: " + ", ".join(missing_names[:20]))
         lines.append("Copy-trade providers: %s | verified native connectors: %s" % (
             copytrade.get("status", "unknown"),
             len(copytrade.get("native_platform_connectors") or [])))
