@@ -8,6 +8,7 @@ from railway_app.analysis import analyze, fetch_candles
 from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
 from railway_app.universal_market_data import coverage_report, read_quote
+from railway_app.free_market_intelligence import free_source_coverage, read_free_reference
 from railway_app.risk_gate import configured_risk_cap_usd
 from railway_app.backtest import run_backtest
 from railway_app.cost_audit import audit_trade_costs
@@ -65,6 +66,25 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/market-intelligence/coverage":
             self.respond(200, coverage_report())
+            return
+        if parsed.path == "/market-intelligence/free-sources":
+            self.respond(200, free_source_coverage())
+            return
+        if parsed.path == "/market-intelligence/free-reference":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", [""])[0]
+            asset_class = q.get("asset_class", [""])[0]
+            if not symbol or not asset_class:
+                self.respond(400, {"error": "symbol_and_asset_class_required",
+                    "decision": "WAIT", "trade_execution": "disabled", "orders_placed": False})
+                return
+            try:
+                result = read_free_reference(symbol, asset_class)
+                code = 200 if result.get("data_quality") in ("PASS", "DEGRADED") else 503
+                self.respond(code, result)
+            except ValueError as exc:
+                self.respond(400, {"error": str(exc), "decision": "WAIT",
+                    "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path == "/market-intelligence/quote":
             q = parse_qs(parsed.query)
