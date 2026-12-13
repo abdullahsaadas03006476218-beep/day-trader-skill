@@ -62,7 +62,7 @@ class FreeCryptoHistoryTests(unittest.TestCase):
             if "api.binance.com" in url:
                 return self.payload("binance")
             if "api.exchange.coinbase.com" in url:
-                return [[stamp, "98", "101", "99", "105", "5"] for stamp in reversed(self.times)]
+                return [[stamp, "98", "106", "99", "105", "5"] for stamp in reversed(self.times)]
             if "api.kraken.com" in url:
                 return {"error": [], "result": {"XXBTZUSD": self.payload("kraken"), "last": 123}}
             raise AssertionError(url)
@@ -71,6 +71,20 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         self.assertEqual(result["decision"], "WAIT")
         self.assertEqual(result["data_quality"], "FAIL")
         self.assertGreater(result["max_close_dispersion_pct"], 0.50)
+
+    @patch("railway_app.free_crypto_history._get_json")
+    def test_daily_coinbase_granularity_uses_seconds(self, fetch):
+        from railway_app.free_crypto_history import _fetch_coinbase
+        fetch.return_value = []
+        _fetch_coinbase("BTCUSD", 86400, 86400, 60, self.now)
+        self.assertIn("granularity=86400", fetch.call_args.args[0])
+
+    @patch("railway_app.free_crypto_history._get_json")
+    def test_four_hour_history_does_not_call_unsupported_coinbase_interval(self, fetch):
+        fetch.side_effect = self.fake_get
+        fetch_crypto_history("BTCUSD", "4h", 70, self.now)
+        self.assertFalse(any("api.exchange.coinbase.com" in call.args[0]
+                             for call in fetch.call_args_list))
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
