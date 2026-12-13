@@ -47,8 +47,10 @@ class SignalQualityTests(unittest.TestCase):
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["candidate_direction"], "BEARISH")
         self.assertEqual(result["signal"], "WAIT")
-        self.assertEqual(result["candidate_signal"], "WAIT")
-        self.assertIsNone(result["reference_levels"])
+        self.assertEqual(result["candidate_signal"], "SELL")
+        self.assertEqual(result["reference_levels"]["entry_reference"], 90.0)
+        self.assertEqual(result["reference_levels"]["stop_loss_reference"], 92.25)
+        self.assertEqual(result["reference_levels"]["take_profit_reference"], 86.625)
 
     def test_score_never_claims_probability(self):
         result = grade_signal_quality(self.payload, self.now,
