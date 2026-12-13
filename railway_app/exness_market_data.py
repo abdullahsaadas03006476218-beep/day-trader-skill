@@ -248,6 +248,14 @@ def read_historical_candles(client, symbol, timeframe, start, end,
     if start_time is None or end_time is None or start_time >= end_time:
         raise ValueError("Historical candle range must use timezone-aware start/end with start before end.")
 
+    # Exness candles are timestamped at the opening of each timeframe. Align
+    # the requested start down to that UTC boundary so the first candle that
+    # overlaps the requested interval is not incorrectly rejected as early.
+    timeframe_seconds = HISTORICAL_TIMEFRAME_SECONDS[timeframe]
+    start_epoch = int(start_time.timestamp())
+    aligned_start_epoch = (start_epoch // timeframe_seconds) * timeframe_seconds
+    start_time = datetime.fromtimestamp(aligned_start_epoch, tz=timezone.utc)
+
     # Exness currently documents a 1,000-candle per-request maximum.
     # Chunk by 999 timeframe slots to respect the limit and avoid boundary overlap.
     chunk_seconds = HISTORICAL_TIMEFRAME_SECONDS[timeframe] * 999
