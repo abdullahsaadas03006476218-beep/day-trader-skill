@@ -43,7 +43,7 @@ class FakeClient:
         self.requests.append((host, path))
         if path.endswith("/conditions"):
             return {
-                "instrument": "BTCUSD",
+                "instrument": path.rsplit("/", 2)[-2],
                 "contract_size": "1",
                 "volume_min": "0.01",
                 "volume_max": "200",
@@ -71,8 +71,9 @@ class FakeClient:
 class ExnessMarketDataTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 12, 13, 3, 0, 0, tzinfo=timezone.utc)
+        self.symbol = "BTCUSD"
         self.tick = json.dumps({
-            "instrument": "BTCUSD",
+            "instrument": self.symbol,
             "bid": "48000.10",
             "ask": "48000.40",
             "timestamp": "2026-12-13T02:59:59.500Z",
@@ -228,6 +229,21 @@ class ExnessMarketDataTests(unittest.TestCase):
             result = read_market_snapshot(client, "BTCUSD", now=self.now)
         self.assertFalse(result["fees_verified"])
 
+    def test_new_fx_and_gold_symbols_are_accepted_by_tick_stream(self):
+        for symbol in ("XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
+            with self.subTest(symbol=symbol):
+                tick = json.dumps({"instrument": symbol, "bid": "1.10000", "ask": "1.10020",
+                                   "timestamp": "2026-12-13T02:59:59.500Z"})
+                ws = FakeSocket([tick])
+                with patch("railway_app.exness_market_data.signed_get_headers", return_value={"EXN-SIGN": "test"}), patch(
+                    "railway_app.exness_market_data.websocket.create_connection", return_value=ws
+                ):
+                    result = read_live_tick(FakeClient(), symbol, now=self.now)
+                self.assertEqual(result["symbol"], symbol)
+                self.assertTrue(result["broker_quote_verified"])
+                self.assertEqual(ws.sent[0]["subscribe"]["instruments"], [symbol])
+                self.assertEqual(result["decision"], "NO TRADE")
+                self.assertFalse(result["orders_placed"])
     def test_rejects_unsupported_symbol_before_connecting(self):
         with patch("railway_app.exness_market_data.websocket.create_connection") as connect:
             with self.assertRaisesRegex(ValueError, "BTCUSD or XAUUSD"):
