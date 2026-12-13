@@ -186,6 +186,26 @@ class BacktestTests(unittest.TestCase):
                     self.assertAlmostEqual(trade["entry"], quotes[entry_i]["bid"]["open"])
         self.assertIn("BUY enters ask/exits bid", result["assumptions"]["fill_prices"])
 
+    def test_two_sided_backtest_normalizes_equivalent_timezone_offsets(self):
+        rows = self.candles()
+        quotes = [{"time": row["time"],
+                   "bid": {k: row[k] - .01 for k in ("open","high","low","close")},
+                   "ask": {k: row[k] + .01 for k in ("open","high","low","close")}}
+                  for row in rows]
+        quotes[0]["time"] = "2026-01-01T01:00:00+01:00"
+        result = run_backtest(rows, **self.params(), bid_ask_candles=quotes)
+        self.assertEqual(result["data_candles"], len(rows) - 1)
+
+    def test_two_sided_backtest_rejects_timezone_naive_timestamps(self):
+        rows = self.candles()
+        quotes = [{"time": row["time"],
+                   "bid": {k: row[k] - .01 for k in ("open","high","low","close")},
+                   "ask": {k: row[k] + .01 for k in ("open","high","low","close")}}
+                  for row in rows]
+        quotes[0]["time"] = "2026-01-01T00:00:00"
+        with self.assertRaisesRegex(ValueError, "explicit timezone"):
+            run_backtest(rows, **self.params(), bid_ask_candles=quotes)
+
     def test_two_sided_backtest_rejects_misaligned_or_crossed_candles(self):
         rows = self.candles()
         quotes = [{"time": row["time"],

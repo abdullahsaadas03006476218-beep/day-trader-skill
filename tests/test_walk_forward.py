@@ -28,6 +28,11 @@ class WalkForwardTests(unittest.TestCase):
             )
         self.assertEqual(len(result["folds"]), 4)
         self.assertEqual(run.call_count, 4)
+        for call, fold in zip(run.call_args_list, result["folds"]):
+            self.assertEqual(
+                int((len(call.args[0]) - 1) * call.kwargs["train_fraction"]),
+                fold["training_candles"],
+            )
         self.assertLess(result["folds"][0]["training_candles"],
                         result["folds"][1]["training_candles"])
         self.assertEqual(result["aggregate_out_of_sample"]["trades"], 8)

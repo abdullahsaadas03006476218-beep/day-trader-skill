@@ -1,5 +1,5 @@
 """Expanding-window walk-forward validation for research only; never places orders."""
-from math import isfinite
+from math import isfinite, nextafter
 from railway_app.backtest import run_backtest, HARD_RISK_CAP_USD
 
 
@@ -41,7 +41,7 @@ def run_walk_forward(candles, *, symbol, interval, lots, contract_size,
         test_start, test_end = boundaries[index], boundaries[index + 1]
         prefix_end = test_end + 1  # preserve the same final-bar exclusion convention
         prefix = candles[:prefix_end]
-        train_fraction = test_start / (prefix_end - 1)
+        train_fraction = nextafter(test_start / (prefix_end - 1), 1.0)
         if train_fraction < 0.5 or train_fraction > 0.9:
             raise ValueError("Walk-forward training window is outside supported bounds.")
         fold_quotes = historical_usdjpy_quotes[:prefix_end] if historical_usdjpy_quotes is not None else None

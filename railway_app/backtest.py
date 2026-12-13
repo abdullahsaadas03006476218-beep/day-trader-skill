@@ -341,7 +341,14 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
             raise ValueError("Bid/ask candles must exactly match every market candle.")
         execution_candles = []
         for i, quote_bar in enumerate(bid_ask_candles):
-            if not isinstance(quote_bar, dict) or quote_bar.get("time") != normalized[i]["time"]:
+            try:
+                quote_stamp = datetime.fromisoformat(str(quote_bar["time"]).replace("Z", "+00:00"))
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError("Every bid/ask candle needs a valid timezone-aware timestamp.") from exc
+            if quote_stamp.tzinfo is None or quote_stamp.utcoffset() is None:
+                raise ValueError("Bid/ask candle timestamps must include an explicit timezone.")
+            quote_time = quote_stamp.astimezone(timezone.utc).isoformat()
+            if quote_time != normalized[i]["time"]:
                 raise ValueError("Bid/ask candle timestamps must exactly match market candles.")
             sides = {}
             for side_name in ("bid", "ask"):
