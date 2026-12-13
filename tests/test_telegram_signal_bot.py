@@ -33,19 +33,29 @@ class TelegramSignalBotTests(unittest.TestCase):
         self.assertIn("4h=bullish", message)
         self.assertIn("contract verified: False", message)
 
-    def test_fullscan_joins_all_research_layers_without_approving_trade(self):
+    def test_fullscan_joins_all_evidence_layers_and_exposes_metrics(self):
         bot = TelegramSignalBot("not-a-real-token", {"123"})
         signal = {"signal": "WAIT", "quality_status": "BROKER_VERIFICATION_REQUIRED",
                   "reasons": ["costs pending"]}
-        market = {"sources": [{"source": "Exchange A", "status": "ok"}],
-                  "cross_exchange_check": {"median_reference_price": 50000}}
-        copytrade = {"status": "signal_only", "native_platform_connectors": []}
-        with patch.object(bot, "_local_json", side_effect=[signal, market, copytrade]):
+        market = {"sources": [{"source": "Exchange A", "status": "ok",
+                               "data": {"funding_rate": 0.0001,
+                                        "bid_ask_imbalance": 0.2}}],
+                  "cross_exchange_check": {"median_reference_price": 50000,
+                                           "max_spread_percent": 0.02}}
+        copytrade = {"status": "signal_only", "native_platform_connectors": [],
+                     "minimum_consensus_providers": 2}
+        broker = {"status": "NOT_READY", "missing_or_unverified": [{"field": "fees"}]}
+        quality = {"quality": "REFERENCE_OK", "usable_for_reference_context": True}
+        with patch.object(bot, "_local_json", side_effect=[
+                signal, market, copytrade, broker, quality]):
             report = bot._fullscan("BTCUSD")
-        self.assertIn("Exchange A: ok", report)
-        self.assertIn("Copy-trade providers: signal_only", report)
-        self.assertIn("Final decision remains WAIT", report)
-        self.assertIn("Entry/SL/TP: NOT APPROVED", report)
+        self.assertIn("funding_rate=0.0001", report)
+        self.assertIn("bid_ask_imbalance=0.2", report)
+        self.assertIn("PUBLIC DATA QUALITY: REFERENCE_OK", report)
+        self.assertIn("BROKER READINESS: NOT_READY", report)
+        self.assertIn("COPY-TRADE: signal_only", report)
+        self.assertIn("DECISION: WAIT", report)
+        self.assertIn("Exness order access: NONE", report)
 
     def test_chat_allowlist_enforced(self):
         bot = TelegramSignalBot("not-a-real-token", {"123"})
