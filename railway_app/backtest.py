@@ -126,6 +126,7 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
     }
     equity = 0.0
     rejected_planned_losses = []
+    minimum_volume_risks = []
     next_signal_index = max(50, start_index - 1)
     execution_candles = execution_candles or candles
     closes = [float(c["close"]) for c in candles]
@@ -175,6 +176,8 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         else:
             price_risk_usd = price_risk
         planned_loss = price_risk_usd + costs
+        if min_lots is not None:
+            minimum_volume_risks.append(price_risk_usd * (min_lots / lots) + costs)
         if planned_loss > max_loss_usd:
             diagnostics["risk_limit_rejections"] += 1
             rejected_planned_losses.append(planned_loss)
@@ -241,6 +244,27 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
     } if rejected_planned_losses else {
         "minimum": None, "maximum": None, "average": None, "rejections": 0
     })
+    diagnostics["minimum_volume_feasibility"] = ({
+        "status": "ASSESSED",
+        "broker_minimum_lots": min_lots,
+        "signals_checked": len(minimum_volume_risks),
+        "minimum_planned_loss_usd": round(min(minimum_volume_risks), 6),
+        "maximum_planned_loss_usd": round(max(minimum_volume_risks), 6),
+        "average_planned_loss_usd": round(sum(minimum_volume_risks) / len(minimum_volume_risks), 6),
+        "feasible_signals": sum(1 for risk in minimum_volume_risks if risk <= max_loss_usd),
+        "infeasible_signals": sum(1 for risk in minimum_volume_risks if risk > max_loss_usd),
+        "risk_cap_usd": max_loss_usd,
+    } if min_lots is not None and minimum_volume_risks else {
+        "status": "NO_DIRECTIONAL_SIGNALS" if min_lots is not None else "NOT_ASSESSED",
+        "broker_minimum_lots": min_lots,
+        "signals_checked": 0,
+        "minimum_planned_loss_usd": None,
+        "maximum_planned_loss_usd": None,
+        "average_planned_loss_usd": None,
+        "feasible_signals": 0,
+        "infeasible_signals": 0,
+        "risk_cap_usd": max_loss_usd,
+    })
     return trades, equity_curve, diagnostics
 
 
@@ -249,7 +273,7 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                  financing_reserve_usd, max_loss_usd=HARD_RISK_CAP_USD,
                  train_fraction=0.70, stop_atr=1.5, target_r=2.0,
                  max_hold_bars=24, historical_usdjpy_quotes=None,
-                 bid_ask_candles=None):
+                 bid_ask_candles=None, min_lots=None):
     """Chronological 70/30 holdout; costs are USD per completed round trip."""
     symbol = str(symbol or "").strip().upper()
     if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
@@ -258,6 +282,10 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         raise ValueError("At least 160 candles are required for warmup and holdout.")
     lots = _number(lots, "lots")
     contract_size = _number(contract_size, "contract_size")
+    if min_lots is not None:
+        min_lots = _number(min_lots, "min_lots")
+        if lots + 1e-12 < min_lots:
+            raise ValueError("lots is below the broker's verified minimum volume.")
     max_loss_usd = min(_number(max_loss_usd, "max_loss_usd"), HARD_RISK_CAP_USD)
     stop_atr = _number(stop_atr, "stop_atr")
     target_r = _number(target_r, "target_r")
@@ -330,14 +358,15 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         contract_size=contract_size, costs=costs, max_loss_usd=max_loss_usd,
         stop_atr=stop_atr, target_r=target_r, max_hold_bars=max_hold_bars,
         pnl_currency=pnl_currency, conversion_quotes=conversion_quotes,
-        execution_candles=execution_candles)
+        execution_candles=execution_candles, min_lots=min_lots)
     # Test uses prior bars only as indicator warmup; no trades before split.
     test_trades, test_curve, test_diagnostics = _run_segment(
         normalized, split, len(normalized), symbol=symbol, interval=interval,
         lots=lots, contract_size=contract_size, costs=costs,
         max_loss_usd=max_loss_usd, stop_atr=stop_atr, target_r=target_r,
         max_hold_bars=max_hold_bars, pnl_currency=pnl_currency,
-        conversion_quotes=conversion_quotes, execution_candles=execution_candles)
+        conversion_quotes=conversion_quotes, execution_candles=execution_candles,
+        min_lots=min_lots)
     return {
         "symbol": symbol, "interval": interval, "data_candles": len(normalized),
         "pnl_currency": pnl_currency,
@@ -357,6 +386,7 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                   "test_start_index": split, "method": "chronological_no_shuffle"},
         "assumptions": {
             "lots": lots, "contract_size": contract_size,
+            "broker_minimum_lots": min_lots,
             "round_trip_costs_usd": round(costs, 6),
             "cost_breakdown_usd": {"spread": spread_cost_usd, "commission": commission_cost_usd,
                                    "slippage_reserve": slippage_reserve_usd,
