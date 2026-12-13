@@ -34,9 +34,9 @@ class TelegramSignalBotTests(unittest.TestCase):
                 "contract_spec_verified": False,
                 "quote": {"bid": 100, "ask": 101, "spread": 1, "age_seconds": 2}},
         })
-        self.assertIn("Exness bid/ask: 100 / 101", message)
+        self.assertIn("Broker / Exness: NOT ACCESSED", message)
+        self.assertNotIn("Exness bid/ask", message)
         self.assertIn("4h=bullish", message)
-        self.assertIn("contract verified: False", message)
 
     def test_fullscan_joins_all_research_layers_without_approving_trade(self):
         bot = TelegramSignalBot("not-a-real-token", {"123"})
@@ -57,7 +57,7 @@ class TelegramSignalBotTests(unittest.TestCase):
         self.assertIn("Public-feed quality: REFERENCE_OK", report)
         self.assertIn("Broker / Exness: NOT ACCESSED", report)
         self.assertIn("Copy-trade providers: signal_only", report)
-        self.assertIn("Final decision remains WAIT", report)
+        self.assertIn("Final status remains WAIT", report)
         self.assertIn("reference research only", report)
 
     def test_chat_allowlist_enforced(self):
