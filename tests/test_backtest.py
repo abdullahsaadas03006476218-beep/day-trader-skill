@@ -194,7 +194,7 @@ class BacktestTests(unittest.TestCase):
         for segment in ("train", "out_of_sample"):
             diagnostic = result["signal_diagnostics"][segment]
             feasibility = diagnostic["minimum_volume_feasibility"]
-            self.assertEqual(feasibility["status"], "ASSESSED")
+            self.assertEqual(feasibility["status"], "MIN_VOLUME_EXCEEDS_RISK_BUDGET")
             self.assertEqual(feasibility["broker_minimum_lots"], 0.01)
             self.assertEqual(
                 feasibility["signals_checked"],
