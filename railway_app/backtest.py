@@ -282,7 +282,8 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                  financing_reserve_usd, max_loss_usd=HARD_RISK_CAP_USD,
                  train_fraction=0.70, stop_atr=1.5, target_r=2.0,
                  max_hold_bars=24, historical_usdjpy_quotes=None,
-                 bid_ask_candles=None, min_lots=None):
+                 bid_ask_candles=None, min_lots=None,
+                 research_only_ignore_risk_limit=False):
     """Chronological 70/30 holdout; costs are USD per completed round trip."""
     symbol = str(symbol or "").strip().upper()
     if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
