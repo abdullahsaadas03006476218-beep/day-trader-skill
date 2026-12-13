@@ -41,10 +41,38 @@ def _verified_usdjpy_quote(quote):
     return bid, ask, timestamp
 
 
+def _verified_contract_conditions(conditions, symbol, supplied_contract_size, lots):
+    if not isinstance(conditions, dict) or conditions.get("source") != "Exness account instrument-conditions REST endpoint":
+        raise ValueError("Fresh server-retrieved Exness instrument conditions are required for contract and volume validation.")
+    values = conditions.get("values")
+    if (not isinstance(values, dict) or str(values.get("instrument", "")).upper() != symbol
+            or conditions.get("contract_spec_verified") is not True):
+        raise ValueError("Exness contract conditions are missing, mismatched or unverified.")
+    broker_contract = _number(values.get("contract_size"), "broker_contract_size")
+    minimum = _number(values.get("volume_min"), "broker_volume_min")
+    step = _number(values.get("volume_step"), "broker_volume_step")
+    maximum = _number(values.get("volume_max"), "broker_volume_max") if values.get("volume_max") is not None else None
+    if not math.isclose(supplied_contract_size, broker_contract, rel_tol=1e-9, abs_tol=1e-9):
+        raise ValueError("Supplied contract_size does not match the current Exness instrument conditions.")
+    if lots < minimum - 1e-10 or (maximum is not None and lots > maximum + 1e-10):
+        raise ValueError("Lots are outside the current Exness minimum/maximum volume limits.")
+    increments = (lots - minimum) / step
+    if not math.isclose(increments, round(increments), rel_tol=0, abs_tol=1e-7):
+        raise ValueError("Lots do not align with the current Exness volume step.")
+    return {
+        "contract_size": broker_contract,
+        "volume_min": minimum,
+        "volume_max": maximum,
+        "volume_step": step,
+        "source": conditions["source"],
+        "retrieved_at": conditions.get("retrieved_at"),
+    }
+
+
 def audit_trade_costs(*, symbol, side, entry, stop, lots, contract_size,
                       spread_cost_usd, commission_cost_usd,
                       slippage_reserve_usd, financing_reserve_usd,
-                      conversion_quote=None):
+                      conversion_quote=None, instrument_conditions=None):
     """Estimate loss only; JPY conversion must be a fresh server-retrieved Exness tick."""
     symbol = str(symbol or "").strip().upper()
     side = str(side or "").strip().upper()
@@ -66,6 +94,12 @@ def audit_trade_costs(*, symbol, side, entry, stop, lots, contract_size,
         raise ValueError("A BUY stop must be below entry.")
     if side == "SELL" and stop <= entry:
         raise ValueError("A SELL stop must be above entry.")
+
+    contract_audit = None
+    contract_spec_verified = False
+    if instrument_conditions is not None:
+        contract_audit = _verified_contract_conditions(instrument_conditions, symbol, contract_size, lots)
+        contract_spec_verified = True
 
     raw_risk = abs(entry - stop) * contract_size * lots
     conversion = None
@@ -101,12 +135,14 @@ def audit_trade_costs(*, symbol, side, entry, stop, lots, contract_size,
         "max_planned_loss_usd": cap,
         "risk_math_status": "WITHIN_CAP" if within else "EXCEEDS_CAP",
         "decision": "NO TRADE", "broker_quote_verified": False,
-        "contract_spec_verified": False, "manual_only": True, "orders_placed": False,
+        "contract_spec_verified": contract_spec_verified,
+        "broker_contract_audit": contract_audit,
+        "manual_only": True, "orders_placed": False,
         "reason": "Arithmetic only; full broker costs, swap and slippage remain unverified.",
         "limitations": [
             "Entry, stop, volume, contract size and cost reserves remain caller-supplied.",
             "JPY conversion uses a fresh USDJPY tick retrieved by the server from the Exness read-only stream.",
-            "Contract size must match the exact Exness instrument convention.",
+            "Contract size and lot increments are verified against live Exness conditions only when broker_contract_audit is present.",
             "Spread, commission, slippage and financing must be conservatively reserved.",
             "Swap charge units and execution slippage remain unverified.",
             "Stops can fill worse than their trigger; realized loss can exceed this estimate.",
