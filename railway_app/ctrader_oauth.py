@@ -106,7 +106,7 @@ def authorization_url(client_id, redirect_uri, state):
     })
 
 
-def exchange_authorization_code(code, client_id, client_secret, redirect_uri, timeout=15):
+def exchange_code(code, client_id, client_secret, redirect_uri, timeout=15):
     if not all((code, client_id, client_secret, redirect_uri)):
         raise ValueError("cTrader OAuth configuration or authorization code is missing")
     query = urlencode({
@@ -125,7 +125,7 @@ def exchange_authorization_code(code, client_id, client_secret, redirect_uri, ti
     return payload
 
 
-def save_encrypted_tokens(tokens, path, encryption_key):
+def save_tokens(tokens, path, encryption_key):
     if not encryption_key:
         raise ValueError("token encryption key is not configured")
     data = json.dumps({
