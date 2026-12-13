@@ -67,7 +67,8 @@ class CopyTradeRouteTests(unittest.TestCase):
                                    "Authorization": "Bearer test-secret"}, method="POST")
         with patch.dict(os.environ, {"COPYTRADE_WEBHOOK_TOKEN": "test-secret"}):
             result = json.loads(urlopen(request, timeout=3).read().decode())
-        self.assertEqual(result["decision"], "BUY")
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertEqual(result["candidate_direction"], "BUY")
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
         self.assertEqual(result["exness_access"], "not_used")
