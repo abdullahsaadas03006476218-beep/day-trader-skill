@@ -13,7 +13,7 @@ from railway_app.cost_audit import audit_trade_costs
 from railway_app.data_quality import assess_public_feed_quality
 from railway_app.broker_readiness import broker_readiness_diagnostics
 from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
-from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, read_live_tick, ExnessMarketDataError
+from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, read_live_tick, read_historical_candles, ExnessMarketDataError
 from railway_app.currency_conversion import convert_jpy_to_usd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -290,28 +290,84 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/backtest":
             q = parse_qs(parsed.query)
-            required = ("lots", "contract_size", "spread_cost_usd",
-                        "commission_cost_usd", "slippage_reserve_usd",
-                        "financing_reserve_usd")
+            required = ("lots", "contract_size", "commission_cost_usd",
+                        "slippage_reserve_usd", "financing_reserve_usd")
+            source = q.get("source", ["reference"])[0].lower()
+            if source not in ("reference", "exness"):
+                self.respond(400, {"error":"source_must_be_reference_or_exness",
+                                   "trade_execution":"disabled"})
+                return
+            if source == "reference":
+                required = required + ("spread_cost_usd",)
             missing = [key for key in required if key not in q]
             if missing:
                 self.respond(400, {"error":"missing_required_cost_or_contract_inputs",
                                    "missing":missing,
-                                   "note":"Supply broker-matched lots/contract size and round-trip USD cost estimates. No defaults are guessed."})
+                                   "note":"Exness two-sided mode models spread in bid/ask fills; do not add a separate spread charge. Commission, slippage and financing reserves remain explicit."})
                 return
             symbol = q.get("symbol", ["BTCUSD"])[0].upper()
-            interval = q.get("interval", ["5m"])[0]
+            interval = q.get("interval", ["1h"])[0].lower()
             try:
-                candles, provider = fetch_candles(symbol, interval)
-                result = run_backtest(
-                    candles, symbol=symbol, interval=interval,
-                    lots=q["lots"][0], contract_size=q["contract_size"][0],
-                    spread_cost_usd=q["spread_cost_usd"][0],
-                    commission_cost_usd=q["commission_cost_usd"][0],
-                    slippage_reserve_usd=q["slippage_reserve_usd"][0],
-                    financing_reserve_usd=q["financing_reserve_usd"][0],
-                    max_loss_usd=configured_risk_cap_usd())
-                result["provider"] = provider
+                if source == "exness":
+                    timeframe_map = {"1m":"M1","5m":"M5","15m":"M15","30m":"M30",
+                                     "1h":"H1","2h":"H2","4h":"H4","1d":"D1"}
+                    if interval not in timeframe_map:
+                        raise ValueError("Exness historical backtest interval must be one of 1m, 5m, 15m, 30m, 1h, 2h, 4h or 1d.")
+                    days = int(q.get("days", ["30"])[0])
+                    if not 7 <= days <= 90:
+                        raise ValueError("Exness historical backtest days must be from 7 to 90.")
+                    client = ExnessReadOnlyClient.from_env()
+                    from datetime import timedelta
+                    end = datetime.now(timezone.utc)
+                    start = end - timedelta(days=days)
+                    timeframe = timeframe_map[interval]
+                    market = read_historical_candles(client, symbol, timeframe, start.isoformat(),
+                                                     end.isoformat(), price_type="both",
+                                                     max_total_candles=5000)
+                    broker_candles = market["candles"]
+                    mid_candles = [{"time":c["time"],
+                        **{field:(float(c["bid"][field])+float(c["ask"][field]))/2
+                           for field in ("open","high","low","close")}}
+                        for c in broker_candles]
+                    conversion_quotes = None
+                    if symbol in ("USDJPY", "GBPJPY"):
+                        fx = market if symbol == "USDJPY" else read_historical_candles(
+                            client, "USDJPY", timeframe, start.isoformat(), end.isoformat(),
+                            price_type="both", max_total_candles=5000)
+                        fx_by_time = {c["time"]:c for c in fx["candles"]}
+                        conversion_quotes = []
+                        for candle in broker_candles:
+                            quote = fx_by_time.get(candle["time"])
+                            if quote is None:
+                                raise ValueError("Missing timestamp-matched Exness USDJPY conversion candle; JPY backtest blocked.")
+                            conversion_quotes.append({"time":candle["time"],
+                                "bid":float(quote["bid"]["close"]),
+                                "ask":float(quote["ask"]["close"])})
+                    result = run_backtest(
+                        mid_candles, symbol=symbol, interval=interval,
+                        lots=q["lots"][0], contract_size=q["contract_size"][0],
+                        spread_cost_usd=0,
+                        commission_cost_usd=q["commission_cost_usd"][0],
+                        slippage_reserve_usd=q["slippage_reserve_usd"][0],
+                        financing_reserve_usd=q["financing_reserve_usd"][0],
+                        max_loss_usd=configured_risk_cap_usd(),
+                        historical_usdjpy_quotes=conversion_quotes,
+                        bid_ask_candles=broker_candles)
+                    result["provider"] = "Exness account-scoped historical bid/ask candles"
+                    result["source_candles"] = market["count"]
+                    result["source_timeframe"] = timeframe
+                    result["spread_treatment"] = "embedded_in_side_correct_bid_ask_fills"
+                else:
+                    candles, provider = fetch_candles(symbol, interval)
+                    result = run_backtest(
+                        candles, symbol=symbol, interval=interval,
+                        lots=q["lots"][0], contract_size=q["contract_size"][0],
+                        spread_cost_usd=q["spread_cost_usd"][0],
+                        commission_cost_usd=q["commission_cost_usd"][0],
+                        slippage_reserve_usd=q["slippage_reserve_usd"][0],
+                        financing_reserve_usd=q["financing_reserve_usd"][0],
+                        max_loss_usd=configured_risk_cap_usd())
+                    result["provider"] = provider
                 self.respond(200, result)
             except ValueError as exc:
                 self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
