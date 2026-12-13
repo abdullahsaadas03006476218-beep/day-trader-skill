@@ -32,9 +32,6 @@ def provider_status():
     requirements = {
         "twelve_data": "TWELVE_DATA_API_KEY",
         "finnhub": "FINNHUB_API_KEY",
-        "databento": "DATABENTO_API_KEY",
-        "fred_alfred": "FRED_API_KEY",
-        "cme_market_data": "CME_MARKET_DATA_API_KEY",
     }
     result = {}
     for name, metadata in PROVIDER_CANDIDATES.items():
@@ -43,7 +40,8 @@ def provider_status():
         result[name] = {
             "role": metadata["role"],
             "asset_classes": list(metadata["asset_classes"]),
-            "status": "configured_read_only" if configured else "not_configured",
+            "status": ("configured_read_only" if configured else "not_configured")
+                      if name in requirements else "adapter_pending",
             "required_variable": variable,
             "credential_value_exposed": False,
             "write_access": False,
