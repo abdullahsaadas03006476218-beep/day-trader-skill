@@ -311,7 +311,29 @@ def read_market_snapshot(client, symbol, timeout=8.0, now=None):
     if symbol not in SUPPORTED:
         raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     conditions = read_instrument_conditions(client, symbol)
-    tick = read_live_tick(client, symbol, timeout=timeout, now=now)
+    try:
+        tick = read_live_tick(client, symbol, timeout=timeout, now=now)
+    except ExnessMarketDataError:
+        # Keep independently retrieved broker contract conditions visible even
+        # when the live tick stream is unavailable (for example, during a
+        # market closure). A missing tick must never invalidate verified
+        # contract metadata or be represented as an executable quote.
+        return {
+            "status": "MARKET_DATA_UNAVAILABLE",
+            "symbol": symbol,
+            "tick_unavailable_reason": (
+                "No valid Exness account tick was received within the bounded request window."
+            ),
+            "broker_quote_verified": False,
+            "contract_spec_verified": conditions["contract_spec_verified"],
+            "instrument_conditions": conditions,
+            "fees_verified": conditions["fees_verified"],
+            "pnl_rule_verified": conditions["pnl_rule_verified"],
+            "decision": "NO TRADE",
+            "trade_execution": "disabled",
+            "orders_placed": False,
+            "credentials_exposed": False,
+        }
     tick["instrument_conditions"] = conditions
     tick["contract_spec_verified"] = conditions["contract_spec_verified"]
     tick["fees_verified"] = conditions["fees_verified"]
