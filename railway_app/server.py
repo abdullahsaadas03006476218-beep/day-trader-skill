@@ -16,6 +16,7 @@ from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
 from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, read_live_tick, read_historical_candles, ExnessMarketDataError
 from railway_app.currency_conversion import convert_jpy_to_usd
 from railway_app.execution_costs import build_execution_cost_profile
+from railway_app.swap_schedule import audit_swap_schedule
 from railway_app.fixed_signal_sensitivity import build_fixed_signal_cost_sensitivity
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -429,6 +430,10 @@ class Handler(BaseHTTPRequestHandler):
                                 slippage_scenarios=execution_cost_profile["slippage_stress_scenarios"],
                                 conversion_quotes=conversion_quotes,
                             )
+                        )
+                        execution_cost_profile["swap_schedule_audit"] = audit_swap_schedule(
+                            symbol=symbol,
+                            swap_multipliers=values.get("swap_multipliers"),
                         )
                         execution_cost_profile["swap_unit_status"] = "UNVERIFIED_UNDOCUMENTED"
                         execution_cost_profile["swap_unit_note"] = (
