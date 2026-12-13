@@ -72,8 +72,11 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
                  max_hold_bars):
     trades, equity_curve = [], []
     equity = 0.0
+    next_signal_index = max(50, start_index - 1)
     closes = [float(c["close"]) for c in candles]
     for signal_i in range(max(50, start_index-1), end_index-1):
+        if signal_i < next_signal_index:
+            continue  # one position at a time; no overlapping simulated exposure
         # Signal is evaluated at a completed candle; entry is next candle open.
         history = closes[:signal_i+1]
         if len(history) < 50:
@@ -135,6 +138,7 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             "costs_usd": round(costs, 6), "planned_loss_usd": round(planned_loss, 6),
             "gross_pnl_usd": round(gross, 6), "net_pnl_usd": round(net, 6)
         })
+        next_signal_index = exit_i + 1
     return trades, equity_curve
 
 
