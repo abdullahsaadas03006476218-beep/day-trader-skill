@@ -214,3 +214,14 @@ tests/              unittest suite + offline fixtures
 ```
 
 MIT. Made by [Jake Schincariol](https://opusjake.ai).
+
+## Copy-trade intelligence (signal-only)
+
+The Railway analysis API also includes a fail-closed copy-trade research endpoint. It can screen normalized provider statistics and compare fresh BUY/SELL signals from multiple metrics-qualified providers. Because live platform adapters are not yet connected, every result remains **WAIT / research-only**; a consensus direction is only a candidate, not an approved trade. It is deliberately **not** an order copier.
+
+- `GET /copytrade/status` reports the screening policy and integration state.
+- `POST /copytrade/evaluate` accepts JSON with `providers` and `signals` arrays. Configure `COPYTRADE_WEBHOOK_TOKEN` in Railway and send `Authorization: Bearer <token>`.
+- Provider screening gates: source-asserted live record, at least 90 days and 100 closed trades, profit factor >= 1.20, maximum drawdown <= 15%, per-trade risk <= 1%, positive average R, and no martingale or grid sizing. These fields are not independently verified by the service yet.
+- A signal must be no older than 180 seconds, have valid entry/stop/target geometry, and offer at least 1.5R. At least two metrics-qualified providers must agree; conflicts or insufficient agreement return WAIT. Even with agreement, the endpoint returns WAIT until an authorized platform adapter independently verifies the source.
+- The endpoint never connects to Exness, stores broker credentials, or places/replicates orders. Platform adapters are not configured by default; provider data must come from a verified and authorized source.
+- Historical provider metrics are screening inputs, not proof of future performance or a calibrated probability of winning.
