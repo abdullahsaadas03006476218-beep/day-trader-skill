@@ -1,7 +1,7 @@
 """Read-only Railway analysis API. Broker execution is intentionally absent."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse, parse_qs
-import json, os
+import json, os, hmac
 from pathlib import Path
 from datetime import datetime, timezone
 from railway_app.analysis import analyze, fetch_candles
@@ -23,6 +23,7 @@ from railway_app.fixed_signal_sensitivity import build_fixed_signal_cost_sensiti
 from railway_app.market_availability import classify_broker_availability
 from railway_app.walk_forward import run_walk_forward
 from railway_app.signal_quality import grade_signal_quality
+from railway_app.copytrade_intel import evaluate_copy_consensus
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -56,6 +57,26 @@ class Handler(BaseHTTPRequestHandler):
                                "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
+            return
+        if parsed.path == "/copytrade/status":
+            self.respond(200, {
+                "module": "copytrade-intelligence",
+                "status": "signal_only",
+                "provider_screening": "enabled",
+                "fresh_signal_consensus": "enabled",
+                "ingestion": "authenticated JSON webhook; no platform accounts connected",
+                "native_platform_connectors": [],
+                "minimum_provider_history_days": 90,
+                "minimum_closed_trades": 100,
+                "minimum_profit_factor": 1.20,
+                "maximum_historical_drawdown_pct": 15.0,
+                "maximum_provider_risk_per_trade_pct": 1.0,
+                "minimum_consensus_providers": 2,
+                "signal_execution": "disabled",
+                "trade_execution": "disabled",
+                "orders_placed": False,
+                "exness_access": "not_used"
+            })
             return
         if parsed.path == "/data-quality":
             q = parse_qs(parsed.query)
@@ -834,6 +855,33 @@ class Handler(BaseHTTPRequestHandler):
                                    "trade_execution":"disabled"})
             return
         self.respond(404, {"error":"not_found"})
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/copytrade/evaluate":
+            self.respond(404, {"error": "not_found"})
+            return
+        expected = os.environ.get("COPYTRADE_WEBHOOK_TOKEN", "")
+        supplied = self.headers.get("Authorization", "")
+        if not expected or not hmac.compare_digest(supplied, "Bearer " + expected):
+            self.respond(401 if expected else 503, {
+                "error": "webhook_authentication_required" if expected else "webhook_not_configured",
+                "decision": "WAIT", "trade_execution": "disabled", "orders_placed": False
+            })
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 262144:
+                raise ValueError("request body must be between 1 and 262144 bytes")
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            result = evaluate_copy_consensus(payload)
+            self.respond(200, result)
+        except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self.respond(400, {"error": str(exc)[:180], "decision": "WAIT",
+                               "trade_execution": "disabled", "orders_placed": False})
+        except Exception:
+            self.respond(503, {"error": "copytrade_analysis_unavailable", "decision": "WAIT",
+                               "trade_execution": "disabled", "orders_placed": False})
 
     def log_message(self, fmt, *args):
         print("%s - %s" % (self.address_string(), fmt % args), flush=True)
