@@ -360,14 +360,36 @@ class Handler(BaseHTTPRequestHandler):
                                     "bid_low":float(quote["bid"]["low"]),
                                     "ask_high":float(quote["ask"]["high"]),
                                 })
-                        result = run_backtest(
-                            mid_candles, symbol=symbol, interval=interval,
-                            lots=min_lots, contract_size=contract_size, min_lots=min_lots,
-                            spread_cost_usd=0, commission_cost_usd=0,
-                            slippage_reserve_usd=0, financing_reserve_usd=0,
-                            max_loss_usd=risk_cap,
-                            historical_usdjpy_quotes=conversion_quotes,
-                            bid_ask_candles=broker_candles)
+                        # Fixed, predeclared stop-distance sensitivity. This is diagnostic only:
+                        # no multiplier is selected or promoted as a trading recommendation.
+                        stop_multipliers = (0.5, 0.75, 1.0, 1.25, 1.5)
+                        sensitivity = []
+                        result = None
+                        for stop_multiplier in stop_multipliers:
+                            candidate = run_backtest(
+                                mid_candles, symbol=symbol, interval=interval,
+                                lots=min_lots, contract_size=contract_size, min_lots=min_lots,
+                                spread_cost_usd=0, commission_cost_usd=0,
+                                slippage_reserve_usd=0, financing_reserve_usd=0,
+                                max_loss_usd=risk_cap, stop_atr=stop_multiplier,
+                                historical_usdjpy_quotes=conversion_quotes,
+                                bid_ask_candles=broker_candles)
+                            candidate_diagnostics = candidate.get("signal_diagnostics", {})
+                            candidate_train = candidate_diagnostics.get("train", {}).get(
+                                "minimum_volume_feasibility", {})
+                            candidate_oos = candidate_diagnostics.get("out_of_sample", {}).get(
+                                "minimum_volume_feasibility", {})
+                            sensitivity.append({
+                                "stop_atr":stop_multiplier,
+                                "train":candidate_train,
+                                "out_of_sample":candidate_oos,
+                                "sensitivity_only":True,
+                                "not_a_trade_recommendation":True,
+                            })
+                            if stop_multiplier == 1.5:
+                                result = candidate
+                        if result is None:
+                            raise ValueError("Baseline 1.5 ATR sensitivity result was not produced.")
                         diagnostics = result.get("signal_diagnostics", {})
                         train = diagnostics.get("train", {}).get("minimum_volume_feasibility", {})
                         oos = diagnostics.get("out_of_sample", {}).get("minimum_volume_feasibility", {})
@@ -388,6 +410,8 @@ class Handler(BaseHTTPRequestHandler):
                             "contract_spec_verified":True,
                             "source_candles":len(broker_candles),
                             "train":train, "out_of_sample":oos,
+                            "stop_distance_sensitivity":sensitivity,
+                            "sensitivity_disclaimer":"Alternative ATR stop distances are research-only diagnostics. They are not optimized, validated, or recommended; all runs retain the $0.50 hard cap and zero-cost placeholders.",
                             "cost_verification":{
                                 "commission_verified":conditions.get("fees_verified",False),
                                 "swap_verified":conditions.get("swap_costs_verified",False),
