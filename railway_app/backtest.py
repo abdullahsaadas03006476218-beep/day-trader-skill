@@ -112,24 +112,42 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
                  contract_size, costs, max_loss_usd, stop_atr, target_r,
                  max_hold_bars, pnl_currency, conversion_quotes, execution_candles=None):
     trades, equity_curve = [], []
+    diagnostics = {
+        "bars_evaluated": 0,
+        "bars_skipped_while_position_open": 0,
+        "no_signal_bars": 0,
+        "buy_signals": 0,
+        "sell_signals": 0,
+        "invalid_atr_signals": 0,
+        "risk_limit_rejections": 0,
+        "eligible_entries": 0,
+        "executed_trades": 0
+    }
     equity = 0.0
     next_signal_index = max(50, start_index - 1)
     execution_candles = execution_candles or candles
     closes = [float(c["close"]) for c in candles]
     for signal_i in range(max(50, start_index-1), end_index-1):
         if signal_i < next_signal_index:
+            diagnostics["bars_skipped_while_position_open"] += 1
             continue  # one position at a time; no overlapping simulated exposure
         # Signal is evaluated at a completed candle; entry is next candle open.
         history = closes[:signal_i+1]
         if len(history) < 50:
             continue
+        diagnostics["bars_evaluated"] += 1
         close = closes[signal_i]
         e20, e50 = _ema(history[-20:], 20), _ema(history[-50:], 50)
         rsi = _rsi(history)
         atr = _atr(candles, signal_i)
         side = "BUY" if close > e20 > e50 and rsi >= 55 else (
             "SELL" if close < e20 < e50 and rsi <= 45 else None)
-        if side is None or atr <= 0:
+        if side is None:
+            diagnostics["no_signal_bars"] += 1
+            continue
+        diagnostics["buy_signals" if side == "BUY" else "sell_signals"] += 1
+        if atr <= 0:
+            diagnostics["invalid_atr_signals"] += 1
             continue
         direction = 1.0 if side == "BUY" else -1.0
         entry_i = signal_i + 1
@@ -156,7 +174,9 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             price_risk_usd = price_risk
         planned_loss = price_risk_usd + costs
         if planned_loss > max_loss_usd:
+            diagnostics["risk_limit_rejections"] += 1
             continue
+        diagnostics["eligible_entries"] += 1
         exit_price, exit_reason, exit_i = None, None, None
         for j in range(entry_i, last_i+1):
             bar = execution_candles[j]
@@ -208,8 +228,9 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             "gross_pnl_usd": round(gross, 6), "net_pnl_usd": round(net, 6),
             "pnl_conversion_rate": conversion_rate, "pnl_conversion_side": conversion_side
         })
+        diagnostics["executed_trades"] += 1
         next_signal_index = exit_i + 1
-    return trades, equity_curve
+    return trades, equity_curve, diagnostics
 
 
 def run_backtest(candles, *, symbol, interval, lots, contract_size,
@@ -293,14 +314,14 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         conversion_quotes = _normalize_usdjpy_quotes(
             historical_usdjpy_quotes, [c["time"] for c in normalized])
     split = int(len(normalized) * train_fraction)
-    train_trades, train_curve = _run_segment(
+    train_trades, train_curve, train_diagnostics = _run_segment(
         normalized, 50, split, symbol=symbol, interval=interval, lots=lots,
         contract_size=contract_size, costs=costs, max_loss_usd=max_loss_usd,
         stop_atr=stop_atr, target_r=target_r, max_hold_bars=max_hold_bars,
         pnl_currency=pnl_currency, conversion_quotes=conversion_quotes,
         execution_candles=execution_candles)
     # Test uses prior bars only as indicator warmup; no trades before split.
-    test_trades, test_curve = _run_segment(
+    test_trades, test_curve, test_diagnostics = _run_segment(
         normalized, split, len(normalized), symbol=symbol, interval=interval,
         lots=lots, contract_size=contract_size, costs=costs,
         max_loss_usd=max_loss_usd, stop_atr=stop_atr, target_r=target_r,
@@ -341,6 +362,15 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         },
         "train": _stats(train_trades, train_curve),
         "out_of_sample": _stats(test_trades, test_curve),
+        "signal_diagnostics": {
+            "train": train_diagnostics,
+            "out_of_sample": test_diagnostics,
+            "definitions": {
+                "eligible_entries": "Signals that passed ATR and planned-loss checks; equals executed_trades in this simulator.",
+                "risk_limit_rejections": "Valid directional signals rejected because planned loss exceeded the configured cap.",
+                "bars_skipped_while_position_open": "Bars not evaluated for a new signal while a simulated position was open."
+            }
+        },
         "trades": {"train": train_trades, "out_of_sample": test_trades},
         "limitations": [
             "Public reference OHLC is not an Exness executable bid/ask feed.",
