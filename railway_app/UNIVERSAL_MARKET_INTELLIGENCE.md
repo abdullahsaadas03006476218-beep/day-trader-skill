@@ -61,12 +61,12 @@ Provider documentation is a starting point, not evidence that an account has acc
 Copy-trader data is optional corroboration, never an execution instruction. A provider must have authorized official data access and independently verifiable history. Screening should include at least 90 days and 100 closed trades as an initial floor, plus profit factor, drawdown, leverage, concentration, consistency, martingale/grid exposure, and strategy drift. Screenshots, marketing claims, leaderboards, and unauthenticated webhooks do not establish verified performance. Until the source is verified, it cannot contribute to consensus.
 
 ## Railway fit and rollout
-- Keep the existing main service and scheduled runner as they are during this stage.
+- The public crypto history and research-backtest additions are deployed on the existing analysis service. The scheduled runner and its configuration remain unchanged.
 - The existing 15-minute runner is suitable only for bounded, slower research refreshes; true streaming requires a separately reviewed worker/service design.
 - Keep the parked BTC scanner parked.
 - Add integrations behind explicit feature flags and read-only adapter interfaces. Missing credentials or entitlements must produce a clear DISABLED status, not a fallback to an unrelated broker.
-- Stage code on a separate Git branch, run offline tests and contract tests, review cost/licensing, then request approval before any production deployment.
-- No production rollout is part of this change.
+- For future providers and asset classes, stage code on a separate Git branch, run offline and contract tests, review cost/licensing, and request approval before production deployment.
+- No broker permissions, production API keys, paid data subscriptions, or execution capabilities were added.
 
 ## Current implementation status
 - Existing app audit: main service, runner, public market sources, quality checks, multi-timeframe analysis, backtesting/walk-forward modules, copy-trade screening, and read-only broker-related routes were inspected.
@@ -76,10 +76,10 @@ Copy-trader data is optional corroboration, never an execution instruction. A pr
 - Provider adapters in this roadmap are candidates only. No provider API credentials have been added and no provider is represented as connected.
 - Runtime integration: /market-intelligence/coverage and /market-intelligence/quote are wired into the analysis API. Twelve Data and Finnhub quote adapters are read-only and activate only when their API keys are configured.
 - Provider keys are not configured by this code change. FRED, CFTC, CME, Databento and TradingView are listed as future adapters and are not represented as connected.
-- The Railway runner and production service configuration remain unchanged. No production deployment has been made.
+- The runner schedule, variables, and service configuration remain unchanged. The analysis service has deployed the public crypto history and cost-aware research-backtest routes; deployment health checks returned HTTP 200.
 
 
-## Zero-cost public-source stage (staged, not yet deployed)
+## Zero-cost public-source stage (deployed, analysis-only)
 
 The `free_market_intelligence` module adds two explicit public-data paths:
 
@@ -89,4 +89,4 @@ The `free_market_intelligence` module adds two explicit public-data paths:
 - `/backtest?source=free_crypto&symbol=BTCUSD&interval=15m&limit=200` can run the existing chronological research backtest on the quality-gated cross-venue crypto history. It supports BTCUSD and ETHUSD, requires explicit user-supplied lot/contract/cost assumptions and at least 160 candles, and always returns `NO TRADE` with execution disabled. A failed history quality gate blocks the backtest.
 - `/market-intelligence/free-reference?symbol=USDJPY&asset_class=forex` uses ECB daily reference rates. It always returns `WAIT`; daily reference data is not intraday FX data.
 
-The free-source layer requires no API key and has no paid subscription. It does not claim free live coverage for equities, ETFs, futures, options, or commodities. Those classes remain explicitly unavailable through this adapter until a suitable public source is verified. Public exchange spot prices are not Exness CFD prices. This change is staged for review and has not been deployed to production.
+The free-source layer requires no API key and has no paid subscription. It does not claim free live coverage for equities, ETFs, futures, options, or commodities. Those classes remain explicitly unavailable through this adapter until a suitable public source is verified. Public exchange spot prices are not Exness CFD prices. The public-reference, historical-crypto, and free-crypto backtest paths are deployed. Provider availability is still evaluated per request; source failures, insufficient common bars, stale data, or excessive venue dispersion return WAIT/NO TRADE. The historical adapter is not yet a substitute for verified broker CFD prices or independently validated live trading performance.
