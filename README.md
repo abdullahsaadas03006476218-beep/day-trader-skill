@@ -225,3 +225,14 @@ The Railway analysis API also includes a fail-closed copy-trade research endpoin
 - A signal must be no older than 180 seconds, have valid entry/stop/target geometry, and offer at least 1.5R. At least two metrics-qualified providers must agree; conflicts or insufficient agreement return WAIT. Even with agreement, the endpoint returns WAIT until an authorized platform adapter independently verifies the source.
 - The endpoint never connects to Exness, stores broker credentials, or places/replicates orders. Platform adapters are not configured by default; provider data must come from a verified and authorized source.
 - Historical provider metrics are screening inputs, not proof of future performance or a calibrated probability of winning.
+
+## Telegram signal bot (read-only)
+
+The Railway API can run an allowlisted Telegram bot when these Railway variables are configured:
+
+- `TELEGRAM_BOT_TOKEN`: create a bot with Telegram's official @BotFather and store its token as a Railway secret. Never paste the token into source code or a public issue.
+- `TELEGRAM_ALLOWED_CHAT_IDS`: comma-separated Telegram numeric chat IDs allowed to use the bot.
+
+After deploying with the token, message the bot with `/start`. If the chat ID is not allowlisted yet, it replies with that chat ID; add it to `TELEGRAM_ALLOWED_CHAT_IDS` and redeploy. Then use `/help`, `/signal BTCUSD`, `/watch BTCUSD`, `/unwatch BTCUSD`, `/watchlist` and `/status`.
+
+Watchlists are held in memory and reset when the service restarts. The bot checks watched markets every five minutes and only sends a changed high-evidence observation. The existing Exness-backed signal-quality endpoint still returns WAIT and/or candidate context; the bot does not create executable entries, stops or targets. No copy trades or broker orders are sent. Check `/telegram/status` on the Railway API to verify configuration.
