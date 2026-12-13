@@ -10,6 +10,17 @@ BASE = dict(symbol="BTCUSD", side="BUY", entry=60000, stop=59900,
             financing_reserve_usd=0.0)
 
 
+def verified_conditions(symbol="BTCUSD", **overrides):
+    values = {"instrument": symbol, "contract_size": "1", "volume_min": "0.001",
+              "volume_max": "200", "volume_step": "0.001"}
+    values.update(overrides.pop("values", {}))
+    result = {"source": "Exness account instrument-conditions REST endpoint",
+              "retrieved_at": datetime.now(timezone.utc).isoformat(),
+              "values": values, "contract_spec_verified": True}
+    result.update(overrides)
+    return result
+
+
 def verified_tick(**overrides):
     tick = {
         "symbol": "USDJPY",
@@ -25,6 +36,20 @@ def verified_tick(**overrides):
 
 
 class CostAuditTests(unittest.TestCase):
+    def test_verified_contract_conditions_are_reported(self):
+        r = audit_trade_costs(**BASE, instrument_conditions=verified_conditions())
+        self.assertTrue(r["contract_spec_verified"])
+        self.assertEqual(r["broker_contract_audit"]["volume_step"], 0.001)
+        self.assertEqual(r["decision"], "NO TRADE")
+
+    def test_contract_size_mismatch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            audit_trade_costs(**BASE, instrument_conditions=verified_conditions(contract_size="100"))
+
+    def test_volume_step_mismatch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "volume step"):
+            audit_trade_costs(**dict(BASE, lots=0.0015), instrument_conditions=verified_conditions())
+
     def test_costs_included_but_never_approved(self):
         r = audit_trade_costs(**BASE)
         self.assertEqual(r["price_risk_usd"], 0.1)
