@@ -129,7 +129,7 @@ class TelegramSignalBot:
         lines.append("Provider performance and signals remain excluded until independently verified from complete raw histories.")
         lines.append("DECISION: WAIT. No entry/SL/TP is approved by this research scan. Verify costs, broker contract, risk and execution conditions separately.")
         lines.append("Execution: DISABLED | Exness order access: NONE")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def _authorized(self, chat_id):
         return str(chat_id) in self.allowed_chat_ids
