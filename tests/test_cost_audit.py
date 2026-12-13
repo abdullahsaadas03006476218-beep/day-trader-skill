@@ -31,6 +31,11 @@ class CostAuditTests(unittest.TestCase):
         self.assertEqual(r["total_cost_reserve_usd"], 0.04)
         self.assertEqual(r["estimated_planned_loss_usd"], 0.14)
         self.assertEqual(r["risk_math_status"], "WITHIN_CAP")
+        self.assertEqual(r["cost_audit_status"], "ESTIMATE_ONLY")
+        self.assertFalse(r["risk_budget_verified"])
+        self.assertFalse(r["cost_inputs_verified"])
+        self.assertFalse(r["swap_unit_verified"])
+        self.assertFalse(r["slippage_bounded"])
         self.assertEqual(r["decision"], "NO TRADE")
         self.assertFalse(r["broker_quote_verified"])
         self.assertFalse(r["orders_placed"])
@@ -39,6 +44,8 @@ class CostAuditTests(unittest.TestCase):
         r = audit_trade_costs(**dict(BASE, spread_cost_usd=0.2,
             commission_cost_usd=0.2, slippage_reserve_usd=0.11))
         self.assertEqual(r["risk_math_status"], "EXCEEDS_CAP")
+        self.assertEqual(r["cost_audit_status"], "ESTIMATE_ONLY")
+        self.assertFalse(r["risk_budget_verified"])
         self.assertGreater(r["estimated_planned_loss_usd"], 0.5)
 
     def test_sell_stop_direction(self):
