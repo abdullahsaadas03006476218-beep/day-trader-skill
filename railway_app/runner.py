@@ -35,8 +35,6 @@ def write_json(path, value):
     tmp.write_text(json.dumps(value, indent=2))
     tmp.replace(path)
 
-
-
 def optional_source_unavailable(skill, output):
     """True only for transient SEC/network failures in the optional fundamentals job."""
     if skill != "trader-analyst":
@@ -99,8 +97,11 @@ def run(skill, args, timeout=TIMEOUT, expected_noop=None):
             "finished_at": datetime.now(timezone.utc).isoformat()
         }
     except subprocess.TimeoutExpired as e:
+        timeout_status = (
+            "source_unavailable" if optional_source_unavailable(skill, "Timed out") else "timeout"
+        )
         result = {
-            "skill": skill, "command": args, "exit_code": 124, "status": "timeout",
+            "skill": skill, "command": args, "exit_code": 124, "status": timeout_status,
             "stdout": (e.stdout or "")[-4000:] if isinstance(e.stdout, str) else "",
             "stderr": "Timed out", "started_at": started,
             "finished_at": datetime.now(timezone.utc).isoformat()
