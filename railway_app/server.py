@@ -317,6 +317,17 @@ class Handler(BaseHTTPRequestHandler):
                     if not 7 <= days <= 90:
                         raise ValueError("Exness historical backtest days must be from 7 to 90.")
                     client = ExnessReadOnlyClient.from_env()
+                    instrument_conditions = read_instrument_conditions(client, symbol)
+                    condition_values = instrument_conditions.get("values", {})
+                    if not instrument_conditions.get("contract_spec_verified"):
+                        raise ValueError("Verified Exness contract specifications are required for minimum-volume risk assessment.")
+                    broker_min_lots = float(condition_values.get("volume_min") or 0)
+                    broker_contract_size = float(condition_values.get("contract_size") or 0)
+                    if broker_min_lots <= 0 or broker_contract_size <= 0:
+                        raise ValueError("Exness minimum volume or contract size is unavailable.")
+                    requested_contract_size = float(q["contract_size"][0])
+                    if abs(requested_contract_size - broker_contract_size) > max(1e-10, broker_contract_size * 1e-8):
+                        raise ValueError("contract_size does not match the verified Exness instrument specification.")
                     from datetime import timedelta
                     end = datetime.now(timezone.utc)
                     start = end - timedelta(days=days)
@@ -373,7 +384,8 @@ class Handler(BaseHTTPRequestHandler):
                                 "ask_high":float(quote["ask"]["high"])})
                     result = run_backtest(
                         mid_candles, symbol=symbol, interval=interval,
-                        lots=q["lots"][0], contract_size=q["contract_size"][0],
+                        lots=q["lots"][0], contract_size=broker_contract_size,
+                        min_lots=broker_min_lots,
                         spread_cost_usd=0,
                         commission_cost_usd=q["commission_cost_usd"][0],
                         slippage_reserve_usd=q["slippage_reserve_usd"][0],
@@ -381,6 +393,11 @@ class Handler(BaseHTTPRequestHandler):
                         max_loss_usd=configured_risk_cap_usd(),
                         historical_usdjpy_quotes=conversion_quotes,
                         bid_ask_candles=broker_candles)
+                    result["instrument_conditions"] = {
+                        "contract_spec_verified": True,
+                        "broker_minimum_lots": broker_min_lots,
+                        "broker_contract_size": broker_contract_size,
+                    }
                     result["provider"] = "Exness account-scoped historical bid/ask candles"
                     result["source_candles"] = market["count"]
                     result["source_timeframe"] = timeframe
