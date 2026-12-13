@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from railway_app.telegram_signal_bot import (
     TelegramSignalBot, format_signal_message, parse_chat_allowlist
 )
@@ -16,8 +17,35 @@ class TelegramSignalBotTests(unittest.TestCase):
         })
         self.assertIn("WAIT", message)
         self.assertIn("not win probability", message)
-        self.assertIn("No entry/SL/TP approved.", message)
+        self.assertIn("Entry/SL/TP: NOT APPROVED", message)
         self.assertIn("Execution: DISABLED", message)
+
+    def test_signal_message_includes_broker_and_timeframe_evidence(self):
+        message = format_signal_message("BTCUSD", {
+            "signal": "WAIT", "quality_status": "BROKER_VERIFICATION_REQUIRED",
+            "timeframes": {"4h": {"bias": "bullish"}, "1h": {"bias": "bullish"},
+                           "15m": {"bias": "neutral"}, "5m": {"bias": "bullish"}},
+            "broker_verification": {"quote_verified": True,
+                "contract_spec_verified": False,
+                "quote": {"bid": 100, "ask": 101, "spread": 1, "age_seconds": 2}},
+        })
+        self.assertIn("Exness bid/ask: 100 / 101", message)
+        self.assertIn("4h=bullish", message)
+        self.assertIn("contract verified: False", message)
+
+    def test_fullscan_joins_all_research_layers_without_approving_trade(self):
+        bot = TelegramSignalBot("not-a-real-token", {"123"})
+        signal = {"signal": "WAIT", "quality_status": "BROKER_VERIFICATION_REQUIRED",
+                  "reasons": ["costs pending"]}
+        market = {"sources": [{"source": "Exchange A", "status": "ok"}],
+                  "cross_exchange_check": {"median_reference_price": 50000}}
+        copytrade = {"status": "signal_only", "native_platform_connectors": []}
+        with patch.object(bot, "_local_json", side_effect=[signal, market, copytrade]):
+            report = bot._fullscan("BTCUSD")
+        self.assertIn("Exchange A: ok", report)
+        self.assertIn("Copy-trade providers: signal_only", report)
+        self.assertIn("Final decision remains WAIT", report)
+        self.assertIn("Entry/SL/TP: NOT APPROVED", report)
 
     def test_chat_allowlist_enforced(self):
         bot = TelegramSignalBot("not-a-real-token", {"123"})

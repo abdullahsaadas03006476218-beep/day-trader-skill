@@ -30,9 +30,23 @@ def format_signal_message(symbol, result):
     lines.append("Quality: %s" % status)
     if score is not None:
         lines.append("Evidence points: %s (not win probability)" % score)
+    broker = result.get("broker_verification") or {}
+    quote = broker.get("quote") or {}
+    if quote:
+        lines.append("Exness bid/ask: %s / %s | spread: %s" % (
+            quote.get("bid"), quote.get("ask"), quote.get("spread")))
+        lines.append("Quote age: %ss | quote verified: %s | contract verified: %s" % (
+            quote.get("age_seconds"), broker.get("quote_verified"),
+            broker.get("contract_spec_verified")))
+    frames = result.get("timeframes") or {}
+    if frames:
+        lines.append("MTF: " + " | ".join(
+            "%s=%s" % (frame, (frames.get(frame) or {}).get("bias", "missing"))
+            for frame in ("4h", "1h", "15m", "5m")))
     if reasons:
         lines.append("Checks: " + "; ".join(str(x) for x in reasons[:3]))
-    lines.extend(["No entry/SL/TP approved.", "Execution: DISABLED | Exness orders: NONE"])
+    lines.extend(["Entry/SL/TP: NOT APPROVED (cost and risk gates required).",
+                  "Execution: DISABLED | Exness orders: NONE"])
     return "\n".join(lines)
 
 
@@ -65,11 +79,40 @@ class TelegramSignalBot:
             "disable_web_page_preview": True,
         }, timeout=15)
 
-    def _analysis(self, symbol):
-        url = "http://127.0.0.1:%d/signal-quality?%s" % (
-            self.api_port, urlencode({"symbol": symbol}))
-        with urlopen(url, timeout=45) as response:
+    def _local_json(self, path, symbol, timeout=45):
+        url = "http://127.0.0.1:%d/%s?%s" % (
+            self.api_port, path, urlencode({"symbol": symbol}))
+        with urlopen(url, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
+
+    def _analysis(self, symbol):
+        return self._local_json("signal-quality", symbol)
+
+    def _fullscan(self, symbol):
+        """Join broker-grade signal evidence, public market context and copy-trade status."""
+        signal = self._local_json("signal-quality", symbol, timeout=55)
+        market = self._local_json("market-intelligence", symbol, timeout=25)
+        copytrade = self._local_json("copytrade/status", symbol, timeout=15)
+        lines = ["FULL EVIDENCE SCAN — " + symbol, format_signal_message(symbol, signal)]
+        sources = market.get("sources") or []
+        if sources:
+            lines.append("Independent public BTC context:")
+            for item in sources:
+                lines.append("- %s: %s" % (
+                    item.get("source", "source"), item.get("status", "unknown")))
+            cross = market.get("cross_exchange_check") or {}
+            if cross:
+                lines.append("Cross-exchange median reference: %s (not Exness execution price)" %
+                             cross.get("median_reference_price"))
+        else:
+            lines.append("Public context: %s" % market.get(
+                "available_reference", market.get("status", "not available")))
+        lines.append("Copy-trade providers: %s | verified native connectors: %s" % (
+            copytrade.get("status", "unknown"),
+            len(copytrade.get("native_platform_connectors") or [])))
+        lines.append("Copy-trade evidence is not counted as a signal until source and raw history are independently verified.")
+        lines.append("Final decision remains WAIT unless every live broker, cost, risk and evidence gate passes.")
+        return "\n".join(lines)
 
     def _authorized(self, chat_id):
         return str(chat_id) in self.allowed_chat_ids
@@ -87,24 +130,24 @@ class TelegramSignalBot:
         if not self._authorized(chat_id):
             return
         if command in ("/start", "/help"):
-            self.send(chat_id, "Day Trader signal assistant\n/signal BTCUSD - read-only Exness analysis\n/copytrade - copy-provider verification status\n/status - bot and execution status\n/watch BTCUSD - watch for high-evidence observations\n/unwatch BTCUSD - stop watching\n/watchlist - show watched markets\n\nAll outputs remain WAIT/observation-only. No automatic trades.")
+            self.send(chat_id, "Day Trader signal assistant\n/signal BTCUSD - concise Exness read-only analysis\n/fullscan BTCUSD - joined broker, timeframe, public-market and copy-trade evidence\n/copytrade - copy-provider verification status\n/status - bot and execution status\n/watch BTCUSD - watch for high-evidence observations\n/unwatch BTCUSD - stop watching\n/watchlist - show watched markets\n\nAll outputs remain WAIT/observation-only. No automatic trades.")
             return
         if command == "/status":
-            self.send(chat_id, "Telegram bot: running\nSignal source: existing Exness read-only /signal-quality endpoint\nCopy-trade source verification: pending\nExecution: DISABLED\nExness order access: NONE")
+            self.send(chat_id, "Telegram bot: running\nSignal source: Exness read-only /signal-quality\nFull scan: broker + MTF + public context + copy-trade status\nCopy-trade source verification: pending\nExecution: DISABLED\nExness order access: NONE")
             return
         if command == "/copytrade":
             self.send(chat_id, "COPY-TRADE INTELLIGENCE: RESEARCH ONLY\nProvider source verification: NOT CONNECTED\nIndependent live-account evidence: PENDING\nCandidate platforms to assess: Myfxbook, cTrader Copy, MQL5 Signals, Darwinex (not endorsements).\nHard gates: >=90 days live history (prefer 12+ months), >=100 closed trades, net profit factor >=1.20, equity max drawdown <=15%, per-trade risk <=1%, positive average R, no martingale/grid.\nSignal gate: <=180 seconds old, valid entry/stop/target, >=1.5R, two independently verified providers in agreement.\nCurrent decision: WAIT — no provider is approved. A provider-submitted claim or screenshot is not independent verification.\nExecution: DISABLED | Exness order access: NONE")
             return
-        if command == "/signal":
+        if command in ("/signal", "/fullscan"):
             symbol = parts[1].upper() if len(parts) > 1 else "BTCUSD"
             if symbol not in SYMBOLS:
                 self.send(chat_id, "Supported symbols: " + ", ".join(SYMBOLS))
                 return
             try:
-                result = self._analysis(symbol)
-                self.send(chat_id, format_signal_message(symbol, result))
+                result = self._fullscan(symbol) if command == "/fullscan" else format_signal_message(symbol, self._analysis(symbol))
+                self.send(chat_id, result)
             except Exception:
-                self.send(chat_id, "%s - WAIT\nSignal analysis unavailable. No trade is approved." % symbol)
+                self.send(chat_id, "%s - WAIT\nEvidence scan unavailable or incomplete. No trade is approved." % symbol)
             return
         if command == "/watch":
             if len(parts) < 2:
