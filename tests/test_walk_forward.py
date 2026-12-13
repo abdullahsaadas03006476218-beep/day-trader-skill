@@ -11,6 +11,7 @@ class WalkForwardTests(unittest.TestCase):
 
     def fake_backtest(self, *args, **kwargs):
         self.assertGreaterEqual(kwargs["train_fraction"], 0.5)
+        self.assertTrue(kwargs["research_only_ignore_risk_limit"])
         return {
             "out_of_sample": {"trades": 2, "wins": 1, "losses": 1, "net_pnl_usd": -0.1},
             "signal_diagnostics": {"out_of_sample": {
@@ -32,6 +33,8 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result["aggregate_out_of_sample"]["trades"], 8)
         self.assertEqual(result["aggregate_out_of_sample"]["net_pnl_usd"], -0.4)
         self.assertEqual(result["decision"], "NO TRADE")
+        self.assertFalse(result["risk_filter_applied_to_hypothetical_entries"])
+        self.assertTrue(result["live_risk_gate_unchanged"])
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
 

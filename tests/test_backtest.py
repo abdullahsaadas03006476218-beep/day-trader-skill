@@ -207,6 +207,22 @@ class BacktestTests(unittest.TestCase):
             self.assertGreater(feasibility["infeasible_signals"], 0)
             self.assertGreater(feasibility["minimum_planned_loss_usd"], 0.50)
 
+    def test_research_mode_measures_hypothetical_trades_without_changing_live_risk_gate(self):
+        normal = run_backtest(self.candles(), **self.params(), stop_atr=100.0)
+        research = run_backtest(self.candles(), **self.params(), stop_atr=100.0,
+                                research_only_ignore_risk_limit=True)
+        self.assertTrue(research["research_simulation_only"])
+        self.assertFalse(research["risk_limit_applied_to_simulated_entries"])
+        self.assertTrue(normal["risk_limit_applied_to_simulated_entries"])
+        self.assertEqual(normal["decision"], "NO TRADE")
+        self.assertEqual(research["decision"], "NO TRADE")
+        self.assertFalse(research["execution"]["orders_placed"])
+        for segment in ("train", "out_of_sample"):
+            diag = research["signal_diagnostics"][segment]
+            self.assertGreater(diag["risk_limit_bypassed_for_research"], 0)
+            self.assertGreater(diag["executed_trades"], 0)
+            self.assertGreater(research["trades"][segment][0]["planned_loss_usd"], 0.50)
+
     def test_minimum_volume_rejects_user_lot_below_broker_minimum(self):
         with self.assertRaisesRegex(ValueError, "below the broker's verified minimum"):
             run_backtest(

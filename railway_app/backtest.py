@@ -111,7 +111,7 @@ def _convert_jpy_pnl_to_usd(amount_jpy, quote):
 def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
                  contract_size, costs, max_loss_usd, stop_atr, target_r,
                  max_hold_bars, pnl_currency, conversion_quotes, execution_candles=None,
-                 min_lots=None):
+                 min_lots=None, research_only_ignore_risk_limit=False):
     trades, equity_curve = [], []
     diagnostics = {
         "bars_evaluated": 0,
@@ -122,7 +122,8 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         "invalid_atr_signals": 0,
         "risk_limit_rejections": 0,
         "eligible_entries": 0,
-        "executed_trades": 0
+        "executed_trades": 0,
+        "risk_limit_bypassed_for_research": 0
     }
     equity = 0.0
     rejected_planned_losses = []
@@ -181,7 +182,9 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         if planned_loss > max_loss_usd:
             diagnostics["risk_limit_rejections"] += 1
             rejected_planned_losses.append(planned_loss)
-            continue
+            if not research_only_ignore_risk_limit:
+                continue
+            diagnostics["risk_limit_bypassed_for_research"] += 1
         diagnostics["eligible_entries"] += 1
         exit_price, exit_reason, exit_i = None, None, None
         for j in range(entry_i, last_i+1):
@@ -279,7 +282,8 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                  financing_reserve_usd, max_loss_usd=HARD_RISK_CAP_USD,
                  train_fraction=0.70, stop_atr=1.5, target_r=2.0,
                  max_hold_bars=24, historical_usdjpy_quotes=None,
-                 bid_ask_candles=None, min_lots=None):
+                 bid_ask_candles=None, min_lots=None,
+                 research_only_ignore_risk_limit=False):
     """Chronological 70/30 holdout; costs are USD per completed round trip."""
     symbol = str(symbol or "").strip().upper()
     if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
@@ -293,6 +297,8 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         if lots + 1e-12 < min_lots:
             raise ValueError("lots is below the broker's verified minimum volume.")
     max_loss_usd = min(_number(max_loss_usd, "max_loss_usd"), HARD_RISK_CAP_USD)
+    if not isinstance(research_only_ignore_risk_limit, bool):
+        raise ValueError("research_only_ignore_risk_limit must be boolean.")
     stop_atr = _number(stop_atr, "stop_atr")
     target_r = _number(target_r, "target_r")
     max_hold_bars = int(_number(max_hold_bars, "max_hold_bars"))
@@ -364,7 +370,8 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         contract_size=contract_size, costs=costs, max_loss_usd=max_loss_usd,
         stop_atr=stop_atr, target_r=target_r, max_hold_bars=max_hold_bars,
         pnl_currency=pnl_currency, conversion_quotes=conversion_quotes,
-        execution_candles=execution_candles, min_lots=min_lots)
+        execution_candles=execution_candles, min_lots=min_lots,
+        research_only_ignore_risk_limit=research_only_ignore_risk_limit)
     # Test uses prior bars only as indicator warmup; no trades before split.
     test_trades, test_curve, test_diagnostics = _run_segment(
         normalized, split, len(normalized), symbol=symbol, interval=interval,
@@ -372,7 +379,8 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         max_loss_usd=max_loss_usd, stop_atr=stop_atr, target_r=target_r,
         max_hold_bars=max_hold_bars, pnl_currency=pnl_currency,
         conversion_quotes=conversion_quotes, execution_candles=execution_candles,
-        min_lots=min_lots)
+        min_lots=min_lots,
+        research_only_ignore_risk_limit=research_only_ignore_risk_limit)
     return {
         "symbol": symbol, "interval": interval, "data_candles": len(normalized),
         "pnl_currency": pnl_currency,
@@ -385,6 +393,9 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
             "risk_conversion": "lowest_USDJPY_bid_over_possible_holding_window" if pnl_currency == "JPY" else None
         },
         "research_status": "RESEARCH_ONLY",
+        "research_simulation_only": True,
+        "risk_limit_applied_to_simulated_entries": not research_only_ignore_risk_limit,
+        "risk_limit_bypass_notice": ("The $0.50 risk filter was bypassed only to measure hypothetical strategy outcomes; these trades are not live-eligible." if research_only_ignore_risk_limit else None),
         "decision": "NO TRADE",
         "broker_quote_verified": False,
         "trade_execution": "disabled",
@@ -398,6 +409,7 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                                    "slippage_reserve": slippage_reserve_usd,
                                    "financing_reserve": financing_reserve_usd},
             "max_planned_loss_usd": max_loss_usd,
+            "research_only_ignore_risk_limit": research_only_ignore_risk_limit,
             "hard_ceiling_usd": HARD_RISK_CAP_USD,
             "stop": str(stop_atr) + " ATR", "target": str(target_r) + "R",
             "max_hold_bars": max_hold_bars,
