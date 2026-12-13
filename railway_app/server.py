@@ -15,6 +15,7 @@ from railway_app.broker_readiness import broker_readiness_diagnostics
 from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
 from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, read_live_tick, read_historical_candles, ExnessMarketDataError
 from railway_app.currency_conversion import convert_jpy_to_usd
+from railway_app.execution_costs import build_execution_cost_profile
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -390,6 +391,10 @@ class Handler(BaseHTTPRequestHandler):
                                 result = candidate
                         if result is None:
                             raise ValueError("Baseline 1.5 ATR sensitivity result was not produced.")
+                        execution_cost_profile = build_execution_cost_profile(
+                            symbol=symbol, bid_ask_candles=broker_candles,
+                            contract_size=contract_size, lots=min_lots,
+                            conversion_quotes=conversion_quotes)
                         diagnostics = result.get("signal_diagnostics", {})
                         train = diagnostics.get("train", {}).get("minimum_volume_feasibility", {})
                         oos = diagnostics.get("out_of_sample", {}).get("minimum_volume_feasibility", {})
@@ -410,6 +415,7 @@ class Handler(BaseHTTPRequestHandler):
                             "contract_spec_verified":True,
                             "source_candles":len(broker_candles),
                             "train":train, "out_of_sample":oos,
+                            "execution_cost_profile":execution_cost_profile,
                             "stop_distance_sensitivity":sensitivity,
                             "sensitivity_disclaimer":"Alternative ATR stop distances are research-only diagnostics. They are not optimized, validated, or recommended; all runs retain the $0.50 hard cap and zero-cost placeholders.",
                             "cost_verification":{
