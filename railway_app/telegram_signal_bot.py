@@ -93,7 +93,7 @@ class TelegramSignalBot:
         signal = self._local_json("signal-quality", symbol, timeout=55)
         market = self._local_json("market-intelligence", symbol, timeout=25)
         copytrade = self._local_json("copytrade/status", symbol, timeout=15)
-        lines = ["FULL EVIDENCE SCAN — " + symbol, format_signal_message(symbol, signal)]
+        lines = ["FULL EVIDENCE SCAN - " + symbol, format_signal_message(symbol, signal)]
         sources = market.get("sources") or []
         if sources:
             lines.append("Independent public BTC context:")
@@ -136,7 +136,7 @@ class TelegramSignalBot:
             self.send(chat_id, "Telegram bot: running\nSignal source: Exness read-only /signal-quality\nFull scan: broker + MTF + public context + copy-trade status\nCopy-trade source verification: pending\nExecution: DISABLED\nExness order access: NONE")
             return
         if command == "/copytrade":
-            self.send(chat_id, "COPY-TRADE INTELLIGENCE: RESEARCH ONLY\nProvider source verification: NOT CONNECTED\nIndependent live-account evidence: PENDING\nCandidate platforms to assess: Myfxbook, cTrader Copy, MQL5 Signals, Darwinex (not endorsements).\nHard gates: >=90 days live history (prefer 12+ months), >=100 closed trades, net profit factor >=1.20, equity max drawdown <=15%, per-trade risk <=1%, positive average R, no martingale/grid.\nSignal gate: <=180 seconds old, valid entry/stop/target, >=1.5R, two independently verified providers in agreement.\nCurrent decision: WAIT — no provider is approved. A provider-submitted claim or screenshot is not independent verification.\nExecution: DISABLED | Exness order access: NONE")
+            self.send(chat_id, "COPY-TRADE INTELLIGENCE: RESEARCH ONLY\nProvider source verification: NOT CONNECTED\nIndependent live-account evidence: PENDING\nCandidate platforms to assess: Myfxbook, cTrader Copy, MQL5 Signals, Darwinex (not endorsements).\nHard gates: >=90 days live history (prefer 12+ months), >=100 closed trades, net profit factor >=1.20, equity max drawdown <=15%, per-trade risk <=1%, positive average R, no martingale/grid.\nSignal gate: <=180 seconds old, valid entry/stop/target, >=1.5R, two independently verified providers in agreement.\nCurrent decision: WAIT - no provider is approved. A provider-submitted claim or screenshot is not independent verification.\nExecution: DISABLED | Exness order access: NONE")
             return
         if command in ("/signal", "/fullscan"):
             symbol = parts[1].upper() if len(parts) > 1 else "BTCUSD"
