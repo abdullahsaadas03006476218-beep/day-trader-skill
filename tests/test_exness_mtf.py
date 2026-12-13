@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from railway_app.exness_mtf import build_exness_candle_loader
@@ -12,7 +12,7 @@ class ExnessMultiTimeframeLoaderTests(unittest.TestCase):
         rows = []
         now = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
         for index in range(count):
-            stamp = now.replace(minute=(index % 60))
+            stamp = now - timedelta(minutes=count - index)
             rows.append({
                 "time": stamp.isoformat(),
                 "bid": {"open": 99.0, "high": 101.0, "low": 98.0, "close": 100.0},
