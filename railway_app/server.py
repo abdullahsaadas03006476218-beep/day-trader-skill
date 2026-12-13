@@ -395,6 +395,33 @@ class Handler(BaseHTTPRequestHandler):
                             symbol=symbol, bid_ask_candles=broker_candles,
                             contract_size=contract_size, lots=min_lots,
                             conversion_quotes=conversion_quotes)
+                        slippage_risk_stress = []
+                        for scenario in execution_cost_profile["slippage_stress_scenarios"]:
+                            stressed = run_backtest(
+                                mid_candles, symbol=symbol, interval=interval,
+                                lots=min_lots, contract_size=contract_size, min_lots=min_lots,
+                                spread_cost_usd=0, commission_cost_usd=0,
+                                slippage_reserve_usd=scenario["hypothetical_round_trip_slippage_reserve_usd"],
+                                financing_reserve_usd=0, max_loss_usd=risk_cap,
+                                stop_atr=1.5, historical_usdjpy_quotes=conversion_quotes,
+                                bid_ask_candles=broker_candles)
+                            stressed_diag = stressed.get("signal_diagnostics", {})
+                            slippage_risk_stress.append({
+                                "adverse_slippage_per_fill_as_p95_spread_multiple":
+                                    scenario["adverse_slippage_per_fill_as_p95_spread_multiple"],
+                                "hypothetical_round_trip_slippage_reserve_usd":
+                                    scenario["hypothetical_round_trip_slippage_reserve_usd"],
+                                "train": stressed_diag.get("train", {}).get("minimum_volume_feasibility", {}),
+                                "out_of_sample": stressed_diag.get("out_of_sample", {}).get("minimum_volume_feasibility", {}),
+                                "sensitivity_only": True,
+                                "not_a_bound_or_guarantee": True,
+                            })
+                        execution_cost_profile["risk_feasibility_stress"] = slippage_risk_stress
+                        execution_cost_profile["swap_unit_status"] = "UNVERIFIED_UNDOCUMENTED"
+                        execution_cost_profile["swap_unit_note"] = (
+                            "No swap conversion is applied: the Exness instrument-conditions API response "
+                            "does not document the units of swap_long/swap_short."
+                        )
                         diagnostics = result.get("signal_diagnostics", {})
                         train = diagnostics.get("train", {}).get("minimum_volume_feasibility", {})
                         oos = diagnostics.get("out_of_sample", {}).get("minimum_volume_feasibility", {})
