@@ -124,6 +124,7 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         "executed_trades": 0
     }
     equity = 0.0
+    rejected_planned_losses = []
     next_signal_index = max(50, start_index - 1)
     execution_candles = execution_candles or candles
     closes = [float(c["close"]) for c in candles]
@@ -175,6 +176,7 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         planned_loss = price_risk_usd + costs
         if planned_loss > max_loss_usd:
             diagnostics["risk_limit_rejections"] += 1
+            rejected_planned_losses.append(planned_loss)
             continue
         diagnostics["eligible_entries"] += 1
         exit_price, exit_reason, exit_i = None, None, None
@@ -230,6 +232,14 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         })
         diagnostics["executed_trades"] += 1
         next_signal_index = exit_i + 1
+    diagnostics["risk_rejection_planned_loss_usd"] = ({
+        "minimum": round(min(rejected_planned_losses), 6),
+        "maximum": round(max(rejected_planned_losses), 6),
+        "average": round(sum(rejected_planned_losses) / len(rejected_planned_losses), 6),
+        "rejections": len(rejected_planned_losses)
+    } if rejected_planned_losses else {
+        "minimum": None, "maximum": None, "average": None, "rejections": 0
+    })
     return trades, equity_curve, diagnostics
 
 
