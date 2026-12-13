@@ -11,6 +11,8 @@ class FreeMarketIntelligenceTests(unittest.TestCase):
         report = free_source_coverage()
         self.assertIn("USD 0", report["budget"])
         self.assertFalse(report["forex"]["live_intraday"])
+        self.assertEqual(report["historical_crypto"]["minimum_common_closed_bars"], 60)
+        self.assertIn("Coinbase Exchange spot", report["historical_crypto"]["venues"])
         self.assertEqual(report["equities_etfs_futures_options_commodities"]["status"],
                          "no_verified_universal_free_live_feed")
         self.assertEqual(report["trade_execution"], "disabled")

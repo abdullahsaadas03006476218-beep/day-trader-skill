@@ -85,6 +85,7 @@ The `free_market_intelligence` module adds two explicit public-data paths:
 
 - `/market-intelligence/free-sources` reports real coverage and limitations without implying unsupported asset classes have live feeds.
 - `/market-intelligence/free-reference?symbol=BTCUSD&asset_class=crypto` checks Binance, Coinbase Exchange, and Kraken public spot references. It requires at least two venues and no more than 0.50% mid-price dispersion to pass its cross-venue quality gate. Even a passing result is `REFERENCE_ONLY`, never a BUY/SELL instruction.
+- `/market-intelligence/free-history?symbol=BTCUSD&interval=15m&limit=200` adds historical BTC/ETH spot-reference OHLC bars from Binance, Coinbase Exchange, and Kraken. It aligns closed UTC bars, requires at least two venues, 60 common bars, fresh data, and no more than 0.50% close dispersion. Coinbase does not provide native 4h candles, so 4h uses Binance and Kraken only. Passing bars remain reference-only and are not Exness CFD prices.
 - `/market-intelligence/free-reference?symbol=USDJPY&asset_class=forex` uses ECB daily reference rates. It always returns `WAIT`; daily reference data is not intraday FX data.
 
 The free-source layer requires no API key and has no paid subscription. It does not claim free live coverage for equities, ETFs, futures, options, or commodities. Those classes remain explicitly unavailable through this adapter until a suitable public source is verified. Public exchange spot prices are not Exness CFD prices. This change is staged for review and has not been deployed to production.
