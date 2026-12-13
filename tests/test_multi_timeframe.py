@@ -92,7 +92,8 @@ class MultiTimeframeTests(unittest.TestCase):
 
     def test_stale_candle_rejected(self):
         rows = self.candles(300)
-        rows[-2]["time"] = (self.now - timedelta(hours=2)).isoformat()
+        rows = [dict(row, time=(datetime.fromisoformat(row["time"]) - timedelta(hours=2)).isoformat())
+                for row in rows]
         with self.assertRaisesRegex(ValueError, "stale"):
             _timeframe_snapshot(rows, 300, self.now)
 
