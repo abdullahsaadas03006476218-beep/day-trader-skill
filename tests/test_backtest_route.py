@@ -136,6 +136,11 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
             self.assertFalse(profile["slippage_bounded"])
             self.assertFalse(profile["swap_verified"])
             self.assertFalse(profile["risk_budget_verified"])
+            self.assertEqual(profile["swap_unit_status"], "UNVERIFIED_UNDOCUMENTED")
+            self.assertEqual(len(profile["risk_feasibility_stress"]), 3)
+            for stress in profile["risk_feasibility_stress"]:
+                self.assertTrue(stress["sensitivity_only"])
+                self.assertTrue(stress["not_a_bound_or_guarantee"])
             self.assertEqual(profile["decision"], "NO TRADE")
             sweep = item["stop_distance_sensitivity"]
             self.assertEqual([point["stop_atr"] for point in sweep],
