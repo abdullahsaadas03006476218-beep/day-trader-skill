@@ -13,7 +13,7 @@ from railway_app.cost_audit import audit_trade_costs
 from railway_app.data_quality import assess_public_feed_quality
 from railway_app.broker_readiness import broker_readiness_diagnostics
 from railway_app.exness_readonly import ExnessReadOnlyClient, ExnessAPIError
-from railway_app.exness_market_data import read_market_snapshot, ExnessMarketDataError
+from railway_app.exness_market_data import read_market_snapshot, read_instrument_conditions, ExnessMarketDataError
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -95,6 +95,41 @@ class Handler(BaseHTTPRequestHandler):
                     "error": "Unexpected read-only Exness connection failure",
                     "trade_execution": "disabled",
                     "orders_placed": False,
+                    "credentials_exposed": False,
+                })
+            return
+        if parsed.path == "/exness-instrument-conditions":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            try:
+                conditions = read_instrument_conditions(ExnessReadOnlyClient.from_env(), symbol)
+                self.respond(200, {
+                    "status": "INSTRUMENT_CONDITIONS_RECEIVED",
+                    "symbol": symbol,
+                    "instrument_conditions": conditions,
+                    "decision": "NO TRADE",
+                    "trade_execution": "disabled",
+                    "orders_placed": False,
+                    "credentials_exposed": False,
+                })
+            except ValueError as exc:
+                self.respond(400, {
+                    "error": str(exc), "decision": "NO TRADE",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "credentials_exposed": False,
+                })
+            except (ExnessAPIError, ExnessMarketDataError):
+                self.respond(503, {
+                    "status": "INSTRUMENT_CONDITIONS_UNAVAILABLE",
+                    "symbol": symbol, "decision": "NO TRADE",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "credentials_exposed": False,
+                })
+            except Exception:
+                self.respond(503, {
+                    "status": "INSTRUMENT_CONDITIONS_UNAVAILABLE",
+                    "symbol": symbol, "decision": "NO TRADE",
+                    "trade_execution": "disabled", "orders_placed": False,
                     "credentials_exposed": False,
                 })
             return
