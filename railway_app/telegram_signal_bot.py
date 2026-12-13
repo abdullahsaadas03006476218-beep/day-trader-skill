@@ -10,6 +10,8 @@ import time
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from railway_app.data_quality import assess_public_feed_quality
+
 SYMBOLS = ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY")
 SCAN_INTERVAL_SECONDS = 300
 
@@ -93,6 +95,8 @@ class TelegramSignalBot:
         signal = self._local_json("signal-quality", symbol, timeout=55)
         market = self._local_json("market-intelligence", symbol, timeout=25)
         copytrade = self._local_json("copytrade/status", symbol, timeout=15)
+        broker = self._local_json("broker-readiness", symbol, timeout=15)
+        data_quality = assess_public_feed_quality(symbol, market)
         lines = ["FULL EVIDENCE SCAN - " + symbol, format_signal_message(symbol, signal)]
         sources = market.get("sources") or []
         if sources:
@@ -107,6 +111,16 @@ class TelegramSignalBot:
         else:
             lines.append("Public context: %s" % market.get(
                 "available_reference", market.get("status", "not available")))
+        lines.append("Public-feed quality: %s | usable reference context: %s" % (
+            data_quality.get("quality", "UNKNOWN"),
+            data_quality.get("usable_for_reference_context", False)))
+        if data_quality.get("available_spot_sources") is not None:
+            lines.append("Independent BTC spot sources: %s | max dispersion: %s%%" % (
+                data_quality.get("available_spot_sources"),
+                data_quality.get("max_reference_dispersion_percent")))
+        lines.append("Broker readiness: %s | missing/unverified checks: %s" % (
+            broker.get("status", "UNKNOWN"),
+            len(broker.get("missing_or_unverified") or [])))
         lines.append("Copy-trade providers: %s | verified native connectors: %s" % (
             copytrade.get("status", "unknown"),
             len(copytrade.get("native_platform_connectors") or [])))
