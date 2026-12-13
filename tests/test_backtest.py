@@ -184,6 +184,37 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "crossed"):
             run_backtest(rows, **self.params(), bid_ask_candles=crossed)
 
+    def test_minimum_volume_feasibility_reports_risk_at_broker_minimum(self):
+        result = run_backtest(
+            self.candles(),
+            **self.params(),
+            min_lots=0.01,
+            stop_atr=100.0,
+        )
+        for segment in ("train", "out_of_sample"):
+            diagnostic = result["signal_diagnostics"][segment]
+            feasibility = diagnostic["minimum_volume_feasibility"]
+            self.assertEqual(feasibility["status"], "ASSESSED")
+            self.assertEqual(feasibility["broker_minimum_lots"], 0.01)
+            self.assertEqual(
+                feasibility["signals_checked"],
+                diagnostic["buy_signals"] + diagnostic["sell_signals"],
+            )
+            self.assertEqual(
+                feasibility["feasible_signals"] + feasibility["infeasible_signals"],
+                feasibility["signals_checked"],
+            )
+            self.assertGreater(feasibility["infeasible_signals"], 0)
+            self.assertGreater(feasibility["minimum_planned_loss_usd"], 0.50)
+
+    def test_minimum_volume_rejects_user_lot_below_broker_minimum(self):
+        with self.assertRaisesRegex(ValueError, "below the broker's verified minimum"):
+            run_backtest(
+                self.candles(),
+                **dict(self.params(), lots=0.005),
+                min_lots=0.01,
+            )
+
     def test_invalid_ohlc_rejected(self):
         rows = self.candles()
         rows[5]["high"] = 1
