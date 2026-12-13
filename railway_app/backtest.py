@@ -128,7 +128,12 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         entry_side = ("ask" if side == "BUY" else "bid") if "bid" in entry_bar else None
         entry = float(entry_bar[entry_side]["open"] if entry_side else entry_bar["open"])
         stop_distance = atr * stop_atr
-        price_risk = stop_distance * contract_size * lots
+        entry_spread = 0.0
+        if "bid" in entry_bar:
+            entry_spread = float(entry_bar["ask"]["open"]) - float(entry_bar["bid"]["open"])
+        # A stop is triggered on the exit side, so planned price risk includes
+        # the entry spread as well as the ATR stop distance.
+        price_risk = (stop_distance + entry_spread) * contract_size * lots
         stop = entry - direction * stop_distance
         target = entry + direction * stop_distance * target_r
         last_i = min(end_index-1, entry_i + max_hold_bars - 1)
