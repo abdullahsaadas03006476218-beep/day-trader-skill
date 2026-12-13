@@ -47,7 +47,10 @@ class ExnessMultiTimeframeLoaderTests(unittest.TestCase):
 
     def test_custom_exness_loader_uses_native_h4_for_gold(self):
         calls = []
-        rows = self.make_rows(65)
+        rows = [{
+            "time": row["time"], "open": 99.1, "high": 101.1,
+            "low": 98.1, "close": 100.1, "volume": 1,
+        } for row in self.make_rows(65)]
         def loader(symbol, interval):
             calls.append(interval)
             return rows, "Exness account-scoped historical bid/ask midpoint candles"
