@@ -87,7 +87,7 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
     }
 
 
-def _wait(status, reasons, points, evidence=None, direction=None):
+def _wait(status, reasons, points, evidence=None, direction=None, frames=None):
     return {
         "signal": "WAIT",
         "candidate_direction": direction.upper() if direction in ("bullish", "bearish") else None,
