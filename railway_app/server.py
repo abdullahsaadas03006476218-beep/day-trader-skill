@@ -19,6 +19,7 @@ from railway_app.execution_costs import build_execution_cost_profile
 from railway_app.swap_schedule import audit_swap_schedule
 from railway_app.swap_unit_calibration import calibrate_swap_units
 from railway_app.fixed_signal_sensitivity import build_fixed_signal_cost_sensitivity
+from railway_app.market_availability import classify_broker_availability
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -527,10 +528,12 @@ class Handler(BaseHTTPRequestHandler):
                             risk_verification_blockers.append("BROKER_MINIMUM_VOLUME_EXCEEDS_RISK_CAP")
                         elif feasibility_status == "INSUFFICIENT_SIGNALS_OR_MIXED":
                             risk_verification_blockers.append("HISTORICAL_SIGNAL_FEASIBILITY_INCOMPLETE")
+                        broker_availability = classify_broker_availability(values.get("trade_mode"))
                         reports.append({
                             "symbol":symbol, "status":"ASSESSED",
                             "risk_feasibility_status":feasibility_status,
                             "market_status_at_snapshot":values.get("trade_mode"),
+                            "broker_availability":broker_availability,
                             "broker_minimum_lots":min_lots,
                             "contract_size":contract_size,
                             "contract_spec_verified":True,
@@ -565,6 +568,9 @@ class Handler(BaseHTTPRequestHandler):
                         "markets_with_data_errors":sum(1 for item in reports if item.get("status")=="DATA_UNAVAILABLE"),
                         "markets_with_insufficient_history":sum(1 for item in reports if item.get("status")=="INSUFFICIENT_HISTORICAL_CANDLES"),
                         "markets_exceeding_risk_budget":sum(1 for item in reports if item.get("risk_feasibility_status")=="MIN_VOLUME_EXCEEDS_RISK_BUDGET"),
+                        "broker_reports_enabled":sum(1 for item in reports if item.get("broker_availability", {}).get("status")=="BROKER reports ENABLED"),
+                        "broker_reports_disabled":sum(1 for item in reports if item.get("broker_availability", {}).get("status")=="BROKER reports DISABLED"),
+                        "broker_availability_unknown":sum(1 for item in reports if item.get("broker_availability", {}).get("status")=="AVAILABILITY UNKNOWN"),
                     },
                     "research_status":"RESEARCH_ONLY",
                     "decision":"NO TRADE",
