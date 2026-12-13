@@ -245,6 +245,23 @@ class ExnessMarketDataTests(unittest.TestCase):
                 self.assertEqual(ws.sent[0]["subscribe"]["instruments"], [symbol])
                 self.assertEqual(result["decision"], "NO TRADE")
                 self.assertFalse(result["orders_placed"])
+    def test_snapshot_preserves_contract_conditions_when_tick_stream_is_unavailable(self):
+        client = FakeClient()
+        with patch(
+            "railway_app.exness_market_data.read_live_tick",
+            side_effect=ExnessMarketDataError("stream unavailable"),
+        ):
+            result = read_market_snapshot(client, "BTCUSD", now=self.now)
+        self.assertEqual(result["status"], "MARKET_DATA_UNAVAILABLE")
+        self.assertFalse(result["broker_quote_verified"])
+        self.assertTrue(result["contract_spec_verified"])
+        self.assertEqual(result["instrument_conditions"]["values"]["contract_size"], "1")
+        self.assertTrue(result["fees_verified"])
+        self.assertEqual(result["decision"], "NO TRADE")
+        self.assertEqual(result["trade_execution"], "disabled")
+        self.assertFalse(result["orders_placed"])
+        self.assertFalse(result["credentials_exposed"])
+
     def test_rejects_unsupported_symbol_before_connecting(self):
         with patch("railway_app.exness_market_data.websocket.create_connection") as connect:
             with self.assertRaisesRegex(ValueError, "Use BTCUSD"):
