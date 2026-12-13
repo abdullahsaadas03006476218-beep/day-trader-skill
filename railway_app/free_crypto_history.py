@@ -218,7 +218,8 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         "source_count": source_count,
         "required_source_count": 2,
         "sources": [
-            {"venue": venue, "status": "ok", "bars_received": len(data)}
+            {"venue": venue, "provider_symbol": PAIRS[symbol][venue],
+             "status": "ok", "bars_received": len(data)}
             for venue, data in observations.items()
         ],
         "source_errors": errors,
@@ -232,6 +233,7 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         "candles": candles,
         "limitations": [
             "Composite OHLC is a public spot reference, not an Exness CFD or executable quote.",
+            "Binance uses USDT-quoted spot pairs; a USDT/USD basis can differ from a true USD quote.",
             "Venue highs/lows are combined conservatively; volume is omitted because venue units differ.",
             "At least two venues, 60 common closed bars, fresh data and <=0.50% close dispersion are required.",
             "Historical reference bars do not verify spread, fees, slippage, financing or contract specifications.",
