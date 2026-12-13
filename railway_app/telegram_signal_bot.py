@@ -22,12 +22,13 @@ def parse_chat_allowlist(value):
 
 def format_signal_message(symbol, result):
     signal = str(result.get("signal", "WAIT")).upper()
-    candidate = result.get("candidate_direction")
+    candidate = result.get("candidate_signal") or result.get("candidate_direction")
     status = result.get("quality_status", "UNKNOWN")
     score = result.get("evidence_score")
     reasons = result.get("reasons") or []
     lines = ["%s - %s" % (symbol, signal)]
     if candidate:
+        candidate = {"BULLISH": "BUY", "BEARISH": "SELL"}.get(str(candidate).upper(), str(candidate).upper())
         lines.append("Candidate: %s (research-only; not an approved trade)" % candidate)
     levels = result.get("reference_levels") or {}
     if levels:
