@@ -91,27 +91,44 @@ class TelegramSignalBot:
     def _fullscan(self, symbol):
         """Join broker-grade signal evidence, public market context and copy-trade status."""
         signal = self._local_json("signal-quality", symbol, timeout=55)
-        market = self._local_json("market-intelligence", symbol, timeout=25)
+        market = self._local_json("market-intelligence", symbol, timeout=35)
         copytrade = self._local_json("copytrade/status", symbol, timeout=15)
+        broker = self._local_json("broker-readiness", symbol, timeout=15)
+        quality = self._local_json("data-quality", symbol, timeout=35)
         lines = ["FULL EVIDENCE SCAN — " + symbol, format_signal_message(symbol, signal)]
         sources = market.get("sources") or []
         if sources:
-            lines.append("Independent public BTC context:")
+            lines.append("PUBLIC MARKET / DERIVATIVES / FLOW CONTEXT:")
             for item in sources:
-                lines.append("- %s: %s" % (
-                    item.get("source", "source"), item.get("status", "unknown")))
+                name, status, data = item.get("source", "source"), item.get("status", "unknown"), item.get("data") or {}
+                line = "- %s: %s" % (name, status)
+                if status == "ok":
+                    if "bid" in data and "ask" in data:
+                        line += " | bid/ask %s/%s" % (data["bid"], data["ask"])
+                    for key in ("funding_rate", "open_interest_contracts",
+                                "global_long_short_account_ratio", "taker_buy_sell_volume_ratio",
+                                "bid_ask_imbalance", "taker_delta_btc"):
+                        if key in data:
+                            line += " | %s=%s" % (key, data[key])
+                lines.append(line)
             cross = market.get("cross_exchange_check") or {}
             if cross:
-                lines.append("Cross-exchange median reference: %s (not Exness execution price)" %
-                             cross.get("median_reference_price"))
+                lines.append("Cross-exchange median: %s | dispersion: %s%% (reference only)" % (
+                    cross.get("median_reference_price"), cross.get("max_spread_percent")))
         else:
-            lines.append("Public context: %s" % market.get(
+            lines.append("PUBLIC REFERENCE: %s" % market.get(
                 "available_reference", market.get("status", "not available")))
-        lines.append("Copy-trade providers: %s | verified native connectors: %s" % (
+        lines.append("PUBLIC DATA QUALITY: %s | usable reference: %s" % (
+            quality.get("quality", "unknown"), quality.get("usable_for_reference_context", False)))
+        lines.append("BROKER READINESS: %s | missing checks: %s" % (
+            broker.get("status", "unknown"), len(broker.get("missing_or_unverified") or [])))
+        lines.append("COPY-TRADE: %s | native connectors: %s | minimum consensus: %s" % (
             copytrade.get("status", "unknown"),
-            len(copytrade.get("native_platform_connectors") or [])))
-        lines.append("Copy-trade evidence is not counted as a signal until source and raw history are independently verified.")
-        lines.append("Final decision remains WAIT unless every live broker, cost, risk and evidence gate passes.")
+            len(copytrade.get("native_platform_connectors") or []),
+            copytrade.get("minimum_consensus_providers", "unknown")))
+        lines.append("Provider performance and signals remain excluded until independently verified from complete raw histories.")
+        lines.append("DECISION: WAIT. No entry/SL/TP is approved by this research scan. Verify costs, broker contract, risk and execution conditions separately.")
+        lines.append("Execution: DISABLED | Exness order access: NONE")
         return "\n".join(lines)
 
     def _authorized(self, chat_id):
