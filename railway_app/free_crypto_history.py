@@ -31,13 +31,15 @@ PAIRS = {
     },
 }
 INTERVALS = {
-    "1m": (60, "1m", 1),
-    "5m": (300, "5m", 5),
-    "15m": (900, "15m", 15),
-    "1h": (3600, "1h", 60),
-    "4h": (14400, "4h", 240),
-    "1d": (86400, "1d", 1440),
+    "1m": (60, "1m", 60, 1),
+    "5m": (300, "5m", 300, 5),
+    "15m": (900, "15m", 900, 15),
+    "1h": (3600, "1h", 3600, 60),
+    "4h": (14400, "4h", None, 240),
+    "1d": (86400, "1d", 86400, 1440),
 }
+INTERVALS_BY_KRAKEN_MINUTES = {value[3]: value[0] for value in INTERVALS.values()}
+
 HEADERS = {
     "User-Agent": "day-trader-free-history/1.0",
     "Accept": "application/json",
@@ -50,7 +52,7 @@ def _get_json(url):
         return json.loads(response.read().decode("utf-8"))
 
 
-def _validate_rows(rows, venue):
+def _validate_rows(rows, venue, interval_seconds):
     normalized = {}
     for row in rows:
         try:
@@ -58,6 +60,8 @@ def _validate_rows(rows, venue):
             values = {key: float(row[key]) for key in ("open", "high", "low", "close")}
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
             raise ValueError(venue + " returned a malformed OHLC candle.") from exc
+        if stamp <= 0 or stamp % interval_seconds:
+            raise ValueError(venue + " returned an invalid or misaligned candle timestamp.")
         if stamp in normalized:
             raise ValueError(venue + " returned duplicate candle timestamps.")
         if not all(math.isfinite(value) and value > 0 for value in values.values()):
@@ -84,7 +88,7 @@ def _fetch_binance(symbol, interval, limit):
             "time": int(item[0]) // 1000,
             "open": item[1], "high": item[2], "low": item[3], "close": item[4],
         })
-    return _validate_rows(rows, "Binance spot")
+    return _validate_rows(rows, "Binance spot", INTERVALS[interval][0])
 
 
 def _fetch_coinbase(symbol, seconds, granularity, limit, now):
@@ -106,7 +110,7 @@ def _fetch_coinbase(symbol, seconds, granularity, limit, now):
             "time": int(item[0]), "open": item[3], "high": item[2],
             "low": item[1], "close": item[4],
         })
-    return _validate_rows(rows, "Coinbase Exchange spot")
+    return _validate_rows(rows, "Coinbase Exchange spot", seconds)
 
 
 def _fetch_kraken(symbol, interval_minutes):
@@ -129,7 +133,7 @@ def _fetch_kraken(symbol, interval_minutes):
             "time": int(float(item[0])), "open": item[1], "high": item[2],
             "low": item[3], "close": item[4],
         })
-    return _validate_rows(rows, "Kraken spot")
+    return _validate_rows(rows, "Kraken spot", INTERVALS_BY_KRAKEN_MINUTES[interval_minutes])
 
 
 def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
@@ -146,14 +150,20 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware.")
     now = now.astimezone(timezone.utc)
-    seconds, binance_interval, coinbase_granularity = INTERVALS[interval]
+    seconds, binance_interval, coinbase_granularity, kraken_interval = INTERVALS[interval]
     observations, errors = {}, []
-    fetchers = (
+    fetchers = [
         ("binance", lambda: _fetch_binance(symbol, binance_interval, limit)),
-        ("coinbase", lambda: _fetch_coinbase(
-            symbol, seconds, coinbase_granularity, limit, now)),
-        ("kraken", lambda: _fetch_kraken(symbol, INTERVALS[interval][2])),
-    )
+        ("kraken", lambda: _fetch_kraken(symbol, kraken_interval)),
+    ]
+    if coinbase_granularity is not None:
+        fetchers.append(("coinbase", lambda: _fetch_coinbase(
+            symbol, seconds, coinbase_granularity, limit, now)))
+    else:
+        errors.append({
+            "venue": "coinbase", "status": "unsupported_interval",
+            "error": "Coinbase Exchange does not publish native 4h candles.",
+        })
     for venue, fetch in fetchers:
         try:
             observations[venue] = fetch()
