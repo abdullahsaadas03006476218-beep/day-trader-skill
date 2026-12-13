@@ -71,7 +71,9 @@ def _timeframe_snapshot(candles, interval_seconds, now):
 
 
 def _load_timeframe_candles(symbol, interval, loader):
-    """Yahoo gold has hourly history; aggregate complete UTC 4h bars locally."""
+    """Use broker loaders verbatim; only public Yahoo gold needs local H4 aggregation."""
+    if getattr(loader, "exness_account_scoped", False):
+        return loader(symbol, interval)
     if symbol == "BTCUSD" or interval != "4h":
         return loader(symbol, interval)
     hourly, provider = loader(symbol, "1h")
@@ -133,9 +135,12 @@ def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     elif not aligned:
         reasons.append("4h, 1h, 15m and 5m directional filters are not fully aligned.")
     risk_gate = broker_readiness_gate(symbol)
-    reasons.append("Broker quote and contract verification are not available inside this Railway service.")
+    reasons.append("This analysis stage does not itself verify a live quote or contract; the signal-quality route performs those checks separately.")
+    exness_source = all(str(providers.get(key, "")).startswith("Exness account-scoped")
+                         for key, _ in TIMEFRAMES) and all_frames
     return {
         "symbol": symbol,
+        "candle_source": "EXNESS_ACCOUNT_SCOPED" if exness_source else "PUBLIC_REFERENCE",
         "as_of": now.astimezone(timezone.utc).isoformat(),
         "timeframes": frames,
         "providers": providers,
@@ -150,5 +155,5 @@ def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
                         "hard_ceiling_usd": 0.50, "manual_only": True,
                         "orders_placed": False, "risk_sizing_permitted": False},
         "execution": "read_only_analysis_no_orders",
-        "warning": "Public candles are reference data, not verified Exness bid/ask execution quotes. This endpoint never creates an entry, stop, target, lot size or broker order."
+        "warning": ("Exness bid/ask candles are converted to midpoint indicators; live quote and contract checks remain separate." if exness_source else "Public candles are reference data, not verified Exness bid/ask execution quotes.") + " This endpoint never creates an entry, stop, target, lot size or broker order."
     }
