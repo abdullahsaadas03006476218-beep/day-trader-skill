@@ -1,13 +1,13 @@
 """Read-only broker readiness diagnostics; never treats manual data as verified."""
 from datetime import datetime, timezone
 
-SUPPORTED = ("BTCUSD", "XAUUSD")
+SUPPORTED = ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY")
 
 
 def broker_readiness_diagnostics(symbol):
     symbol = str(symbol or "").strip().upper()
     if symbol not in SUPPORTED:
-        raise ValueError("Use BTCUSD or XAUUSD.")
+        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
 
     required = [
         {"field": "bid", "purpose": "Current executable broker bid"},
