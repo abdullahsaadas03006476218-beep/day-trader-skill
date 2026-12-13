@@ -102,12 +102,11 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "chronological"):
             run_backtest(rows, **self.params())
 
-    def test_eurusd_supported_and_jpy_pairs_require_conversion(self):
+    def test_eurusd_and_ethusd_supported_and_jpy_pairs_require_conversion(self):
         result = run_backtest(self.candles(), **dict(self.params(), symbol="EURUSD"))
         self.assertEqual(result["symbol"], "EURUSD")
-        for symbol in ("ETHUSD",):
-            with self.assertRaisesRegex(ValueError, "Use BTCUSD"):
-                run_backtest(self.candles(), **dict(self.params(), symbol=symbol))
+        eth = run_backtest(self.candles(), **dict(self.params(), symbol="ETHUSD"))
+        self.assertEqual(eth["symbol"], "ETHUSD")
 
 
     def test_jpy_backtest_requires_timestamp_matched_conversion_quotes(self):

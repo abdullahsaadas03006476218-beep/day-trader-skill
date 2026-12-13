@@ -822,11 +822,11 @@ class Handler(BaseHTTPRequestHandler):
             required = ("lots", "contract_size", "commission_cost_usd",
                         "slippage_reserve_usd", "financing_reserve_usd")
             source = q.get("source", ["reference"])[0].lower()
-            if source not in ("reference", "exness"):
-                self.respond(400, {"error":"source_must_be_reference_or_exness",
+            if source not in ("reference", "exness", "free_crypto"):
+                self.respond(400, {"error":"source_must_be_reference_exness_or_free_crypto",
                                    "trade_execution":"disabled"})
                 return
-            if source == "reference":
+            if source in ("reference", "free_crypto"):
                 required = required + ("spread_cost_usd",)
             missing = [key for key in required if key not in q]
             if missing:
@@ -931,6 +931,56 @@ class Handler(BaseHTTPRequestHandler):
                     result["source_candles"] = market["count"]
                     result["source_timeframe"] = timeframe
                     result["spread_treatment"] = "embedded_in_side_correct_bid_ask_fills"
+                elif source == "free_crypto":
+                    if symbol not in ("BTCUSD", "ETHUSD"):
+                        raise ValueError("free_crypto backtests currently support BTCUSD and ETHUSD.")
+                    history_limit = int(q.get("limit", ["200"])[0])
+                    if history_limit < 160:
+                        raise ValueError("free_crypto backtests require at least 160 requested candles.")
+                    history = fetch_crypto_history(symbol, interval, history_limit)
+                    if history.get("data_quality") != "PASS":
+                        self.respond(503, {
+                            "status": "REFERENCE_HISTORY_QUALITY_FAILED",
+                            "symbol": symbol, "interval": interval,
+                            "source_count": history.get("source_count", 0),
+                            "common_closed_bars": history.get("common_closed_bars", 0),
+                            "source_errors": history.get("source_errors", []),
+                            "decision": "NO TRADE", "trade_execution": "disabled",
+                            "orders_placed": False,
+                            "warning": "Cross-venue public history failed quality checks; no backtest was run.",
+                        })
+                        return
+                    candles = history["candles"]
+                    if len(candles) < 160:
+                        self.respond(503, {
+                            "status": "INSUFFICIENT_COMMON_CLOSED_BARS",
+                            "source_candles": len(candles),
+                            "required_candles": 160,
+                            "decision": "NO TRADE", "trade_execution": "disabled",
+                            "orders_placed": False,
+                            "warning": "Not enough aligned closed public bars for warmup and chronological holdout; no backtest was run.",
+                        })
+                        return
+                    result = run_backtest(
+                        candles, symbol=symbol, interval=interval,
+                        lots=q["lots"][0], contract_size=q["contract_size"][0],
+                        spread_cost_usd=q["spread_cost_usd"][0],
+                        commission_cost_usd=q["commission_cost_usd"][0],
+                        slippage_reserve_usd=q["slippage_reserve_usd"][0],
+                        financing_reserve_usd=q["financing_reserve_usd"][0],
+                        max_loss_usd=configured_risk_cap_usd())
+                    result["provider"] = "Binance/Coinbase/Kraken aligned public spot OHLC composite"
+                    result["historical_reference"] = {
+                        "status": history["data_quality"],
+                        "source_count": history["source_count"],
+                        "sources": history["sources"],
+                        "source_errors": history["source_errors"],
+                        "common_closed_bars": history["common_closed_bars"],
+                        "max_close_dispersion_pct": history["max_close_dispersion_pct"],
+                        "received_at": history["received_at"],
+                        "quote_currency_caveat": "Binance leg is USDT-quoted; the composite is not a true USD or broker CFD price.",
+                    }
+                    result["source_candles"] = history["common_closed_bars"]
                 else:
                     candles, provider = fetch_candles(symbol, interval)
                     result = run_backtest(

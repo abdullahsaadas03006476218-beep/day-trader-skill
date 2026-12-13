@@ -167,6 +167,100 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["trade_execution"],"disabled")
         self.assertFalse(result["orders_placed"])
 
+    def test_free_crypto_backtest_uses_public_history_without_exness(self):
+        candles = []
+        start = datetime.now(timezone.utc) - timedelta(minutes=15 * 210)
+        for index in range(210):
+            stamp = (start + timedelta(minutes=15 * index)).isoformat()
+            close = 100.0 + index * 0.01
+            candles.append({
+                "time": stamp, "open": close, "high": close + 0.1,
+                "low": close - 0.1, "close": close,
+            })
+        history = {
+            "data_quality": "PASS", "candles": candles, "source_count": 3,
+            "sources": [
+                {"venue": "binance", "provider_symbol": "ETHUSDT"},
+                {"venue": "coinbase", "provider_symbol": "ETH-USD"},
+                {"venue": "kraken", "provider_symbol": "ETHUSD"},
+            ],
+            "source_errors": [], "common_closed_bars": len(candles),
+            "max_close_dispersion_pct": 0.02,
+            "received_at": datetime.now(timezone.utc).isoformat(),
+        }
+        url = (self.base_url + "/backtest?source=free_crypto&symbol=ETHUSD&interval=15m"
+               "&limit=210&lots=0.01&contract_size=1&spread_cost_usd=0.01"
+               "&commission_cost_usd=0&slippage_reserve_usd=0&financing_reserve_usd=0")
+        with patch("railway_app.server.fetch_crypto_history", return_value=history) as fetch, patch(
+            "railway_app.server.ExnessReadOnlyClient.from_env",
+            side_effect=AssertionError("Exness must not be accessed"),
+        ):
+            result = json.loads(urlopen(url, timeout=3).read().decode())
+        fetch.assert_called_once_with("ETHUSD", "15m", 210)
+        self.assertEqual(result["symbol"], "ETHUSD")
+        self.assertEqual(result["research_status"], "RESEARCH_ONLY")
+        self.assertEqual(result["provider"],
+                         "Binance/Coinbase/Kraken aligned public spot OHLC composite")
+        self.assertEqual(result["historical_reference"]["source_count"], 3)
+        self.assertEqual(result["source_candles"], 210)
+        self.assertEqual(result["decision"], "NO TRADE")
+        self.assertFalse(result["execution"]["orders_placed"])
+        self.assertEqual(result["trade_execution"], "disabled")
+
+    def test_free_crypto_backtest_blocks_degraded_history(self):
+        url = (self.base_url + "/backtest?source=free_crypto&symbol=BTCUSD&interval=15m"
+               "&limit=200&lots=0.01&contract_size=1&spread_cost_usd=0.01"
+               "&commission_cost_usd=0&slippage_reserve_usd=0&financing_reserve_usd=0")
+        with patch("railway_app.server.fetch_crypto_history", return_value={
+            "data_quality": "FAIL", "source_count": 1, "common_closed_bars": 0,
+            "source_errors": [{"venue": "kraken", "status": "unavailable"}],
+        }) as fetch, patch("railway_app.server.run_backtest") as run, patch(
+            "railway_app.server.ExnessReadOnlyClient.from_env",
+            side_effect=AssertionError("Exness must not be accessed"),
+        ):
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(url, timeout=3)
+        self.assertEqual(caught.exception.code, 503)
+        result = json.loads(caught.exception.read().decode())
+        self.assertEqual(result["status"], "REFERENCE_HISTORY_QUALITY_FAILED")
+        self.assertEqual(result["decision"], "NO TRADE")
+        self.assertFalse(result["orders_placed"])
+        fetch.assert_called_once_with("BTCUSD", "15m", 200)
+        run.assert_not_called()
+
+    def test_free_crypto_backtest_blocks_pass_quality_but_insufficient_history(self):
+        candles = [
+            {"time": (datetime.now(timezone.utc) - timedelta(minutes=15 * (100 - i))).isoformat(),
+             "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5}
+            for i in range(100)
+        ]
+        url = (self.base_url + "/backtest?source=free_crypto&symbol=BTCUSD&interval=15m"
+               "&limit=200&lots=0.01&contract_size=1&spread_cost_usd=0.01"
+               "&commission_cost_usd=0&slippage_reserve_usd=0&financing_reserve_usd=0")
+        with patch("railway_app.server.fetch_crypto_history", return_value={
+            "data_quality": "PASS", "candles": candles, "source_count": 2,
+            "source_errors": [], "common_closed_bars": 100,
+        }), patch("railway_app.server.run_backtest") as run:
+            with self.assertRaises(HTTPError) as caught:
+                urlopen(url, timeout=3)
+        self.assertEqual(caught.exception.code, 503)
+        result = json.loads(caught.exception.read().decode())
+        self.assertEqual(result["status"], "INSUFFICIENT_COMMON_CLOSED_BARS")
+        self.assertEqual(result["source_candles"], 100)
+        self.assertEqual(result["required_candles"], 160)
+        self.assertFalse(result["orders_placed"])
+        run.assert_not_called()
+
+    def test_free_crypto_backtest_requires_160_candles(self):
+        url = (self.base_url + "/backtest?source=free_crypto&symbol=BTCUSD&interval=15m"
+               "&limit=100&lots=0.01&contract_size=1&spread_cost_usd=0.01"
+               "&commission_cost_usd=0&slippage_reserve_usd=0&financing_reserve_usd=0")
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(url, timeout=3)
+        self.assertEqual(caught.exception.code, 400)
+        result = json.loads(caught.exception.read().decode())
+        self.assertIn("at least 160", result["error"])
+
     def test_multi_market_risk_report_rejects_unsupported_interval(self):
         url = self.base_url + "/multi-market-risk-report?interval=3m&days=7"
         with self.assertRaises(HTTPError) as caught:
