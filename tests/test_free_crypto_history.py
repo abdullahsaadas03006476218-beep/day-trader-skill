@@ -43,6 +43,8 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         self.assertEqual(result["candles"][-1]["source_count"], 3)
         self.assertFalse(result["orders_placed"])
         self.assertEqual(result["exness_access"], "not_used")
+        self.assertEqual(result["sources"][0]["provider_symbol"], "BTCUSDT")
+        self.assertTrue(any("USDT/USD basis" in item for item in result["limitations"]))
 
     @patch("railway_app.free_crypto_history._get_json")
     def test_single_venue_fails_closed(self, fetch):
