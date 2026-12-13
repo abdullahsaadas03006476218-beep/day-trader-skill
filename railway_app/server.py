@@ -9,6 +9,7 @@ from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
 from railway_app.universal_market_data import coverage_report, read_quote
 from railway_app.free_market_intelligence import free_source_coverage, read_free_reference
+from railway_app.free_crypto_history import fetch_crypto_history
 from railway_app.risk_gate import configured_risk_cap_usd
 from railway_app.backtest import run_backtest
 from railway_app.cost_audit import audit_trade_costs
@@ -69,6 +70,22 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/market-intelligence/free-sources":
             self.respond(200, free_source_coverage())
+            return
+        if parsed.path == "/market-intelligence/free-history":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0]
+            interval = q.get("interval", ["15m"])[0]
+            raw_limit = q.get("limit", ["200"])[0]
+            try:
+                limit = int(raw_limit)
+                result = fetch_crypto_history(symbol, interval, limit)
+                code = 200 if result.get("data_quality") == "PASS" else 503
+                self.respond(code, result)
+            except ValueError as exc:
+                self.respond(400, {
+                    "error": str(exc), "decision": "WAIT",
+                    "trade_execution": "disabled", "orders_placed": False,
+                })
             return
         if parsed.path == "/market-intelligence/free-reference":
             q = parse_qs(parsed.query)
