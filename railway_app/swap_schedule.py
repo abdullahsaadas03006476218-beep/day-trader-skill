@@ -4,6 +4,7 @@ This verifies only the weekly triple-swap day against Exness Help Center guidanc
 It does not establish the units of the API swap_long/swap_short values, nor convert
 those values into account-currency costs.
 """
+import math
 
 _EXPECTED_TRIPLE_DAY = {
     "BTCUSD": "FRI",  # non-cross cryptocurrency
@@ -43,7 +44,7 @@ def audit_swap_schedule(*, symbol, swap_multipliers):
             multiplier = float(item.get("multiplier"))
         except (TypeError, ValueError):
             multiplier = float("nan")
-        if not day or multiplier != multiplier:
+        if not day or not math.isfinite(multiplier):
             return {
                 "status": "INVALID_API_SCHEDULE",
                 "schedule_verified": False,
