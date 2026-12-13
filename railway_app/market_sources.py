@@ -176,14 +176,14 @@ def btc_market_intelligence():
 def market_intelligence(symbol):
     if symbol == "BTCUSD":
         return btc_market_intelligence()
-    if symbol == "XAUUSD":
+    reference_symbols = {"XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X", "GBPJPY": "GBPJPY=X"}
+    if symbol in reference_symbols:
         return {
-            "symbol": "XAUUSD",
+            "symbol": symbol,
             "status": "limited_free_sources",
-            "available_reference": "Existing Yahoo Finance XAUUSD chart adapter",
-            "broker_reference": "Exness read-only quote must be checked separately in the connected ChatGPT Exness integration.",
-            "not_connected_to_railway": "ChatGPT's Exness authorisation cannot be copied into Railway. No credentials are requested or stored.",
+            "available_reference": "Yahoo Finance " + reference_symbols[symbol] + " chart reference",
+            "broker_reference": "Exness read-only quote and exact instrument conditions are checked separately.",
             "execution": "read_only_analysis_no_orders",
-            "warning": "Yahoo is a public reference, not an Exness executable quote. No free, keyless, reliable multi-provider intraday gold feed has been wired into this service."
+            "warning": "Yahoo is a public reference, not an Exness executable CFD quote. FX/gold spread, contract size, financing, currency conversion and market sessions can differ."
         }
-    raise ValueError("Unsupported symbol. Use BTCUSD or XAUUSD.")
+    raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
