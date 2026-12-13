@@ -464,71 +464,28 @@ class Handler(BaseHTTPRequestHandler):
             q = parse_qs(parsed.query)
             symbol = q.get("symbol", ["BTCUSD"])[0].upper()
             try:
-                # Signal decisions must use Exness account-scoped bid/ask candles,
-                # never public proxy candles. The same read-only client is used for
-                # the independent live quote and exact contract checks.
-                client = ExnessReadOnlyClient.from_env()
-                analysis = multi_timeframe_analysis(
-                    symbol, candle_loader=build_exness_candle_loader(client)
-                )
-                broker_snapshot = None
-                broker_snapshot_error = None
-                try:
-                    broker_snapshot = read_market_snapshot(client, symbol)
-                except (ExnessAPIError, ExnessMarketDataError, ValueError):
-                    broker_snapshot_error = "Fresh Exness quote or instrument conditions unavailable."
-                quote_verified = bool(
-                    broker_snapshot
-                    and broker_snapshot.get("broker_quote_verified")
-                    and broker_snapshot.get("fresh")
-                )
-                contract_verified = bool(
-                    broker_snapshot and broker_snapshot.get("contract_spec_verified")
-                )
-                result = grade_signal_quality(
-                    analysis,
-                    broker_quote_verified=quote_verified,
-                    contract_spec_verified=contract_verified,
-                )
-                conditions = (broker_snapshot or {}).get("instrument_conditions", {})
+                # Public-reference-only: this route intentionally never accesses Exness.
+                analysis = multi_timeframe_analysis(symbol)
+                result = grade_signal_quality(analysis, broker_quote_verified=False, contract_spec_verified=False)
                 result.update({
-                    "symbol": symbol,
-                    "as_of": analysis.get("as_of"),
+                    "symbol": symbol, "as_of": analysis.get("as_of"),
                     "timeframes": analysis.get("timeframes", {}),
                     "timeframe_errors": analysis.get("timeframe_errors", {}),
                     "alignment": analysis.get("alignment", {}),
-                    "risk_gate": analysis.get("risk_gate", {}),
-                    "broker_verification": {
-                        "quote_verified": quote_verified,
-                        "contract_spec_verified": contract_verified,
-                        "quote": ({
-                            "bid": broker_snapshot.get("bid"),
-                            "ask": broker_snapshot.get("ask"),
-                            "spread": broker_snapshot.get("spread"),
-                            "timestamp": broker_snapshot.get("timestamp"),
-                            "age_seconds": broker_snapshot.get("age_seconds"),
-                            "source": broker_snapshot.get("source"),
-                        } if broker_snapshot else None),
-                        "fees_verified": bool(conditions.get("fees_verified")),
-                        "swap_costs_verified": bool(conditions.get("swap_costs_verified")),
-                        "slippage_costs_verified": bool(conditions.get("slippage_costs_verified")),
-                        "risk_budget_verified": bool(conditions.get("risk_budget_verified")),
-                        "error": broker_snapshot_error,
-                    },
-                    "trade_execution": "disabled",
-                    "orders_placed": False,
-                    "warning": "Evidence score is not a win probability. BUY/SELL is not authorized by this candidate filter; unverified costs or risk budget remain explicit blockers."
+                    "risk_gate": {"status": "NOT_CHECKED", "reason": "Broker was intentionally not accessed."},
+                    "broker_verification": {"quote_verified": False, "contract_spec_verified": False,
+                        "source": "NOT_ACCESSED_BY_DESIGN", "fees_verified": False,
+                        "swap_costs_verified": False, "slippage_costs_verified": False,
+                        "risk_budget_verified": False,
+                        "error": "No broker account or quote was accessed. Levels are public-reference research only."},
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "warning": "Public-reference analysis only. Candidate entry/SL/TP levels are indicative and are not Exness prices, verified executable quotes, or a trade approval."
                 })
                 self.respond(200, result)
             except ValueError as exc:
-                self.respond(400, {"symbol": symbol, "signal": "WAIT",
-                                   "quality_status": "INVALID_INPUT", "reasons": [str(exc)],
-                                   "trade_execution": "disabled", "orders_placed": False})
+                self.respond(400, {"symbol": symbol, "signal": "WAIT", "quality_status": "INVALID_INPUT", "reasons": [str(exc)], "trade_execution": "disabled", "orders_placed": False})
             except Exception:
-                self.respond(503, {"symbol": symbol, "signal": "WAIT",
-                                   "quality_status": "ANALYSIS_UNAVAILABLE",
-                                   "reasons": ["Signal-quality analysis is unavailable."],
-                                   "trade_execution": "disabled", "orders_placed": False})
+                self.respond(503, {"symbol": symbol, "signal": "WAIT", "quality_status": "ANALYSIS_UNAVAILABLE", "reasons": ["Public-reference analysis is unavailable."], "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path == "/multi-timeframe":
             q = parse_qs(parsed.query)
