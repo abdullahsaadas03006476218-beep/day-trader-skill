@@ -43,8 +43,13 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
                "&days=30&lots=0.01&contract_size=1&commission_cost_usd=0"
                "&slippage_reserve_usd=0&financing_reserve_usd=0")
         with patch("railway_app.server.ExnessReadOnlyClient.from_env", return_value=object()), patch(
-            "railway_app.server.read_historical_candles", return_value=market
-        ), patch("railway_app.server.run_backtest") as run_backtest:
+            "railway_app.server.read_instrument_conditions", return_value={
+                "contract_spec_verified": True,
+                "values": {"volume_min": "0.01", "contract_size": "1"},
+            }
+        ), patch("railway_app.server.read_historical_candles", return_value=market), patch(
+            "railway_app.server.run_backtest"
+        ) as run_backtest:
             with self.assertRaises(HTTPError) as caught:
                 urlopen(url, timeout=3)
         self.assertEqual(caught.exception.code, 400)
