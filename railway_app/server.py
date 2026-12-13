@@ -502,24 +502,32 @@ class Handler(BaseHTTPRequestHandler):
                             "No swap conversion is applied: the Exness instrument-conditions API response "
                             "does not document the units of swap_long/swap_short."
                         )
-                        walk_forward_validation = (
-                            run_walk_forward(
-                                mid_candles, symbol=symbol, interval=interval,
-                                lots=min_lots, contract_size=contract_size, min_lots=min_lots,
-                                spread_cost_usd=0, commission_cost_usd=0,
-                                slippage_reserve_usd=0, financing_reserve_usd=0,
-                                max_loss_usd=risk_cap, stop_atr=1.5,
-                                historical_usdjpy_quotes=conversion_quotes,
-                                bid_ask_candles=broker_candles, folds=4,
-                                initial_train_fraction=0.50,
-                            )
-                            if symbol in ("EURUSD", "USDJPY") else {
+                        if symbol in ("EURUSD", "USDJPY"):
+                            try:
+                                walk_forward_validation = run_walk_forward(
+                                    mid_candles, symbol=symbol, interval=interval,
+                                    lots=min_lots, contract_size=contract_size, min_lots=min_lots,
+                                    spread_cost_usd=0, commission_cost_usd=0,
+                                    slippage_reserve_usd=0, financing_reserve_usd=0,
+                                    max_loss_usd=risk_cap, stop_atr=1.5,
+                                    historical_usdjpy_quotes=conversion_quotes,
+                                    bid_ask_candles=broker_candles, folds=4,
+                                    initial_train_fraction=0.50,
+                                )
+                            except Exception as walk_forward_error:
+                                walk_forward_validation = {
+                                    "status":"WALK_FORWARD_UNAVAILABLE",
+                                    "error":str(walk_forward_error)[:180],
+                                    "decision":"NO TRADE", "trade_execution":"disabled",
+                                    "orders_placed":False,
+                                }
+                        else:
+                            walk_forward_validation = {
                                 "status":"NOT_RUN_BY_RESEARCH_PRIORITY",
                                 "reason":"Initial walk-forward validation is scoped to EURUSD and USDJPY.",
                                 "decision":"NO TRADE", "trade_execution":"disabled",
                                 "orders_placed":False,
                             }
-                        )
                         diagnostics = result.get("signal_diagnostics", {})
                         train = diagnostics.get("train", {}).get("minimum_volume_feasibility", {})
                         oos = diagnostics.get("out_of_sample", {}).get("minimum_volume_feasibility", {})
