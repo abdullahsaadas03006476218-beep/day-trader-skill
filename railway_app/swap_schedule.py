@@ -43,7 +43,7 @@ def audit_swap_schedule(*, symbol, swap_multipliers):
             multiplier = float(item.get("multiplier"))
         except (TypeError, ValueError):
             multiplier = float("nan")
-        if not day or multiplier != multiplier:
+        if not day or not math.isfinite(multiplier):
             return {
                 "status": "INVALID_API_SCHEDULE",
                 "schedule_verified": False,
