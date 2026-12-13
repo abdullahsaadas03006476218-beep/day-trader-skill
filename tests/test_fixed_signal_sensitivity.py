@@ -37,6 +37,16 @@ class FixedSignalSensitivityTests(unittest.TestCase):
         self.assertGreater(result["candidate_signal_count"], 0)
         self.assertTrue(result["candidate_set_is_identical_across_all_scenarios"])
         self.assertEqual(len(result["summary"]), 2 * 5 * 3)
+        for row in result["summary"]:
+            if row["candidate_signals"]:
+                self.assertEqual(row["risk_cap_required_for_at_least_one_signal_usd"],
+                                 row["minimum_planned_loss_usd"])
+                self.assertEqual(row["risk_cap_required_for_all_signals_usd"],
+                                 row["maximum_planned_loss_usd"])
+            else:
+                self.assertIsNone(row["risk_cap_required_for_at_least_one_signal_usd"])
+                self.assertIsNone(row["risk_cap_required_for_all_signals_usd"])
+            self.assertEqual(row["risk_cap_usd"], 0.50)
         counts = {row["candidate_signals"] for row in result["summary"]}
         self.assertEqual(len(counts), 2)
         self.assertTrue(all(row["candidate_signals"] ==
