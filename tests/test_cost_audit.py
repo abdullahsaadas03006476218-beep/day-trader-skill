@@ -14,11 +14,10 @@ def verified_conditions(symbol="BTCUSD", **overrides):
     values = {"instrument": symbol, "contract_size": "1", "volume_min": "0.001",
               "volume_max": "200", "volume_step": "0.001"}
     values.update(overrides.pop("values", {}))
-    result = {"source": "Exness account instrument-conditions REST endpoint",
-              "retrieved_at": datetime.now(timezone.utc).isoformat(),
-              "values": values, "contract_spec_verified": True}
-    result.update(overrides)
-    return result
+    values.update(overrides)
+    return {"source": "Exness account instrument-conditions REST endpoint",
+            "retrieved_at": datetime.now(timezone.utc).isoformat(),
+            "values": values, "contract_spec_verified": True}
 
 
 def verified_tick(**overrides):
