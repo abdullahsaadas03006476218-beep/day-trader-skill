@@ -4,6 +4,7 @@ This verifies only the weekly triple-swap day against Exness Help Center guidanc
 It does not establish the units of the API swap_long/swap_short values, nor convert
 those values into account-currency costs.
 """
+import math
 
 _EXPECTED_TRIPLE_DAY = {
     "BTCUSD": "FRI",  # non-cross cryptocurrency
