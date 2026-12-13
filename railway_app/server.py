@@ -264,17 +264,21 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
             try:
+                symbol = q["symbol"][0].upper()
+                conversion_quote = None
+                if symbol in ("USDJPY", "GBPJPY"):
+                    # Never accept a caller-supplied verification flag or FX rate.
+                    # Retrieve the conversion quote directly from the read-only Exness stream.
+                    conversion_quote = read_live_tick(ExnessReadOnlyClient.from_env(), "USDJPY")
                 result = audit_trade_costs(
-                    symbol=q["symbol"][0], side=q["side"][0],
+                    symbol=symbol, side=q["side"][0],
                     entry=q["entry"][0], stop=q["stop"][0],
                     lots=q["lots"][0], contract_size=q["contract_size"][0],
                     spread_cost_usd=q["spread_cost_usd"][0],
                     commission_cost_usd=q["commission_cost_usd"][0],
                     slippage_reserve_usd=q["slippage_reserve_usd"][0],
                     financing_reserve_usd=q["financing_reserve_usd"][0],
-                    usd_jpy_bid=q.get("usd_jpy_bid", [None])[0],
-                    usd_jpy_ask=q.get("usd_jpy_ask", [None])[0],
-                    conversion_quote_verified=q.get("conversion_quote_verified", ["false"])[0].lower() == "true")
+                    conversion_quote=conversion_quote)
                 self.respond(200, result)
             except ValueError as exc:
                 self.respond(400, {"error": str(exc), "decision": "NO TRADE",

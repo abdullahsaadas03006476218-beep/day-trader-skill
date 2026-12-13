@@ -1,6 +1,10 @@
 """Fail-closed cost-inclusive risk arithmetic for five supported markets."""
 import math
+from datetime import datetime, timezone
 from railway_app.risk_gate import configured_risk_cap_usd
+
+MAX_CONVERSION_TICK_AGE_SECONDS = 5.0
+MAX_CONVERSION_FUTURE_SKEW_SECONDS = 2.0
 
 
 def _number(value, name, allow_zero=False):
@@ -13,12 +17,35 @@ def _number(value, name, allow_zero=False):
     return n
 
 
+def _verified_usdjpy_quote(quote):
+    if not isinstance(quote, dict):
+        raise ValueError("A fresh server-retrieved Exness USDJPY tick is required for JPY-denominated P/L.")
+    if (str(quote.get("symbol", "")).upper() != "USDJPY"
+            or quote.get("source") != "Exness account ticks WebSocket"
+            or quote.get("fresh") is not True
+            or quote.get("broker_quote_verified") is not True):
+        raise ValueError("The server-retrieved USDJPY quote is not verified and fresh.")
+    try:
+        timestamp = datetime.fromisoformat(str(quote.get("timestamp", "")).replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError("The verified USDJPY quote timestamp is invalid.")
+    if timestamp.tzinfo is None:
+        raise ValueError("The verified USDJPY quote timestamp must include a timezone.")
+    age = (datetime.now(timezone.utc) - timestamp.astimezone(timezone.utc)).total_seconds()
+    if not -MAX_CONVERSION_FUTURE_SKEW_SECONDS <= age <= MAX_CONVERSION_TICK_AGE_SECONDS:
+        raise ValueError("The Exness USDJPY conversion quote is stale.")
+    bid = _number(quote.get("bid"), "usd_jpy_bid")
+    ask = _number(quote.get("ask"), "usd_jpy_ask")
+    if ask < bid:
+        raise ValueError("USDJPY ask must be greater than or equal to bid.")
+    return bid, ask, timestamp
+
+
 def audit_trade_costs(*, symbol, side, entry, stop, lots, contract_size,
                       spread_cost_usd, commission_cost_usd,
                       slippage_reserve_usd, financing_reserve_usd,
-                      usd_jpy_bid=None, usd_jpy_ask=None,
-                      conversion_quote_verified=False):
-    """Estimate loss only. Caller-supplied values never become broker-verified facts."""
+                      conversion_quote=None):
+    """Estimate loss only; JPY conversion must be a fresh server-retrieved Exness tick."""
     symbol = str(symbol or "").strip().upper()
     side = str(side or "").strip().upper()
     if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
@@ -43,16 +70,16 @@ def audit_trade_costs(*, symbol, side, entry, stop, lots, contract_size,
     raw_risk = abs(entry - stop) * contract_size * lots
     conversion = None
     if symbol in ("USDJPY", "GBPJPY"):
-        if not conversion_quote_verified:
-            raise ValueError("A fresh verified Exness USDJPY conversion quote is required for JPY-denominated P/L.")
-        bid = _number(usd_jpy_bid, "usd_jpy_bid")
-        ask = _number(usd_jpy_ask, "usd_jpy_ask")
-        if ask < bid:
-            raise ValueError("USDJPY ask must be greater than or equal to bid.")
-        # Risk is a JPY liability: divide by USDJPY bid (conservative higher USD cost).
+        bid, ask, timestamp = _verified_usdjpy_quote(conversion_quote)
+        # A stop loss is a JPY liability: divide by USDJPY bid (conservative higher USD cost).
         price_risk_usd = raw_risk / bid
-        conversion = {"symbol":"USDJPY","bid":bid,"ask":ask,"rate_used":bid,
-                      "side":"bid_for_negative_liability"}
+        conversion = {
+            "symbol": "USDJPY", "bid": bid, "ask": ask, "rate_used": bid,
+            "side": "bid_for_negative_liability",
+            "source": "Exness account ticks WebSocket",
+            "timestamp": timestamp.isoformat(),
+            "quote_verified": True,
+        }
     else:
         price_risk_usd = raw_risk
 
@@ -63,24 +90,25 @@ def audit_trade_costs(*, symbol, side, entry, stop, lots, contract_size,
     cap = configured_risk_cap_usd()
     within = planned_loss <= cap
     return {
-        "symbol":symbol,"side":side,
-        "raw_price_risk":round(raw_risk,6),
-        "raw_price_risk_currency":"JPY" if symbol in ("USDJPY","GBPJPY") else "USD",
-        "conversion":conversion,
-        "price_risk_usd":round(price_risk_usd,6),
-        "cost_breakdown_usd":{k:round(v,6) for k,v in costs.items()},
-        "total_cost_reserve_usd":round(total_costs,6),
-        "estimated_planned_loss_usd":round(planned_loss,6),
-        "max_planned_loss_usd":cap,
-        "risk_math_status":"WITHIN_CAP" if within else "EXCEEDS_CAP",
-        "decision":"NO TRADE","broker_quote_verified":False,
-        "contract_spec_verified":False,"manual_only":True,"orders_placed":False,
-        "reason":"Arithmetic only; broker data, swap and slippage remain unverified.",
-        "limitations":[
-            "All inputs are user-supplied and are not broker-verified.",
-            "JPY conversion requires a fresh verified Exness USDJPY quote supplied by the caller.",
+        "symbol": symbol, "side": side,
+        "raw_price_risk": round(raw_risk, 6),
+        "raw_price_risk_currency": "JPY" if symbol in ("USDJPY", "GBPJPY") else "USD",
+        "conversion": conversion,
+        "price_risk_usd": round(price_risk_usd, 6),
+        "cost_breakdown_usd": {k: round(v, 6) for k, v in costs.items()},
+        "total_cost_reserve_usd": round(total_costs, 6),
+        "estimated_planned_loss_usd": round(planned_loss, 6),
+        "max_planned_loss_usd": cap,
+        "risk_math_status": "WITHIN_CAP" if within else "EXCEEDS_CAP",
+        "decision": "NO TRADE", "broker_quote_verified": False,
+        "contract_spec_verified": False, "manual_only": True, "orders_placed": False,
+        "reason": "Arithmetic only; full broker costs, swap and slippage remain unverified.",
+        "limitations": [
+            "Entry, stop, volume, contract size and cost reserves remain caller-supplied.",
+            "JPY conversion uses a fresh USDJPY tick retrieved by the server from the Exness read-only stream.",
             "Contract size must match the exact Exness instrument convention.",
             "Spread, commission, slippage and financing must be conservatively reserved.",
+            "Swap charge units and execution slippage remain unverified.",
             "Stops can fill worse than their trigger; realized loss can exceed this estimate.",
             "This is not a trade signal, order approval, or guarantee of maximum realized loss."
         ]

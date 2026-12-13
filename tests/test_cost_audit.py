@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
 from railway_app.cost_audit import audit_trade_costs
 
@@ -7,6 +8,20 @@ BASE = dict(symbol="BTCUSD", side="BUY", entry=60000, stop=59900,
             lots=0.001, contract_size=1, spread_cost_usd=0.01,
             commission_cost_usd=0.01, slippage_reserve_usd=0.02,
             financing_reserve_usd=0.0)
+
+
+def verified_tick(**overrides):
+    tick = {
+        "symbol": "USDJPY",
+        "source": "Exness account ticks WebSocket",
+        "bid": 150.0,
+        "ask": 150.01,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "fresh": True,
+        "broker_quote_verified": True,
+    }
+    tick.update(overrides)
+    return tick
 
 
 class CostAuditTests(unittest.TestCase):
@@ -38,30 +53,46 @@ class CostAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "BUY stop"):
             audit_trade_costs(**dict(BASE, stop=60001))
 
-    def test_all_five_symbols_supported(self):
+    def test_all_five_symbols_supported_and_jpy_requires_quote(self):
         for symbol in ("BTCUSD", "XAUUSD", "EURUSD"):
             r = audit_trade_costs(**dict(BASE, symbol=symbol))
             self.assertEqual(r["decision"], "NO TRADE")
         for symbol in ("USDJPY", "GBPJPY"):
-            with self.assertRaisesRegex(ValueError, "verified Exness USDJPY"):
+            with self.assertRaisesRegex(ValueError, "server-retrieved Exness USDJPY"):
                 audit_trade_costs(**dict(BASE, symbol=symbol))
 
-    def test_jpy_pairs_require_verified_conversion_and_use_bid(self):
+    def test_jpy_pairs_use_server_verified_bid(self):
         args = dict(BASE, symbol="USDJPY", contract_size=100000,
                     entry=150.0, stop=149.999, lots=0.01,
-                    usd_jpy_bid=150.0, usd_jpy_ask=150.01,
-                    conversion_quote_verified=True)
+                    conversion_quote=verified_tick())
         r = audit_trade_costs(**args)
         self.assertAlmostEqual(r["price_risk_usd"], 0.006667, places=6)
         self.assertEqual(r["conversion"]["rate_used"], 150.0)
         self.assertEqual(r["conversion"]["side"], "bid_for_negative_liability")
+        self.assertEqual(r["conversion"]["source"], "Exness account ticks WebSocket")
         self.assertEqual(r["decision"], "NO TRADE")
+
+    def test_caller_cannot_pass_a_boolean_as_quote_verification(self):
+        with self.assertRaises(ValueError):
+            audit_trade_costs(**dict(BASE, symbol="GBPJPY",
+                conversion_quote=True))
+
+    def test_unverified_quote_rejected(self):
+        with self.assertRaisesRegex(ValueError, "not verified and fresh"):
+            audit_trade_costs(**dict(BASE, symbol="GBPJPY",
+                conversion_quote=verified_tick(broker_quote_verified=False)))
+
+    def test_stale_quote_rejected(self):
+        old = (datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat()
+        with self.assertRaisesRegex(ValueError, "stale"):
+            audit_trade_costs(**dict(BASE, symbol="GBPJPY",
+                conversion_quote=verified_tick(timestamp=old)))
 
     def test_invalid_conversion_quote_rejected(self):
         with self.assertRaisesRegex(ValueError, "ask must be"):
             audit_trade_costs(**dict(BASE, symbol="GBPJPY",
-                usd_jpy_bid=150.1, usd_jpy_ask=150.0,
-                conversion_quote_verified=True))
+                conversion_quote=verified_tick(usd_jpy_bid=150.1, usd_jpy_ask=150.0,
+                                               bid=150.1, ask=150.0)))
 
     def test_cap_never_exceeds_half_dollar(self):
         with patch("railway_app.cost_audit.configured_risk_cap_usd", return_value=0.5):
