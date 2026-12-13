@@ -271,7 +271,10 @@ class Handler(BaseHTTPRequestHandler):
                     spread_cost_usd=q["spread_cost_usd"][0],
                     commission_cost_usd=q["commission_cost_usd"][0],
                     slippage_reserve_usd=q["slippage_reserve_usd"][0],
-                    financing_reserve_usd=q["financing_reserve_usd"][0])
+                    financing_reserve_usd=q["financing_reserve_usd"][0],
+                    usd_jpy_bid=q.get("usd_jpy_bid", [None])[0],
+                    usd_jpy_ask=q.get("usd_jpy_ask", [None])[0],
+                    conversion_quote_verified=q.get("conversion_quote_verified", ["false"])[0].lower() == "true")
                 self.respond(200, result)
             except ValueError as exc:
                 self.respond(400, {"error": str(exc), "decision": "NO TRADE",
