@@ -951,6 +951,16 @@ class Handler(BaseHTTPRequestHandler):
                         })
                         return
                     candles = history["candles"]
+                    if len(candles) < 160:
+                        self.respond(503, {
+                            "status": "INSUFFICIENT_COMMON_CLOSED_BARS",
+                            "source_candles": len(candles),
+                            "required_candles": 160,
+                            "decision": "NO TRADE", "trade_execution": "disabled",
+                            "orders_placed": False,
+                            "warning": "Not enough aligned closed public bars for warmup and chronological holdout; no backtest was run.",
+                        })
+                        return
                     result = run_backtest(
                         candles, symbol=symbol, interval=interval,
                         lots=q["lots"][0], contract_size=q["contract_size"][0],
