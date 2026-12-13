@@ -10,6 +10,62 @@ from railway_app.backtest import _atr, _ema, _rsi
 STOP_MULTIPLIERS = (0.5, 0.75, 1.0, 1.25, 1.5)
 
 
+def _build_rejection_diagnostics(candidates, slippage_scenarios, risk_cap_usd):
+    """Rank the closest candidates for every fixed stop/cost scenario."""
+    groups = []
+    for partition in ("train", "out_of_sample"):
+        subset = [item for item in candidates if item["partition"] == partition]
+        for stop_atr in STOP_MULTIPLIERS:
+            for scenario in slippage_scenarios:
+                key = str(scenario["adverse_slippage_per_fill_as_p95_spread_multiple"])
+                ranked = []
+                for item in subset:
+                    result = item["stop_scenarios"][str(stop_atr)][key]
+                    planned = float(result["planned_loss_usd"])
+                    ranked.append({
+                        "signal_time": item["signal_time"],
+                        "entry_time": item["entry_time"],
+                        "side": item["side"],
+                        "planned_loss_usd": round(planned, 6),
+                        "risk_cap_gap_usd": round(max(0.0, planned - risk_cap_usd), 6),
+                        "risk_cap_headroom_usd": round(max(0.0, risk_cap_usd - planned), 6),
+                        "within_risk_cap": bool(result["within_risk_cap"]),
+                        "rejection_reason": (
+                            None if result["within_risk_cap"]
+                            else "PLANNED_LOSS_EXCEEDS_RISK_CAP"
+                        ),
+                    })
+                ranked.sort(key=lambda row: (row["planned_loss_usd"], row["signal_time"]))
+                feasible = sum(1 for row in ranked if row["within_risk_cap"])
+                groups.append({
+                    "partition": partition,
+                    "stop_atr": stop_atr,
+                    "slippage_p95_spread_multiple_per_fill": float(key),
+                    "candidate_signals": len(ranked),
+                    "feasible_signals": feasible,
+                    "rejected_signals": len(ranked) - feasible,
+                    "closest_candidate": ranked[0] if ranked else None,
+                    "closest_candidates": ranked[:5],
+                    "risk_cap_usd": float(risk_cap_usd),
+                    "decision": "NO TRADE",
+                })
+    return {
+        "status": "PER_SIGNAL_RISK_REJECTION_DIAGNOSTICS",
+        "method": "Each fixed candidate is ranked by planned loss for every stop/slippage combination.",
+        "scenario_count": len(groups),
+        "risk_cap_usd": float(risk_cap_usd),
+        "scenarios": groups,
+        "limitations": [
+            "These are planned-risk arithmetic diagnostics, not realized-loss guarantees.",
+            "Unverified swap and execution slippage still block risk-budget verification.",
+            "Signals are independently assessed and may overlap; this is not an executable sequence.",
+        ],
+        "decision": "NO TRADE",
+        "trade_execution": "disabled",
+        "orders_placed": False,
+    }
+
+
 def build_fixed_signal_cost_sensitivity(*, candles, bid_ask_candles, symbol,
                                          lots, contract_size, risk_cap_usd,
                                          slippage_scenarios,
@@ -22,12 +78,13 @@ def build_fixed_signal_cost_sensitivity(*, candles, bid_ask_candles, symbol,
     if not isinstance(bid_ask_candles, list) or len(bid_ask_candles) != len(candles):
         raise ValueError("Two-sided candles must match the midpoint candle set.")
     lots, contract_size = float(lots), float(contract_size)
-    if lots <= 0 or contract_size <= 0:
-        raise ValueError("lots and contract_size must be positive.")
+    risk_cap_usd = float(risk_cap_usd)
+    if lots <= 0 or contract_size <= 0 or risk_cap_usd <= 0:
+        raise ValueError("lots, contract_size and risk_cap_usd must be positive.")
     if not slippage_scenarios:
         raise ValueError("At least one slippage scenario is required.")
 
-    usable = candles[:-1]  # match backtest's incomplete-latest-candle exclusion
+    usable = candles[:-1]
     quotes = bid_ask_candles[:-1]
     if any(c.get("time") != q.get("time") for c, q in zip(usable, quotes)):
         raise ValueError("Midpoint and bid/ask timestamps must match exactly.")
@@ -77,7 +134,7 @@ def build_fixed_signal_cost_sensitivity(*, candles, bid_ask_candles, symbol,
                 per_scenario[key] = {
                     "planned_loss_usd": round(planned, 6),
                     "slippage_reserve_usd": round(reserve, 6),
-                    "within_risk_cap": planned <= float(risk_cap_usd),
+                    "within_risk_cap": planned <= risk_cap_usd,
                 }
             per_stop[str(stop_atr)] = per_scenario
         candidates.append({
@@ -109,8 +166,10 @@ def build_fixed_signal_cost_sensitivity(*, candles, bid_ask_candles, symbol,
                     "infeasible_signals": len(rows) - feasible,
                     "minimum_planned_loss_usd": min(risks) if risks else None,
                     "maximum_planned_loss_usd": max(risks) if risks else None,
-                    "risk_cap_usd": float(risk_cap_usd),
+                    "risk_cap_usd": risk_cap_usd,
                 })
+    rejection_diagnostics = _build_rejection_diagnostics(
+        candidates, slippage_scenarios, risk_cap_usd)
     return {
         "status": "FIXED_SIGNAL_COMBINED_COST_SENSITIVITY",
         "candidate_set_method": "all valid EMA20/EMA50/RSI directional signals, independently evaluated; no overlap suppression",
@@ -127,6 +186,7 @@ def build_fixed_signal_cost_sensitivity(*, candles, bid_ask_candles, symbol,
             for x in slippage_scenarios
         ],
         "summary": summaries,
+        "rejection_diagnostics": rejection_diagnostics,
         "candidate_signals": candidates,
         "limitations": [
             "Candidate signals are evaluated independently; overlapping signals are retained and are not an executable trade sequence.",

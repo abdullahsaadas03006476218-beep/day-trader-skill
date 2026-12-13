@@ -42,6 +42,17 @@ class FixedSignalSensitivityTests(unittest.TestCase):
         self.assertTrue(all(row["candidate_signals"] ==
                             result["candidate_signal_counts_by_partition"][row["partition"]]
                             for row in result["summary"]))
+        diagnostics = result["rejection_diagnostics"]
+        self.assertEqual(diagnostics["scenario_count"], 30)
+        self.assertEqual(len(diagnostics["scenarios"]), 30)
+        for scenario in diagnostics["scenarios"]:
+            self.assertLessEqual(len(scenario["closest_candidates"]), 5)
+            if scenario["candidate_signals"]:
+                closest = scenario["closest_candidate"]
+                self.assertEqual(closest["planned_loss_usd"],
+                                 min(x["planned_loss_usd"] for x in scenario["closest_candidates"]))
+                self.assertEqual(closest["risk_cap_gap_usd"],
+                                 max(0.0, round(closest["planned_loss_usd"] - 0.50, 6)))
         self.assertEqual(result["decision"], "NO TRADE")
         self.assertFalse(result["orders_placed"])
         self.assertTrue(all("stop_scenarios" in item for item in result["candidate_signals"]))
