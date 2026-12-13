@@ -127,6 +127,26 @@ class ExnessBacktestRouteDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["summary"]["markets_exceeding_risk_budget"],5)
         self.assertEqual([item["symbol"] for item in result["markets"]],list(symbols))
         self.assertTrue(all(item["decision"]=="NO TRADE" for item in result["markets"]))
+        for item in result["markets"]:
+            profile = item["execution_cost_profile"]
+            self.assertEqual(profile["status"], "HISTORICAL_SPREAD_PROFILE")
+            self.assertEqual(profile["source"], "Exness account-scoped historical bid/ask candles")
+            self.assertEqual(len(profile["slippage_stress_scenarios"]), 3)
+            self.assertFalse(profile["slippage_verified"])
+            self.assertFalse(profile["slippage_bounded"])
+            self.assertFalse(profile["swap_verified"])
+            self.assertFalse(profile["risk_budget_verified"])
+            self.assertEqual(profile["swap_unit_status"], "UNVERIFIED_UNDOCUMENTED")
+            self.assertEqual(len(profile["risk_feasibility_stress"]), 3)
+            for stress in profile["risk_feasibility_stress"]:
+                self.assertTrue(stress["sensitivity_only"])
+                self.assertTrue(stress["not_a_bound_or_guarantee"])
+            self.assertEqual(profile["decision"], "NO TRADE")
+            sweep = item["stop_distance_sensitivity"]
+            self.assertEqual([point["stop_atr"] for point in sweep],
+                             [0.5, 0.75, 1.0, 1.25, 1.5])
+            self.assertTrue(all(point["sensitivity_only"] for point in sweep))
+            self.assertTrue(all(point["not_a_trade_recommendation"] for point in sweep))
         self.assertEqual(result["trade_execution"],"disabled")
         self.assertFalse(result["orders_placed"])
 
