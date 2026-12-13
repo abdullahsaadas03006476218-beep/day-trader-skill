@@ -73,7 +73,7 @@ class BacktestTests(unittest.TestCase):
 
     def test_jpy_backtest_converts_pnl_using_exit_timestamp_and_conservative_side(self):
         rows = self.candles()
-        quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2} for row in rows]
+        quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2, "bid_low": 149.0, "ask_high": 151.0} for row in rows]
         result = run_backtest(
             rows, **dict(self.params(), symbol="USDJPY"),
             historical_usdjpy_quotes=quotes)
@@ -88,9 +88,26 @@ class BacktestTests(unittest.TestCase):
                 self.assertEqual(trade["pnl_conversion_side"], expected_side)
                 self.assertLessEqual(trade["planned_loss_usd"], 0.50)
 
+
+    def test_jpy_intrabar_conversion_uses_conservative_candle_extremes(self):
+        rows = self.candles()
+        quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2,
+                   "bid_low": 149.0, "ask_high": 151.0} for row in rows]
+        result = run_backtest(
+            rows, **dict(self.params(), symbol="USDJPY"),
+            historical_usdjpy_quotes=quotes)
+        for segment in ("train", "out_of_sample"):
+            for trade in result["trades"][segment]:
+                if trade["gross_pnl_quote"] >= 0:
+                    self.assertEqual(trade["pnl_conversion_rate"], 151.0)
+                    self.assertEqual(trade["pnl_conversion_side"], "ask")
+                else:
+                    self.assertEqual(trade["pnl_conversion_rate"], 149.0)
+                    self.assertEqual(trade["pnl_conversion_side"], "bid")
+
     def test_jpy_backtest_rejects_missing_or_misaligned_conversion_quotes(self):
         rows = self.candles()
-        quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2} for row in rows]
+        quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2, "bid_low": 149.0, "ask_high": 151.0} for row in rows]
         quotes[10]["time"] = (datetime.fromisoformat(quotes[10]["time"]) +
                               timedelta(minutes=1)).isoformat()
         with self.assertRaisesRegex(ValueError, "exactly match"):
@@ -99,7 +116,7 @@ class BacktestTests(unittest.TestCase):
 
     def test_jpy_backtest_rejects_invalid_conversion_spread(self):
         rows = self.candles()
-        quotes = [{"time": row["time"], "bid": 150.2, "ask": 150.0} for row in rows]
+        quotes = [{"time": row["time"], "bid": 150.2, "ask": 150.0, "bid_low": 150.2, "ask_high": 150.0} for row in rows]
         with self.assertRaisesRegex(ValueError, "non-crossed"):
             run_backtest(rows, **dict(self.params(), symbol="GBPJPY"),
                          historical_usdjpy_quotes=quotes)
