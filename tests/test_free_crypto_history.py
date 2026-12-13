@@ -1,0 +1,87 @@
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+
+from railway_app.free_crypto_history import fetch_crypto_history
+
+
+class FreeCryptoHistoryTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+        self.times = [int(self.now.timestamp()) - 300 * (70 - i) for i in range(70)]
+
+    def payload(self, venue):
+        rows = []
+        for stamp in self.times:
+            close = 100.0
+            if venue == "binance":
+                rows.append([stamp * 1000, "99", "101", "98", str(close), "10"])
+            elif venue == "coinbase":
+                rows.append([stamp, "98", "101", "99", str(close + 0.02), "5"])
+            else:
+                rows.append([stamp, "99", "101", "98", str(close - 0.01), "3", "100", 5])
+        return rows
+
+    def fake_get(self, url):
+        if "api.binance.com" in url:
+            return self.payload("binance")
+        if "api.exchange.coinbase.com" in url:
+            return list(reversed(self.payload("coinbase")))
+        if "api.kraken.com" in url:
+            return {"error": [], "result": {"XXBTZUSD": self.payload("kraken"), "last": 123}}
+        raise AssertionError(url)
+
+    @patch("railway_app.free_crypto_history._get_json")
+    def test_requires_two_venues_and_returns_reference_only_bars(self, fetch):
+        fetch.side_effect = self.fake_get
+        result = fetch_crypto_history("BTCUSD", "5m", 70, self.now)
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["decision"], "REFERENCE_ONLY")
+        self.assertEqual(result["data_quality"], "PASS")
+        self.assertGreaterEqual(result["source_count"], 2)
+        self.assertGreaterEqual(result["common_closed_bars"], 60)
+        self.assertEqual(result["candles"][-1]["source_count"], 3)
+        self.assertFalse(result["orders_placed"])
+        self.assertEqual(result["exness_access"], "not_used")
+
+    @patch("railway_app.free_crypto_history._get_json")
+    def test_single_venue_fails_closed(self, fetch):
+        def fake(url):
+            if "api.binance.com" in url:
+                return self.payload("binance")
+            raise RuntimeError("unavailable")
+        fetch.side_effect = fake
+        result = fetch_crypto_history("BTCUSD", "5m", 70, self.now)
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertEqual(result["data_quality"], "FAIL")
+        self.assertEqual(result["source_count"], 1)
+
+    @patch("railway_app.free_crypto_history._get_json")
+    def test_high_cross_venue_dispersion_fails_closed(self, fetch):
+        def fake(url):
+            if "api.binance.com" in url:
+                return self.payload("binance")
+            if "api.exchange.coinbase.com" in url:
+                return [[stamp, "98", "101", "99", "105", "5"] for stamp in reversed(self.times)]
+            if "api.kraken.com" in url:
+                return {"error": [], "result": {"XXBTZUSD": self.payload("kraken"), "last": 123}}
+            raise AssertionError(url)
+        fetch.side_effect = fake
+        result = fetch_crypto_history("BTCUSD", "5m", 70, self.now)
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertEqual(result["data_quality"], "FAIL")
+        self.assertGreater(result["max_close_dispersion_pct"], 0.50)
+
+    def test_invalid_inputs_rejected(self):
+        with self.assertRaises(ValueError):
+            fetch_crypto_history("XAUUSD", "5m", 70, self.now)
+        with self.assertRaises(ValueError):
+            fetch_crypto_history("BTCUSD", "2m", 70, self.now)
+        with self.assertRaises(ValueError):
+            fetch_crypto_history("BTCUSD", "5m", 20, self.now)
+        with self.assertRaises(ValueError):
+            fetch_crypto_history("BTCUSD", "5m", 70, datetime(2026, 12, 14))
+
+
+if __name__ == "__main__":
+    unittest.main()
