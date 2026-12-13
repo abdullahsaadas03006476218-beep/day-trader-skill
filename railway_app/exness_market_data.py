@@ -2,7 +2,8 @@
 import json
 import math
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from urllib.parse import urlencode
 
 import websocket
 
@@ -216,6 +217,107 @@ def read_instrument_conditions(client, symbol):
         },
     }
 
+
+
+HISTORICAL_TIMEFRAME_SECONDS = {
+    "S1": 1, "S5": 5, "S15": 15,
+    "M1": 60, "M3": 180, "M5": 300, "M10": 600,
+    "M15": 900, "M30": 1800,
+    "H1": 3600, "H2": 7200, "H4": 14400,
+    "D1": 86400, "W1": 604800,
+}
+
+
+def read_historical_candles(client, symbol, timeframe, start, end,
+                            price_type="both", max_total_candles=5000):
+    """Read bounded, timestamped Exness candles; never falls back to public data."""
+    symbol = str(symbol or "").strip().upper()
+    timeframe = str(timeframe or "").strip().upper()
+    price_type = str(price_type or "").strip().lower()
+    if symbol not in SUPPORTED:
+        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
+    if timeframe not in HISTORICAL_TIMEFRAME_SECONDS:
+        raise ValueError("Unsupported historical candle timeframe.")
+    if price_type not in ("bid", "ask", "both"):
+        raise ValueError("price_type must be bid, ask or both.")
+    if (isinstance(max_total_candles, bool) or
+            not isinstance(max_total_candles, int) or
+            not 1 <= max_total_candles <= 10000):
+        raise ValueError("max_total_candles must be an integer from 1 to 10000.")
+    start_time, end_time = _parse_timestamp(start), _parse_timestamp(end)
+    if start_time is None or end_time is None or start_time >= end_time:
+        raise ValueError("Historical candle range must use timezone-aware start/end with start before end.")
+
+    # Exness currently documents a 1,000-candle per-request maximum.
+    # Chunk by 999 timeframe slots to respect the limit and avoid boundary overlap.
+    chunk_seconds = HISTORICAL_TIMEFRAME_SECONDS[timeframe] * 999
+    access_point = _resolve_access_point(client)
+    path_prefix = f"/v1/market-data/accounts/{client.account_id}/candles"
+    all_candles = []
+    cursor = start_time
+    previous_time = None
+    while cursor < end_time:
+        chunk_end = min(end_time, cursor + timedelta(seconds=chunk_seconds))
+        params = {
+            "instrument": symbol,
+            "price_type": price_type,
+            "timeframe": timeframe,
+            "from": cursor.isoformat(),
+            "to": chunk_end.isoformat(),
+        }
+        path = path_prefix + "?" + urlencode(params)
+        payload = client._get_json(access_point, path)
+        candles = payload.get("candles") if isinstance(payload, dict) else None
+        if not isinstance(candles, list):
+            raise ExnessMarketDataError("Exness historical candle response had an unexpected shape.")
+        if len(candles) > 1000:
+            raise ExnessMarketDataError("Exness exceeded the documented candle request limit.")
+        for candle in candles:
+            if not isinstance(candle, dict):
+                raise ExnessMarketDataError("Exness returned a malformed historical candle.")
+            stamp = _parse_timestamp(candle.get("time"))
+            if stamp is None or stamp < start_time or stamp >= end_time:
+                raise ExnessMarketDataError("Exness returned a candle outside the requested time range.")
+            if previous_time is not None and stamp <= previous_time:
+                raise ExnessMarketDataError("Exness historical candles are not strictly chronological.")
+            if price_type == "both":
+                bid, ask = candle.get("bid"), candle.get("ask")
+                if not isinstance(bid, dict) or not isinstance(ask, dict):
+                    raise ExnessMarketDataError("Exness bid/ask candle is missing one price side.")
+                for field in ("open", "high", "low", "close"):
+                    bid_value = _positive_number(bid.get(field))
+                    ask_value = _positive_number(ask.get(field))
+                    if bid_value is None or ask_value is None or ask_value < bid_value:
+                        raise ExnessMarketDataError("Exness returned invalid or crossed bid/ask candle prices.")
+            else:
+                for field in ("open", "high", "low", "close"):
+                    if _positive_number(candle.get(field)) is None:
+                        raise ExnessMarketDataError("Exness returned invalid historical OHLC prices.")
+            volume = candle.get("volume")
+            try:
+                volume_value = float(volume)
+            except (TypeError, ValueError):
+                raise ExnessMarketDataError("Exness returned invalid candle volume.") from None
+            if not math.isfinite(volume_value) or volume_value < 0:
+                raise ExnessMarketDataError("Exness returned invalid candle volume.")
+            previous_time = stamp
+            all_candles.append(candle)
+            if len(all_candles) > max_total_candles:
+                raise ValueError("Historical request exceeds max_total_candles.")
+        cursor = chunk_end
+    return {
+        "symbol": symbol,
+        "timeframe": timeframe,
+        "price_type": price_type,
+        "source": "Exness account-scoped historical candle REST endpoint",
+        "candles": all_candles,
+        "count": len(all_candles),
+        "from": start_time.isoformat(),
+        "to": end_time.isoformat(),
+        "complete_request": True,
+        "trade_execution": "disabled",
+        "orders_placed": False,
+    }
 
 def read_live_tick(client, symbol, timeout=8.0, now=None):
     symbol = str(symbol or "").strip().upper()
