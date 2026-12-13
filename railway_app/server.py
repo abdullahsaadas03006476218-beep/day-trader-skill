@@ -82,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
             redirect_uri = os.environ.get("CTRADER_REDIRECT_URI", "").strip()
             state_secret = os.environ.get("CTRADER_OAUTH_STATE_SECRET", "")
             state_path = os.environ.get("CTRADER_STATE_STORE_PATH", "/data/ctrader_oauth_states.json")
-            if not client_id or not redirect_uri or not state_secret:
+            if not all((client_id, redirect_uri, state_secret, os.environ.get("CTRADER_CLIENT_SECRET", ""), os.environ.get("CTRADER_TOKEN_ENCRYPTION_KEY", "")):
                 self.respond(503, {"error": "ctrader_oauth_not_configured",
                     "required_variables": ["CTRADER_CLIENT_ID", "CTRADER_CLIENT_SECRET",
                         "CTRADER_REDIRECT_URI", "CTRADER_OAUTH_STATE_SECRET",
@@ -147,6 +147,10 @@ class Handler(BaseHTTPRequestHandler):
                 "independent_source_verification": "required",
                 "ingestion": "authenticated JSON webhook; sender authentication does not verify provider identity or performance",
                 "native_platform_connectors": [],
+                "ctrader_oauth_onboarding": "/copytrade/ctrader/connect",
+                "ctrader_oauth_status": "/copytrade/ctrader/status",
+                "ctrader_oauth_scope": "accounts_only",
+                "ctrader_account_history_adapter": "not_connected",
                 "independently_verified_provider_count": 0,
                 "supported_integration_path": "cTrader Open API OAuth accounts-scope adapter requires user-created approved app credentials and account consent",
                 "minimum_provider_history_days": 90,
