@@ -64,6 +64,28 @@ class MultiTimeframeTests(unittest.TestCase):
         self.assertEqual(bars[0]["low"], min(row["low"] for row in hourly[:4]))
         self.assertIn("aggregated into UTC 4h bars", provider)
 
+    def test_non_finite_or_invalid_ohlc_is_rejected(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            rows = self.candles(300)
+            rows[10]["close"] = bad
+            with self.subTest(value=bad):
+                with self.assertRaisesRegex(ValueError, "finite and positive"):
+                    _timeframe_snapshot(rows, 300, self.now)
+        rows = self.candles(300)
+        rows[10]["high"] = rows[10]["open"] - 1
+        with self.assertRaisesRegex(ValueError, "Invalid OHLC"):
+            _timeframe_snapshot(rows, 300, self.now)
+
+    def test_timezone_naive_or_non_chronological_closed_candles_are_rejected(self):
+        rows = self.candles(300)
+        rows[10]["time"] = "2026-12-10T00:00:00"
+        with self.assertRaisesRegex(ValueError, "explicit timezone"):
+            _timeframe_snapshot(rows, 300, self.now)
+        rows = self.candles(300)
+        rows[10]["time"] = rows[9]["time"]
+        with self.assertRaisesRegex(ValueError, "strictly chronological"):
+            _timeframe_snapshot(rows, 300, self.now)
+
     def test_unknown_symbol_rejected(self):
         with self.assertRaises(ValueError):
             multi_timeframe_analysis("ETHUSD", self.loader, self.now)
