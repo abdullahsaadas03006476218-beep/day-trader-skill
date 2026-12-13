@@ -311,8 +311,8 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                  research_only_ignore_risk_limit=False):
     """Chronological 70/30 holdout; costs are USD per completed round trip."""
     symbol = str(symbol or "").strip().upper()
-    if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
-        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
+    if symbol not in ("BTCUSD", "ETHUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
+        raise ValueError("Use BTCUSD, ETHUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     if not isinstance(candles, list) or len(candles) < 160:
         raise ValueError("At least 160 candles are required for warmup and holdout.")
     lots = _number(lots, "lots")
