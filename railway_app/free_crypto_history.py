@@ -166,7 +166,11 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         })
     for venue, fetch in fetchers:
         try:
-            observations[venue] = fetch()
+            data = fetch()
+            if not data:
+                errors.append({"venue": venue, "status": "no_data", "error": "Venue returned no usable OHLC bars."})
+                continue
+            observations[venue] = data
         except Exception as exc:
             errors.append({"venue": venue, "status": "unavailable", "error": str(exc)[:180]})
 
