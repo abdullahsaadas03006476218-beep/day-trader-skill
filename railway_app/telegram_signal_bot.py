@@ -87,12 +87,12 @@ class TelegramSignalBot:
         if not self._authorized(chat_id):
             return
         if command in ("/start", "/help"):
-            self.send(chat_id, "Day Trader signal assistant\n/signal BTCUSD - read-only Exness analysis\n/status - bot and execution status\n/watch BTCUSD - watch for high-evidence observations\n/unwatch BTCUSD - stop watching\n/watchlist - show watched markets\n\nAll outputs remain WAIT/observation-only. No automatic trades.")
+            self.send(chat_id, "Day Trader signal assistant\n/signal BTCUSD - read-only Exness analysis\n/copytrade - copy-provider verification status\n/status - bot and execution status\n/watch BTCUSD - watch for high-evidence observations\n/unwatch BTCUSD - stop watching\n/watchlist - show watched markets\n\nAll outputs remain WAIT/observation-only. No automatic trades.")
             return
         if command == "/status":
             self.send(chat_id, "Telegram bot: running\nSignal source: existing Exness read-only /signal-quality endpoint\nCopy-trade source verification: pending\nExecution: DISABLED\nExness order access: NONE")
             return
-        if command == "/signal":
+        if command == "/copytrade":\n            self.send(chat_id, "COPY-TRADE INTELLIGENCE: RESEARCH ONLY\\nProvider source verification: NOT CONNECTED\\nIndependent live-account evidence: PENDING\\nCandidate platforms to assess: Myfxbook, cTrader Copy, MQL5 Signals, Darwinex (not endorsements).\\nHard gates: >=90 days live history (prefer 12+ months), >=100 closed trades, net profit factor >=1.20, equity max drawdown <=15%, per-trade risk <=1%, positive average R, no martingale/grid.\\nSignal gate: <=180 seconds old, valid entry/stop/target, >=1.5R, two independently verified providers in agreement.\\nCurrent decision: WAIT — no provider is approved. A provider-submitted claim or screenshot is not independent verification.\\nExecution: DISABLED | Exness order access: NONE")\n            return\n        if command == "/signal":
             symbol = parts[1].upper() if len(parts) > 1 else "BTCUSD"
             if symbol not in SYMBOLS:
                 self.send(chat_id, "Supported symbols: " + ", ".join(SYMBOLS))
