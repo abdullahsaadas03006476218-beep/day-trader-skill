@@ -32,6 +32,8 @@ class TelegramStatusRouteTests(unittest.TestCase):
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
         self.assertEqual(result["exness_order_access"], "none")
+        self.assertIn("/fullscan SYMBOL", result["commands"])
+        self.assertIn("/copytrade", result["commands"])
 
     def test_missing_token_reports_bot_not_configured(self):
         with patch.dict("os.environ", {}, clear=True):
