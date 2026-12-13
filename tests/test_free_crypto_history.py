@@ -57,6 +57,18 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         self.assertEqual(result["source_count"], 1)
 
     @patch("railway_app.free_crypto_history._get_json")
+    def test_empty_venue_response_does_not_count_as_available_source(self, fetch):
+        def fake(url):
+            if "api.binance.com" in url:
+                return self.payload("binance")
+            return []
+        fetch.side_effect = fake
+        result = fetch_crypto_history("BTCUSD", "5m", 70, self.now)
+        self.assertEqual(result["source_count"], 1)
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertTrue(any(item["status"] == "no_data" for item in result["source_errors"]))
+
+    @patch("railway_app.free_crypto_history._get_json")
     def test_high_cross_venue_dispersion_fails_closed(self, fetch):
         def fake(url):
             if "api.binance.com" in url:
