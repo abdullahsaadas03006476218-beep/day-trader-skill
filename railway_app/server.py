@@ -17,6 +17,7 @@ from railway_app.exness_market_data import read_market_snapshot, read_instrument
 from railway_app.currency_conversion import convert_jpy_to_usd
 from railway_app.execution_costs import build_execution_cost_profile
 from railway_app.swap_schedule import audit_swap_schedule
+from railway_app.swap_unit_calibration import calibrate_swap_units
 from railway_app.fixed_signal_sensitivity import build_fixed_signal_cost_sensitivity
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -135,6 +136,61 @@ class Handler(BaseHTTPRequestHandler):
                     "symbol": symbol, "decision": "NO TRADE",
                     "trade_execution": "disabled", "orders_placed": False,
                     "credentials_exposed": False,
+                })
+            return
+        if parsed.path == "/exness-swap-unit-calibration":
+            q = parse_qs(parsed.query)
+            required = ("symbol", "pip_value_usd", "calculator_swap_long_usd",
+                        "calculator_swap_short_usd", "calculator_checked_at")
+            missing = [key for key in required if key not in q]
+            if missing:
+                self.respond(400, {
+                    "status": "INVALID_INPUT",
+                    "error": "missing_calibration_reference_fields",
+                    "missing": missing,
+                    "required_note": "Use the official Exness Trading Calculator for this account, instrument and volume. Enter its USD pip value and one-standard-overnight long/short amounts; normalize triple-swap days first.",
+                    "decision": "NO TRADE", "trade_execution": "disabled",
+                    "orders_placed": False,
+                })
+                return
+            try:
+                symbol = q["symbol"][0].upper()
+                conditions = read_instrument_conditions(ExnessReadOnlyClient.from_env(), symbol)
+                values = conditions.get("values", {})
+                if not values.get("swap_long") and values.get("swap_long") != "0":
+                    raise ValueError("Current Exness swap_long value is unavailable.")
+                if not values.get("swap_short") and values.get("swap_short") != "0":
+                    raise ValueError("Current Exness swap_short value is unavailable.")
+                result = calibrate_swap_units(
+                    symbol=symbol,
+                    swap_long=values.get("swap_long"),
+                    swap_short=values.get("swap_short"),
+                    pip_value_usd=q["pip_value_usd"][0],
+                    calculator_swap_long_usd=q["calculator_swap_long_usd"][0],
+                    calculator_swap_short_usd=q["calculator_swap_short_usd"][0],
+                    calculator_checked_at=q["calculator_checked_at"][0],
+                )
+                result["api_conditions_source"] = "fresh account-scoped Exness instrument conditions"
+                result["account_currency"] = "USD"
+                result["credentials_exposed"] = False
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {
+                    "status": "INVALID_INPUT", "error": str(exc),
+                    "decision": "NO TRADE", "trade_execution": "disabled",
+                    "orders_placed": False, "credentials_exposed": False,
+                })
+            except (ExnessAPIError, ExnessMarketDataError):
+                self.respond(503, {
+                    "status": "SWAP_CALIBRATION_UNAVAILABLE",
+                    "decision": "NO TRADE", "trade_execution": "disabled",
+                    "orders_placed": False, "credentials_exposed": False,
+                })
+            except Exception:
+                self.respond(503, {
+                    "status": "SWAP_CALIBRATION_UNAVAILABLE",
+                    "decision": "NO TRADE", "trade_execution": "disabled",
+                    "orders_placed": False, "credentials_exposed": False,
                 })
             return
         if parsed.path == "/exness-jpy-usd-conversion":
