@@ -117,7 +117,7 @@ def run(skill, args, timeout=TIMEOUT, expected_noop=None):
     summary = {k: result[k] for k in (
         "skill", "command", "exit_code", "status", "started_at", "finished_at"
     )}
-    if result["status"] in ("failed", "timeout"):
+    if result["status"] in ("failed", "timeout", "source_unavailable"):
         summary["diagnostic"] = (result.get("stderr") or result.get("stdout") or "")[-1500:]
     print(json.dumps(summary), flush=True)
     return result
