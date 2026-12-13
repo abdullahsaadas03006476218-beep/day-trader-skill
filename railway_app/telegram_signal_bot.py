@@ -39,14 +39,7 @@ def format_signal_message(symbol, result):
     lines.append("Quality: %s" % status)
     if score is not None:
         lines.append("Evidence points: %s (not win probability)" % score)
-    broker = result.get("broker_verification") or {}
-    quote = broker.get("quote") or {}
-    if quote:
-        lines.append("Exness bid/ask: %s / %s | spread: %s" % (
-            quote.get("bid"), quote.get("ask"), quote.get("spread")))
-        lines.append("Quote age: %ss | quote verified: %s | contract verified: %s" % (
-            quote.get("age_seconds"), broker.get("quote_verified"),
-            broker.get("contract_spec_verified")))
+    lines.append("Broker / Exness: NOT ACCESSED by this signal scan.")
     frames = result.get("timeframes") or {}
     if frames:
         lines.append("MTF: " + " | ".join(
