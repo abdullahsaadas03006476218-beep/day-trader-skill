@@ -20,7 +20,7 @@ class BrokerReadinessDiagnosticsTests(unittest.TestCase):
 
     def test_unsupported_symbol_rejected(self):
         with self.assertRaises(ValueError):
-            broker_readiness_diagnostics("EURUSD")
+            broker_readiness_diagnostics("USDCAD")
 
 
 if __name__ == "__main__":
