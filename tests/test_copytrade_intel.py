@@ -34,7 +34,7 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
 
     def test_short_history_and_high_drawdown_are_rejected(self):
         result = assess_provider(self.provider(track_record_days=30, max_drawdown_pct=30))
-        self.assertFalse(result["eligible"])
+        self.assertFalse(result["metrics_passed"])
 
     def test_two_eligible_fresh_providers_agree(self):
         now = datetime.now(timezone.utc)
