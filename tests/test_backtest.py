@@ -136,6 +136,23 @@ class BacktestTests(unittest.TestCase):
                     self.assertEqual(trade["pnl_conversion_rate"], 149.0)
                     self.assertEqual(trade["pnl_conversion_side"], "bid")
 
+    def test_jpy_conversion_quote_timestamps_normalize_equivalent_offsets(self):
+        rows = self.candles()
+        quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2,
+                   "bid_low": 149.0, "ask_high": 151.0} for row in rows]
+        quotes[0]["time"] = "2026-01-01T01:00:00+01:00"
+        result = run_backtest(rows, **dict(self.params(), symbol="USDJPY"),
+                              historical_usdjpy_quotes=quotes)
+        self.assertEqual(result["data_candles"], len(rows) - 1)
+
+    def test_jpy_conversion_quotes_reject_timezone_naive_timestamps(self):
+        rows = self.candles()
+        quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2} for row in rows]
+        quotes[5]["time"] = "2026-01-01T01:15:00"
+        with self.assertRaisesRegex(ValueError, "explicit timezone"):
+            run_backtest(rows, **dict(self.params(), symbol="USDJPY"),
+                         historical_usdjpy_quotes=quotes)
+
     def test_jpy_backtest_rejects_missing_or_misaligned_conversion_quotes(self):
         rows = self.candles()
         quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2, "bid_low": 149.0, "ask_high": 151.0} for row in rows]
