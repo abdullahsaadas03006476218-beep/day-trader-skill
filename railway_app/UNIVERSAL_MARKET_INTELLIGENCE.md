@@ -77,3 +77,14 @@ Copy-trader data is optional corroboration, never an execution instruction. A pr
 - Runtime integration: /market-intelligence/coverage and /market-intelligence/quote are wired into the analysis API. Twelve Data and Finnhub quote adapters are read-only and activate only when their API keys are configured.
 - Provider keys are not configured by this code change. FRED, CFTC, CME, Databento and TradingView are listed as future adapters and are not represented as connected.
 - The Railway runner and production service configuration remain unchanged. No production deployment has been made.
+
+
+## Zero-cost public-source stage (staged, not yet deployed)
+
+The `free_market_intelligence` module adds two explicit public-data paths:
+
+- `/market-intelligence/free-sources` reports real coverage and limitations without implying unsupported asset classes have live feeds.
+- `/market-intelligence/free-reference?symbol=BTCUSD&asset_class=crypto` checks Binance, Coinbase Exchange, and Kraken public spot references. It requires at least two venues and no more than 0.50% mid-price dispersion to pass its cross-venue quality gate. Even a passing result is `REFERENCE_ONLY`, never a BUY/SELL instruction.
+- `/market-intelligence/free-reference?symbol=USDJPY&asset_class=forex` uses ECB daily reference rates. It always returns `WAIT`; daily reference data is not intraday FX data.
+
+The free-source layer requires no API key and has no paid subscription. It does not claim free live coverage for equities, ETFs, futures, options, or commodities. Those classes remain explicitly unavailable through this adapter until a suitable public source is verified. Public exchange spot prices are not Exness CFD prices. This change is staged for review and has not been deployed to production.
