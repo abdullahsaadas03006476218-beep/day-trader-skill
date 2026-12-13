@@ -7,7 +7,7 @@ MIN_CLOSED_TRADES = 100
 MIN_PROFIT_FACTOR = 1.20
 MAX_DRAWDOWN_PCT = 15.0
 MAX_RISK_PER_TRADE_PCT = 1.0
-MIN_PROVIDER_SCORE = 70
+MIN_PROVIDER_SCORE = 65
 MIN_CONSENSUS_PROVIDERS = 2
 
 
@@ -73,10 +73,10 @@ def assess_provider(provider):
         reasons.append("Boolean verification and strategy flags must be explicit.")
     score = 0
     if not reasons:
-        score = 25
+        score = 35
         score += min(20, max(0, (pf - 1.0) * 20))
-        score += min(20, max(0, (MAX_DRAWDOWN_PCT - dd) * 1.2))
-        score += min(15, max(0, avg_r * 10))
+        score += min(15, max(0, (MAX_DRAWDOWN_PCT - dd) * 1.0))
+        score += min(10, max(0, avg_r * 10))
         score += min(10, max(0, (days - 90) / 30))
         score += min(10, max(0, (trades - 100) / 50))
         score = round(min(100, score), 2)
