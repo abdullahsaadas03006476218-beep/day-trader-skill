@@ -57,7 +57,7 @@ class ExnessMultiTimeframeLoaderTests(unittest.TestCase):
             result = multi_timeframe_analysis("XAUUSD", candle_loader=loader,
                 now=datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc))
         self.assertEqual(calls, ["4h", "1h", "15m", "5m"])
-        self.assertEqual(result["candle_source"], "EXNESS_ACCOUNT_SCOPED")
+        self.assertEqual(result["candle_source"], "EXNESS_ACCOUNT_SCOPED", str(result["timeframe_errors"]))
 
 
 if __name__ == "__main__":
