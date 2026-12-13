@@ -53,6 +53,7 @@ class FakeClient:
                 "base_currency": "BTC",
                 "quote_currency": "USD",
                 "trade_mode": "enabled",
+                "swap_long": "-100", "swap_short": "0", "swap_multipliers": [{"day": "MON", "multiplier": 1}],
                 **({"commission_settings": self.commission_settings}
                    if self.commission_settings is not None else {}),
             }
@@ -246,8 +247,8 @@ class ExnessMarketDataTests(unittest.TestCase):
                 self.assertFalse(result["orders_placed"])
     def test_rejects_unsupported_symbol_before_connecting(self):
         with patch("railway_app.exness_market_data.websocket.create_connection") as connect:
-            with self.assertRaisesRegex(ValueError, "BTCUSD or XAUUSD"):
-                read_live_tick(FakeClient(), "EURUSD", now=self.now)
+            with self.assertRaisesRegex(ValueError, "Use BTCUSD"):
+                read_live_tick(FakeClient(), "USDCAD", now=self.now)
         connect.assert_not_called()
 
 
