@@ -67,9 +67,41 @@ def _stats(trades, equity_curve, initial_equity=0.0):
     }
 
 
+
+def _normalize_usdjpy_quotes(quotes, candle_times):
+    """Require one timestamp-matched USDJPY bid/ask quote per market candle."""
+    if not isinstance(quotes, list) or not quotes:
+        raise ValueError("JPY backtests require timestamp-matched historical USDJPY bid/ask quotes.")
+    normalized = {}
+    previous_time = None
+    for quote in quotes:
+        try:
+            stamp = datetime.fromisoformat(str(quote["time"]).replace("Z", "+00:00"))
+            bid, ask = float(quote["bid"]), float(quote["ask"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Every USDJPY quote needs time, bid and ask.") from exc
+        import math
+        if not math.isfinite(bid) or not math.isfinite(ask) or bid <= 0 or ask < bid:
+            raise ValueError("USDJPY historical bid/ask quotes must be finite, positive and non-crossed.")
+        if previous_time is not None and stamp <= previous_time:
+            raise ValueError("USDJPY quotes must be strictly chronological.")
+        previous_time = stamp
+        normalized[stamp.isoformat()] = {"bid": bid, "ask": ask}
+    missing = [stamp for stamp in candle_times if stamp not in normalized]
+    if missing:
+        raise ValueError("USDJPY quotes must exactly match every market-candle timestamp; missing " + str(len(missing)) + ".")
+    return normalized
+
+
+def _convert_jpy_pnl_to_usd(amount_jpy, quote):
+    """Conservative conversion: proceeds at ask, liabilities at bid."""
+    rate = quote["ask"] if amount_jpy >= 0 else quote["bid"]
+    return amount_jpy / rate, rate, ("ask" if amount_jpy >= 0 else "bid")
+
+
 def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
                  contract_size, costs, max_loss_usd, stop_atr, target_r,
-                 max_hold_bars):
+                 max_hold_bars, pnl_currency, conversion_quotes):
     trades, equity_curve = [], []
     equity = 0.0
     next_signal_index = max(50, start_index - 1)
@@ -94,12 +126,20 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         entry = float(candles[entry_i]["open"])
         stop_distance = atr * stop_atr
         price_risk = stop_distance * contract_size * lots
-        planned_loss = price_risk + costs
-        if planned_loss > max_loss_usd:
-            continue
         stop = entry - direction * stop_distance
         target = entry + direction * stop_distance * target_r
         last_i = min(end_index-1, entry_i + max_hold_bars - 1)
+        if pnl_currency == "JPY":
+            # Use the least favourable USDJPY bid across the possible holding window
+            # to avoid understating the USD value of a JPY-denominated loss.
+            worst_bid = min(conversion_quotes[candles[k]["time"]]["bid"]
+                            for k in range(entry_i, last_i+1))
+            price_risk_usd = price_risk / worst_bid
+        else:
+            price_risk_usd = price_risk
+        planned_loss = price_risk_usd + costs
+        if planned_loss > max_loss_usd:
+            continue
         exit_price, exit_reason, exit_i = None, None, None
         for j in range(entry_i, last_i+1):
             bar = candles[j]
@@ -125,7 +165,12 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             exit_i = last_i
             exit_price = float(candles[exit_i]["close"])
             exit_reason = "time_or_segment_end"
-        gross = (exit_price-entry) * direction * contract_size * lots
+        gross_quote = (exit_price-entry) * direction * contract_size * lots
+        if pnl_currency == "JPY":
+            gross, conversion_rate, conversion_side = _convert_jpy_pnl_to_usd(
+                gross_quote, conversion_quotes[candles[exit_i]["time"]])
+        else:
+            gross, conversion_rate, conversion_side = gross_quote, None, None
         net = gross - costs
         equity += net
         equity_curve.append(equity)
@@ -134,9 +179,13 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             "entry_time": candles[entry_i]["time"], "exit_time": candles[exit_i]["time"],
             "entry": round(entry, 8), "stop": round(stop, 8),
             "target": round(target, 8), "exit": round(exit_price, 8),
-            "exit_reason": exit_reason, "price_risk_usd": round(price_risk, 6),
+            "exit_reason": exit_reason, "quote_currency": pnl_currency,
+            "price_risk_quote": round(price_risk, 6),
+            "price_risk_usd": round(price_risk_usd, 6),
             "costs_usd": round(costs, 6), "planned_loss_usd": round(planned_loss, 6),
-            "gross_pnl_usd": round(gross, 6), "net_pnl_usd": round(net, 6)
+            "gross_pnl_quote": round(gross_quote, 6),
+            "gross_pnl_usd": round(gross, 6), "net_pnl_usd": round(net, 6),
+            "pnl_conversion_rate": conversion_rate, "pnl_conversion_side": conversion_side
         })
         next_signal_index = exit_i + 1
     return trades, equity_curve
@@ -146,11 +195,11 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                  spread_cost_usd, commission_cost_usd, slippage_reserve_usd,
                  financing_reserve_usd, max_loss_usd=HARD_RISK_CAP_USD,
                  train_fraction=0.70, stop_atr=1.5, target_r=2.0,
-                 max_hold_bars=24):
+                 max_hold_bars=24, historical_usdjpy_quotes=None):
     """Chronological 70/30 holdout; costs are USD per completed round trip."""
     symbol = str(symbol or "").strip().upper()
-    if symbol not in ("BTCUSD", "XAUUSD", "EURUSD"):
-        raise ValueError("Use BTCUSD, XAUUSD or EURUSD. JPY pairs require historical USDJPY conversion first.")
+    if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
+        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     if not isinstance(candles, list) or len(candles) < 160:
         raise ValueError("At least 160 candles are required for warmup and holdout.")
     lots = _number(lots, "lots")
@@ -186,19 +235,35 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         normalized.append({"time": stamp.isoformat(), "open": o, "high": h, "low": l, "close": c})
     # Discard latest bar because it may still be forming.
     normalized = normalized[:-1]
+    pnl_currency = "JPY" if symbol in ("USDJPY", "GBPJPY") else "USD"
+    conversion_quotes = None
+    if pnl_currency == "JPY":
+        conversion_quotes = _normalize_usdjpy_quotes(
+            historical_usdjpy_quotes, [c["time"] for c in normalized])
     split = int(len(normalized) * train_fraction)
     train_trades, train_curve = _run_segment(
         normalized, 50, split, symbol=symbol, interval=interval, lots=lots,
         contract_size=contract_size, costs=costs, max_loss_usd=max_loss_usd,
-        stop_atr=stop_atr, target_r=target_r, max_hold_bars=max_hold_bars)
+        stop_atr=stop_atr, target_r=target_r, max_hold_bars=max_hold_bars,
+        pnl_currency=pnl_currency, conversion_quotes=conversion_quotes)
     # Test uses prior bars only as indicator warmup; no trades before split.
     test_trades, test_curve = _run_segment(
         normalized, split, len(normalized), symbol=symbol, interval=interval,
         lots=lots, contract_size=contract_size, costs=costs,
         max_loss_usd=max_loss_usd, stop_atr=stop_atr, target_r=target_r,
-        max_hold_bars=max_hold_bars)
+        max_hold_bars=max_hold_bars, pnl_currency=pnl_currency,
+        conversion_quotes=conversion_quotes)
     return {
         "symbol": symbol, "interval": interval, "data_candles": len(normalized),
+        "pnl_currency": pnl_currency,
+        "historical_conversion": {
+            "required": pnl_currency == "JPY",
+            "source": "caller_supplied_timestamp_matched_USDJPY_bid_ask" if pnl_currency == "JPY" else None,
+            "matching": "exact_market_candle_timestamp" if pnl_currency == "JPY" else None,
+            "profit_conversion_side": "ask" if pnl_currency == "JPY" else None,
+            "loss_conversion_side": "bid" if pnl_currency == "JPY" else None,
+            "risk_conversion": "lowest_USDJPY_bid_over_possible_holding_window" if pnl_currency == "JPY" else None
+        },
         "research_status": "RESEARCH_ONLY",
         "decision": "NO TRADE",
         "broker_quote_verified": False,
@@ -225,6 +290,7 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
         "trades": {"train": train_trades, "out_of_sample": test_trades},
         "limitations": [
             "Public reference OHLC is not an Exness executable bid/ask feed.",
+            "JPY P/L conversion uses caller-supplied timestamp-matched USDJPY bid/ask quotes; it is not an Exness historical execution feed.",
             "Costs are user-supplied round-trip USD estimates and may differ from actual fills.",
             "OHLC cannot reveal intrabar path; stop-first handling is conservative but not tick-accurate.",
             "This is a simple EMA/RSI research baseline, not the four-timeframe strategy or a profit guarantee.",
