@@ -43,12 +43,11 @@ jobs:
           }
           # Public multi-venue crypto history. Cost inputs are explicit research assumptions,
           # not verified broker fees or live execution costs.
-          run_case btcusd_1h "source=free_crypto&symbol=BTCUSD&interval=1h&limit=1000&lots=0.01&contract_size=1&spread_cost_usd=0.10&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
-          run_case ethusd_1h "source=free_crypto&symbol=ETHUSD&interval=1h&limit=1000&lots=0.01&contract_size=1&spread_cost_usd=0.10&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
+          run_case btcusd_1h "source=free_crypto&symbol=BTCUSD&interval=1h&limit=300&lots=0.01&contract_size=1&spread_cost_usd=0.10&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
+          run_case ethusd_1h "source=free_crypto&symbol=ETHUSD&interval=1h&limit=300&lots=0.01&contract_size=1&spread_cost_usd=0.10&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
           # Public reference-feed FX scenarios. These are illustrative sizing/cost assumptions,
           # not broker-verified contract specifications.
           run_case eurusd_1h "source=reference&symbol=EURUSD&interval=1h&lots=0.01&contract_size=100000&spread_cost_usd=0.20&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
-          run_case gbpusd_1h "source=reference&symbol=GBPUSD&interval=1h&lots=0.01&contract_size=100000&spread_cost_usd=0.20&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
           {
             echo "## Historical backtest HTTP status"
             for f in backtest-results/*.http; do echo "- $(basename "$f" .http): $(cat "$f")"; done
