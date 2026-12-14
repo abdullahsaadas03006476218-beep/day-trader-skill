@@ -1058,6 +1058,7 @@ class Handler(BaseHTTPRequestHandler):
                                 as_of=levels.get("as_of"),
                                 source_provenance={
                                     "timeframes": analysis.get("providers", {}),
+                                    "timeframe_observations": analysis.get("timeframes", {}),
                                     "source_count_minimum": 2,
                                     "public_spot_only": True,
                                     "quality_status": graded.get("quality_status"),
