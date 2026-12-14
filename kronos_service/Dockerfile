@@ -1,0 +1,11 @@
+FROM python:3.11-slim
+WORKDIR /app
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
+    && pip install --no-cache-dir -r requirements.txt \
+    && git clone --depth 1 https://github.com/shiyu-coder/Kronos.git /opt/Kronos
+COPY app.py /app/app.py
+ENV PYTHONUNBUFFERED=1 PYTHONPATH=/opt/Kronos
+ENV KRONOS_MODEL_ID=NeoQuasar/Kronos-mini
+ENV KRONOS_TOKENIZER_ID=NeoQuasar/Kronos-Tokenizer-2k
+EXPOSE 8080
+CMD ["python", "/app/app.py"]
