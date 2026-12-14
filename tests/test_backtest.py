@@ -96,6 +96,23 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             run_backtest(self.candles(), **params)
 
+    def test_crypto_backtest_rejects_missing_interval(self):
+        rows = self.candles()
+        rows.pop(100)
+        with self.assertRaisesRegex(ValueError, "consecutive"):
+            run_backtest(rows, **self.params())
+
+    def test_crypto_backtest_rejects_interval_mismatch(self):
+        with self.assertRaisesRegex(ValueError, "supported fixed interval"):
+            run_backtest(self.candles(), **dict(self.params(), interval="2h"))
+
+    def test_non_crypto_backtest_does_not_assume_continuous_sessions(self):
+        rows = self.candles()
+        rows[120]["time"] = (datetime.fromisoformat(rows[119]["time"]) +
+                             timedelta(hours=48)).isoformat()
+        result = run_backtest(rows, **dict(self.params(), symbol="EURUSD"))
+        self.assertEqual(result["symbol"], "EURUSD")
+
     def test_unsorted_candles_rejected(self):
         rows = self.candles()
         rows[10], rows[11] = rows[11], rows[10]
