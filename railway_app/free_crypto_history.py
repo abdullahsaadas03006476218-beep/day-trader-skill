@@ -201,11 +201,19 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
     latest_open = datetime.fromisoformat(candles[-1]["time"]) if candles else None
     latest_age = (now - (latest_open + timedelta(seconds=seconds))).total_seconds() if latest_open else None
     source_count = len(observations)
+    # Crypto trades continuously. Missing intervals must not be silently treated
+    # as adjacent bars by indicators or forward-test holding-period calculations.
+    gap_count = sum(
+        1 for index in range(1, len(candles))
+        if (datetime.fromisoformat(candles[index]["time"]) -
+            datetime.fromisoformat(candles[index - 1]["time"])).total_seconds() != seconds
+    )
+    continuity_pass = bool(candles) and gap_count == 0
     dispersion_pass = bool(dispersions) and max(dispersions) <= MAX_CLOSE_DISPERSION_PCT
     freshness_pass = latest_age is not None and 0 <= latest_age <= seconds * 3
     quality_pass = (
         source_count >= 2 and len(candles) >= MIN_BARS
-        and dispersion_pass and freshness_pass
+        and continuity_pass and dispersion_pass and freshness_pass
     )
     return {
         "symbol": symbol,
@@ -224,6 +232,8 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         ],
         "source_errors": errors,
         "common_closed_bars": len(candles),
+        "continuity_pass": continuity_pass,
+        "missing_interval_count": gap_count,
         "latest_bar_open": candles[-1]["time"] if candles else None,
         "latest_bar_age_seconds": round(latest_age, 3) if latest_age is not None else None,
         "max_close_dispersion_pct": round(max(dispersions), 6) if dispersions else None,
@@ -235,7 +245,7 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
             "Composite OHLC is a public spot reference, not an Exness CFD or executable quote.",
             "Binance uses USDT-quoted spot pairs; a USDT/USD basis can differ from a true USD quote.",
             "Venue highs/lows are combined conservatively; volume is omitted because venue units differ.",
-            "At least two venues, 60 common closed bars, fresh data and <=0.50% close dispersion are required.",
+            "At least two venues, 60 consecutive common closed bars, fresh data and <=0.50% close dispersion are required.",
             "Historical reference bars do not verify spread, fees, slippage, financing or contract specifications.",
         ],
         "analysis_only": True,
