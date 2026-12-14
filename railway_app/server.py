@@ -1075,6 +1075,9 @@ class Handler(BaseHTTPRequestHandler):
                             "candidate": candidate or "WAIT", "prediction": saved,
                             "outcomes_updated": evaluated["updated"],
                             "source_count": history_5m.get("source_count"),
+                            "timeframe_errors": analysis.get("timeframe_errors", {}),
+                            "alignment": analysis.get("alignment", {}),
+                            "providers": analysis.get("providers", {}),
                         })
                     except Exception as exc:
                         errors.append({"symbol": symbol, "status": "unavailable", "reason": str(exc)[:180]})
