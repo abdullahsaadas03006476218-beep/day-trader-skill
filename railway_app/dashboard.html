@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d16"><title>AURIX · Trading Intelligence</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--panel:#111827;--panel2:#0d1421;--line:#243248;--muted:#91a0b7;--text:#edf3ff;--green:#32d69a;--red:#ff667d;--amber:#f5c66b;--blue:#77a9ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#14233a 0,transparent 35%),var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#090d16eF;border-bottom:1px solid var(--line);backdrop-filter:blur(16px);padding:14px clamp(14px,3vw,34px);display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{display:flex;align-items:center;gap:11px}.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#62e3bb,#477cf4);display:grid;place-items:center;color:#07111d;font-weight:900;font-size:19px}.brand strong{letter-spacing:.13em;font-size:13px}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:.08em}
+.pill{border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--muted);font-size:11px}.live{color:var(--green);border-color:#23664f}
+main{max-width:1450px;margin:auto;padding:22px clamp(12px,3vw,34px) 50px}.top{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:18px}.eyebrow{color:var(--blue);font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}h1{font-size:clamp(23px,4vw,34px);margin:4px 0 0;letter-spacing:-.04em}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+button,select{background:#172337;border:1px solid #30415b;color:var(--text);border-radius:10px;padding:10px 13px;font:inherit}button{cursor:pointer}button.primary{background:#1b795e;border-color:#32a982;font-weight:700}button:disabled{opacity:.5;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card{background:linear-gradient(145deg,#131e30,#0e1624);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0;box-shadow:0 12px 30px #0002}.metric span{display:block;color:var(--muted);font-size:11px}.metric b{display:block;font-size:23px;margin-top:7px;letter-spacing:-.03em}.metric small{color:var(--muted);font-size:10px}
+.section{display:flex;justify-content:space-between;align-items:center;margin:24px 0 10px;gap:12px}.section h2{font-size:15px;margin:0}.section p{color:var(--muted);font-size:11px;margin:3px 0 0}
+.market-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.market{cursor:pointer;transition:border-color .15s,transform .15s}.market:hover{border-color:#5576a7;transform:translateY(-1px)}.market.selected{border-color:var(--blue);box-shadow:0 0 0 1px #77a9ff33}.market-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.symbol{font-weight:800;letter-spacing:.04em}.price{font-size:18px;font-weight:700;margin:12px 0 4px}.meta{color:var(--muted);font-size:11px}.tag{display:inline-block;border-radius:6px;padding:3px 7px;font-size:10px;font-weight:800;letter-spacing:.05em}.buy{color:var(--green);background:#123a30}.sell{color:var(--red);background:#401c2a}.wait{color:var(--amber);background:#3a3019}.unknown{color:#bac6d8;background:#283345}
+.layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(290px,.8fr);gap:12px}.signal-title{display:flex;align-items:center;justify-content:space-between;gap:10px}.signal-title h2{font-size:19px;margin:0}.decision{font-size:22px;font-weight:900;letter-spacing:.04em}.levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}.level{background:#0b1320;border:1px solid #1e2b3f;border-radius:10px;padding:10px}.level span{display:block;color:var(--muted);font-size:10px}.level b{display:block;margin-top:5px;font-size:13px;overflow-wrap:anywhere}.rows{display:grid;gap:9px;margin-top:16px}.rowline{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #1d2a3d;padding-bottom:8px;font-size:12px}.rowline span:first-child{color:var(--muted)}.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}
+.tf{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}.tf div{padding:9px;background:#0b1320;border-radius:9px;text-align:center}.tf b{display:block;font-size:12px}.tf span{font-size:10px;color:var(--muted)}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #223047;font-size:11px}th{color:var(--muted);font-weight:600}
+.note{color:var(--muted);font-size:11px;line-height:1.55}.foot{margin-top:20px;padding:13px 15px;border:1px solid #4d4227;background:#241e12;border-radius:12px;color:#e8d39b;font-size:11px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.market-grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
+@media(max-width:520px){header{padding:11px 13px}.top{align-items:start;flex-direction:column}.grid{gap:8px}.card{padding:12px}.market-grid{gap:8px}.levels{grid-template-columns:repeat(2,1fr)}.tf{gap:5px}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">A</div><div><strong>AURIX / MARKET INTELLIGENCE</strong><small>PERSONAL TRADING COMMAND CENTER</small></div></div><div style="display:flex;align-items:center;gap:8px"><span class="pill live" id="connection">● CONNECTING</span><span class="pill">MANUAL TRADING ONLY</span></div></header>
+<main>
+<div class="top"><div><div class="eyebrow">Market overview / live research</div><h1>Trading Intelligence</h1><div class="sub" id="updated">Waiting for first scan…</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="universe"><option value="EURUSD,GBPUSD,USDJPY,GBPJPY,BTCUSD,ETHUSD,XAUUSD,XAUUSDT">Core watchlist · 8</option><option value="EURUSD,GBPUSD,USDJPY,GBPJPY">Forex · 4</option><option value="BTCUSD,ETHUSD">Crypto · 2</option><option value="XAUUSD,XAUUSDT">Gold references · 2</option></select><button class="primary" id="refresh">↻ Scan now</button></div></div>
+<div class="grid">
+<div class="card metric"><span>Markets requested</span><b id="markets">—</b><small>From selected watchlist</small></div>
+<div class="card metric"><span>Research BUY candidates</span><b id="buys" class="good">—</b><small>Not trade approvals</small></div>
+<div class="card metric"><span>Research SELL candidates</span><b id="sells" class="bad">—</b><small>Not trade approvals</small></div>
+<div class="card metric"><span>Final manual decision</span><b id="waits" class="warn">WAIT</b><small>Risk gate remains mandatory</small></div>
+</div>
+<div class="section"><div><h2>Market watchlist</h2><p>Select a market to inspect its full research breakdown.</p></div><span class="pill" id="scanstatus">SCAN PENDING</span></div>
+<div class="market-grid" id="marketsGrid"><div class="card note">Loading market intelligence…</div></div>
+<div class="section"><div><h2>Signal workspace</h2><p>Only values returned by the analysis API are displayed.</p></div><span class="pill" id="selectedSymbol">EURUSD</span></div>
+<div class="layout">
+<section class="card">
+<div class="signal-title"><div><div class="eyebrow">Selected market</div><h2 id="detailSymbol">EURUSD</h2></div><div class="decision warn" id="decision">WAIT</div></div>
+<div class="sub" id="signalStatus">Awaiting scan data</div>
+<div class="levels"><div class="level"><span>ENTRY / REFERENCE</span><b id="entry">—</b></div><div class="level"><span>STOP LOSS</span><b id="stop">—</b></div><div class="level"><span>TARGET 1</span><b id="tp1">—</b></div><div class="level"><span>TARGET 2 / 3</span><b id="tp23">—</b></div></div>
+<div class="tf" id="timeframes"><div><b>4H</b><span>—</span></div><div><b>1H</b><span>—</span></div><div><b>15M</b><span>—</span></div><div><b>5M</b><span>—</span></div></div>
+<div class="rows" id="checks"></div>
+<div class="section"><div><h2>Decision explanation</h2></div></div><ul id="reasons" class="note"><li>Awaiting current market data.</li></ul>
+</section>
+<aside class="card"><div class="eyebrow">Risk & trade planning</div><h2 style="margin:5px 0 0;font-size:19px">Manual trade checklist</h2><div class="rows" id="riskrows"></div><div class="foot">This dashboard does not place orders. Verify the quote, contract size, spread, commission and position size on your broker before deciding whether to trade.</div><p class="note" style="margin-top:13px">Estimated profit remains unavailable unless the system has verified broker contract and transaction-cost inputs. No artificial profit projections or accuracy percentages are shown.</p></aside>
+</div>
+<div class="section"><div><h2>System status</h2><p>Feed coverage, forward-test evidence and execution safety.</p></div></div>
+<div class="grid">
+<div class="card metric"><span>News / macro context</span><b id="news" style="font-size:16px">—</b><small>Only verified connected sources count</small></div>
+<div class="card metric"><span>Broker verification</span><b id="broker" style="font-size:16px">—</b><small>Read-only / no orders</small></div>
+<div class="card metric"><span>Profit estimate</span><b id="profit" style="font-size:16px">—</b><small>Cost-adjusted only when inputs exist</small></div>
+<div class="card metric"><span>Execution</span><b class="good" style="font-size:16px">DISABLED</b><small>Personal trade decisions only</small></div>
+</div>
+<div class="section"><div><h2>Signal & forward-test history</h2><p>Actual outcomes only; no assumed win rate.</p></div></div>
+<div class="card table-wrap"><table><thead><tr><th>Metric</th><th>Recorded value</th><th>Interpretation</th></tr></thead><tbody id="history"><tr><td colspan="3" class="note">Loading recorded forward-test outcomes…</td></tr></tbody></table></div>
+<div class="foot">Research support, not financial advice. A BUY/SELL candidate is not a guaranteed outcome. Data can be delayed, incomplete or unavailable. Manual confirmation is always required.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let results=[];let selected="EURUSD";let busy=false;
+function fmt(v){if(v===null||v===undefined||v==="")return "—";if(typeof v==="number")return v.toLocaleString(undefined,{maximumFractionDigits:6});return String(v)}
+function statusClass(v){v=String(v||"").toUpperCase();return v.includes("BUY")||v.includes("BULL")||v==="PASS"||v==="AVAILABLE"?"buy":v.includes("SELL")||v.includes("BEAR")||v==="FAIL"?"sell":v.includes("WAIT")||v.includes("BLOCK")||v.includes("UNAVAILABLE")?"wait":"unknown"}
+function badge(v){return '<span class="tag '+statusClass(v)+'">'+fmt(v).replaceAll("<","&lt;")+'</span>'}
+function levels(r){const t=r?.technical_assessment||{};const l=t.reference_levels||{};return l}
+function bias(r,k){return r?.timeframe_alignment?.biases?.[k]||"—"}
+function renderMarkets(){const grid=$("marketsGrid");if(!results.length){grid.innerHTML='<div class="card note">No market results returned. Use Scan now to retry.</div>';return}
+grid.innerHTML=results.map(r=>{const t=r.technical_assessment||{};const dir=t.candidate_direction||"WAIT";return '<article class="card market '+(selected===r.symbol?'selected':'')+'" data-symbol="'+r.symbol+'"><div class="market-head"><span class="symbol">'+r.symbol+'</span>'+badge(dir)+'</div><div class="price">'+fmt(t.reference_levels?.reference_price??t.reference_levels?.entry??"—")+'</div><div class="meta">Data '+fmt(r.data_quality?.status)+' · 4H '+fmt(bias(r,"4h"))+' / 1H '+fmt(bias(r,"1h"))+'</div><div class="meta" style="margin-top:7px">Decision '+fmt(r.decision||"WAIT")+'</div></article>'}).join("");
+grid.querySelectorAll("[data-symbol]").forEach(el=>el.addEventListener("click",()=>{selected=el.dataset.symbol;renderMarkets();renderDetail()}));
+}
+function renderDetail(){const r=results.find(x=>x.symbol===selected);$("selectedSymbol").textContent=selected;$("detailSymbol").textContent=selected;if(!r){$("signalStatus").textContent="No scan result";return}
+const t=r.technical_assessment||{},l=levels(r),d=r.decision||"WAIT";$("decision").textContent=d;$("decision").className="decision "+statusClass(d);$("signalStatus").textContent=(r.status||"")+(r.as_of?" · "+r.as_of:"");
+$("entry").textContent=fmt(l.entry??l.reference_price??l.entry_price);$("stop").textContent=fmt(l.stop_loss??l.stop);$("tp1").textContent=fmt(l.take_profit_1??l.target_1??l.tp1);$("tp23").textContent=fmt([l.take_profit_2??l.target_2??l.tp2,l.take_profit_3??l.target_3??l.tp3].filter(x=>x!==undefined&&x!==null).map(fmt).join(" / ")||"—");
+$("timeframes").innerHTML=["4h","1h","15m","5m"].map(k=>'<div><b>'+k.toUpperCase()+'</b>'+badge(bias(r,k))+'</div>').join("");
+const rows=[["Data quality",r.data_quality?.status],["Timeframe alignment",r.timeframe_alignment?.status],["News context",r.news_context?.status],["Broker quote",r.broker_verification?.status],["Risk check",r.risk_check?.status],["Profit estimate",r.profit_estimate?.status],["Evidence points",t.evidence_points===undefined?"—":t.evidence_points+" (not probability)"]];
+$("checks").innerHTML=rows.map(x=>'<div class="rowline"><span>'+x[0]+'</span>'+badge(x[1])+'</div>').join("");
+$("reasons").innerHTML=(r.reasons||["No additional explanation supplied by the analysis engine."]).map(x=>'<li>'+String(x).replaceAll("<","&lt;")+'</li>').join("");
+const risk=[["Risk gate",r.risk_check?.status],["Estimated net profit",r.profit_estimate?.net_profit??"Unavailable"],["Estimated loss",r.profit_estimate?.estimated_loss??"Unavailable"],["Risk / reward",r.profit_estimate?.risk_reward??"Unavailable"],["Execution","DISABLED"]];
+$("riskrows").innerHTML=risk.map(x=>'<div class="rowline"><span>'+x[0]+'</span>'+badge(x[1])+'</div>').join("");
+$("news").textContent=r.news_context?.status||"UNAVAILABLE";$("broker").textContent=r.broker_verification?.status||"NOT CHECKED";$("profit").textContent=r.profit_estimate?.status||"UNAVAILABLE";
+}
+async function scan(){if(busy)return;busy=true;$("refresh").disabled=true;$("scanstatus").textContent="SCANNING";$("connection").textContent="● CHECKING";try{const symbols=$("universe").value;const res=await fetch("/full-system-scan?symbols="+encodeURIComponent(symbols),{cache:"no-store"});const data=await res.json();if(!res.ok&&!data.results)throw new Error(data.status||"Scan unavailable");results=data.results||[];if(!results.some(x=>x.symbol===selected))selected=results[0]?.symbol||"EURUSD";$("markets").textContent=fmt(data.markets_assessed);$("buys").textContent=fmt(data.summary?.buy_candidates??0);$("sells").textContent=fmt(data.summary?.sell_candidates??0);$("waits").textContent=fmt(data.summary?.wait??results.length);$("updated").textContent="Last scan · "+(data.as_of||new Date().toISOString());$("scanstatus").textContent=data.status||"RESULTS RECEIVED";$("connection").textContent="● API CONNECTED";$("connection").className="pill live";renderMarkets();renderDetail()}catch(e){$("scanstatus").textContent="SCAN UNAVAILABLE";$("connection").textContent="● CONNECTION ISSUE";$("updated").textContent="Unable to refresh: "+e.message}finally{busy=false;$("refresh").disabled=false}}
+async function history(){try{const r=await fetch("/forward-test/report",{cache:"no-store"});const d=await r.json();const pairs=[["Predictions recorded",d.total_predictions??d.predictions_count??"Not reported","Only saved observations"],["Evaluated outcomes",d.evaluated_count??d.completed_count??"Not reported","Closed hypothetical setups"],["Win rate",d.win_rate_pct??d.win_rate??"Not established","Only valid after outcomes exist"],["Expectancy",d.expectancy??"Not established","Historical result, not forecast"],["Maximum drawdown",d.max_drawdown_pct??"Not established","Based on recorded sample"]];$("history").innerHTML=pairs.map(x=>'<tr><td>'+x[0]+'</td><td>'+fmt(x[1])+'</td><td class="note">'+x[2]+'</td></tr>').join("")}catch(e){$("history").innerHTML='<tr><td colspan="3" class="note">Forward-test history unavailable.</td></tr>'}}
+$("refresh").addEventListener("click",scan);$("universe").addEventListener("change",scan);scan();history();setInterval(scan,60000);setInterval(history,300000);
+</script></body></html>
