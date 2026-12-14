@@ -122,7 +122,7 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
         if yahoo_interval not in ("1m", "2m", "5m", "15m", "30m", "60m", "1d"):
             raise ValueError("Yahoo reference feed does not support this interval.")
         path = ("/v8/finance/chart/" + YAHOO_SYMBOLS[symbol]
-                + "?interval=" + yahoo_interval + "&range=" + ("3mo" if yahoo_interval == "60m" else "5d"))
+                + "?interval=" + yahoo_interval + "&range=" + ("730d" if yahoo_interval == "60m" else "60d"))
         payload = None
         last_error = "no response"
         for host in ("query2.finance.yahoo.com", "query1.finance.yahoo.com"):

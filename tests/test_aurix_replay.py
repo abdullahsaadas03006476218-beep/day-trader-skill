@@ -5,16 +5,16 @@ from railway_app.aurix_replay import run_aurix_replay
 
 
 class AurixReplayTests(unittest.TestCase):
-    def fixtures(self, now):
+    def fixtures(self, now, bars=200):
         result = {}
         seconds_by_frame = {"4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
         for frame, seconds in seconds_by_frame.items():
             rows, close = [], 100.0
             changes = (0.20, -0.15, 0.20, -0.15, 0.10)
-            for index in range(200):
+            for index in range(bars):
                 if index:
                     close += changes[(index - 1) % len(changes)]
-                stamp = now - timedelta(seconds=seconds * (200 - index))
+                stamp = now - timedelta(seconds=seconds * (bars - index))
                 rows.append({
                     "time": stamp.isoformat(),
                     "open": close - 0.01,
@@ -65,6 +65,18 @@ class AurixReplayTests(unittest.TestCase):
         self.assertTrue(all(fold["oos_bars"] >= 10 for fold in result["folds"]))
         self.assertTrue(all(trade["broker_quote_verified"] is False
                             for fold in result["folds"] for trade in fold["trades"]))
+
+    def test_extended_history_replay_uses_indexed_closed_candle_windows(self):
+        now = datetime(2026, 12, 15, 0, 0, tzinfo=timezone.utc)
+        frames = self.fixtures(now, bars=1200)
+        result = run_aurix_replay(frames, symbol="EURUSD", as_of=now)
+        self.assertEqual(result["status"], "AURIX_EXACT_RULE_REPLAY_COMPLETE")
+        self.assertEqual(result["oos_bars_considered"], sum(
+            fold["counts"]["bars_considered"] for fold in result["folds"]
+        ))
+        self.assertTrue(all(fold["oos_bars"] >= 10 for fold in result["folds"]))
+        self.assertEqual(result["trade_execution"], "disabled")
+        self.assertFalse(result["orders_placed"])
 
     def test_fx_weekend_session_boundaries_use_new_york_dst(self):
         from railway_app.aurix_replay import _fx_market_open

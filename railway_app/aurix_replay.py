@@ -1,5 +1,6 @@
 """Exact-rule AURIX four-timeframe historical replay. Research only; no broker access."""
 from datetime import datetime, timedelta, timezone
+from bisect import bisect_right
 from zoneinfo import ZoneInfo
 import math
 from railway_app.mtf_analysis import TIMEFRAMES, _parse_time, _timeframe_snapshot
@@ -161,6 +162,20 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
     }
     next_signal_index = start
     crypto = symbol in ("BTCUSD", "ETHUSD")
+    # Index closed-candle times once. Repeated full-frame filtering made replay
+    # quadratic in history length and prevented longer chronological tests.
+    close_times = {}
+    crypto_gap_prefix = {}
+    for interval, seconds in TIMEFRAMES:
+        stamps = [_parse_time(c["time"]) for c in frames[interval]]
+        close_times[interval] = [
+            stamp + timedelta(seconds=seconds) for stamp in stamps
+        ]
+        prefix = [0]
+        for index in range(1, len(stamps)):
+            is_gap = (stamps[index] - stamps[index - 1]).total_seconds() != seconds
+            prefix.append(prefix[-1] + int(is_gap))
+        crypto_gap_prefix[interval] = prefix
     for signal_index in range(start, end - 1):
         if signal_index < next_signal_index:
             counts["bars_skipped_while_position_open"] += 1
@@ -173,8 +188,13 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
         counts["bars_considered"] += 1
         snapshot, errors = {}, {}
         for interval, seconds in TIMEFRAMES:
-            available = [c for c in frames[interval]
-                         if _parse_time(c["time"]) + timedelta(seconds=seconds) <= decision_time]
+            end_index = bisect_right(close_times[interval], decision_time)
+            if crypto and crypto_gap_prefix[interval][end_index - 1 if end_index else 0] > 0:
+                errors[interval] = "Continuous crypto timeframe contains missing or irregular candle intervals."
+                continue
+            # Snapshot indicators only need the latest 60 closed bars. The
+            # complete normalized frame remains available to the coverage audit.
+            available = frames[interval][max(0, end_index - 60):end_index]
             try:
                 snapshot[interval] = _timeframe_snapshot(
                     available, seconds, decision_time, require_continuity=crypto)
