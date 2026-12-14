@@ -13,8 +13,8 @@ MAX_CANDLE_AGE_SECONDS = {"4h": 4 * 60 * 60 * 3, "1h": 60 * 60 * 3,
 
 def _parse_time(value):
     parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("Candle timestamps must include an explicit timezone.")
     return parsed.astimezone(timezone.utc)
 
 
@@ -40,8 +40,8 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
         frame = frames[key]
         try:
             age = (now - _parse_time(frame["as_of"])).total_seconds()
-            if age < -MAX_CANDLE_AGE_SECONDS[key] or age > MAX_CANDLE_AGE_SECONDS[key]:
-                reasons.append(key + " candle is stale or timestamp-invalid.")
+            if age < -60 or age > MAX_CANDLE_AGE_SECONDS[key]:
+                reasons.append(key + " candle is stale, future-dated or timestamp-invalid.")
         except (KeyError, TypeError, ValueError):
             reasons.append(key + " candle timestamp is missing or invalid.")
         try:
