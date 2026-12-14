@@ -1438,10 +1438,32 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     # A total upstream outage should not impose the full 15-minute
                     # success cooldown; permit a bounded retry after 60 seconds.
                     forward_refresh_failed()
+                report = forward_test_report()
+                refresh_status = "REFRESH_COMPLETE" if results else "REFRESH_UNAVAILABLE"
+                # Emit compact, credential-free observability. HTTP 200 alone does
+                # not mean a shadow candidate was recorded or data quality passed.
+                print("FORWARD_TEST_REFRESH " + json.dumps({
+                    "status": refresh_status,
+                    "symbols_processed": len(results),
+                    "symbols_unavailable": len(errors),
+                    "predictions_recorded": sum(
+                        1 for item in results
+                        if (item.get("prediction") or {}).get("recorded") is True
+                    ),
+                    "total_predictions": report.get("total_predictions", 0),
+                    "closed_predictions": report.get("closed", 0),
+                    "quality_statuses": {
+                        item.get("symbol", "UNKNOWN"): item.get("quality_status", "UNKNOWN")
+                        for item in results
+                    },
+                    "trade_execution": "disabled",
+                    "orders_placed": False,
+                    "exness_access": "not_used",
+                }, sort_keys=True), flush=True)
                 self.respond(200, {
-                    "status": "REFRESH_COMPLETE" if results else "REFRESH_UNAVAILABLE",
+                    "status": refresh_status,
                     "symbols": results, "source_errors": errors,
-                    "report": forward_test_report(), "decision": "NO TRADE",
+                    "report": report, "decision": "NO TRADE",
                     "trade_execution": "disabled", "orders_placed": False,
                     "exness_access": "not_used",
                 })
