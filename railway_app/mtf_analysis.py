@@ -50,8 +50,8 @@ def _timeframe_snapshot(candles, interval_seconds, now):
         raise ValueError("Candle timestamps must be strictly chronological.")
     stamp = stamps[-1]
     age = (now - stamp).total_seconds()
-    if age < -interval_seconds or age > interval_seconds * 3:
-        raise ValueError("Latest closed candle is stale or has an invalid timestamp.")
+    if age < -60 or age > interval_seconds * 3:
+        raise ValueError("Latest closed candle is stale, future-dated or has an invalid timestamp.")
     last_close = closes[-1]
     ema20 = _ema(closes[-20:], 20)
     ema50 = _ema(closes[-50:], 50)
