@@ -1,0 +1,38 @@
+name: Full system scan production smoke check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7,37 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  full-system-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check production full-system scan
+        run: |
+          code=$(curl --silent --show-error --retry 2 --retry-delay 5 --max-time 120 \
+            -o /tmp/full-system-scan.json -w '%{http_code}' \
+            "https://day-trader-analysis-production.up.railway.app/full-system-scan?symbol=EURUSD")
+          echo "Full-system scan HTTP status: $code"
+          python - "$code" <<'PY'
+          import json, sys
+          code = int(sys.argv[1])
+          with open("/tmp/full-system-scan.json", encoding="utf-8") as f:
+              data = json.load(f)
+          assert code in (200, 503), f"Unexpected HTTP status: {code}"
+          assert data.get("status") in ("COMPLETE", "PARTIAL"), data
+          assert data.get("trade_execution") == "disabled", data
+          assert data.get("orders_placed") is False, data
+          assert data.get("system_gates", {}).get("risk") == "BLOCKED", data
+          for result in data.get("results", []):
+              assert result.get("decision") == "WAIT", result
+              assert result.get("trade_execution") == "disabled", result
+              assert result.get("profit_estimate", {}).get("net_profit") is None, result
+          print("Full-system scan route returned a valid fail-closed report.")
+          PY
