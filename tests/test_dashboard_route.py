@@ -1,0 +1,42 @@
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from urllib.request import urlopen
+
+from railway_app.server import Handler
+
+
+class DashboardRouteTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.url = "http://127.0.0.1:%s/dashboard" % cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def test_dashboard_is_served_and_uses_existing_scan_api(self):
+        with urlopen(self.url, timeout=5) as response:
+            page = response.read().decode("utf-8")
+            self.assertEqual(response.status, 200)
+            self.assertIn("text/html", response.headers.get("Content-Type", ""))
+        self.assertIn("/full-system-scan", page)
+        self.assertIn("/forward-test/report", page)
+        self.assertIn("DISABLED", page)
+        self.assertIn("Scan now", page)
+
+    def test_dashboard_has_no_order_submission_action(self):
+        with urlopen(self.url, timeout=5) as response:
+            page = response.read().decode("utf-8")
+        self.assertNotIn("/orders", page)
+        self.assertNotIn("place-order", page)
+        self.assertNotIn("execute-trade", page)
+
+
+if __name__ == "__main__":
+    unittest.main()
