@@ -215,7 +215,7 @@ def refresh_forward_testing(timeout=180):
     """Ask the analysis service to update its persistent public-reference shadow ledger."""
     base = os.environ.get(
         "ANALYSIS_API_URL",
-        "https://day-trader-analysis-production.up.railway.app"
+        "http://day-trader-analysis.railway.internal:8080"
     ).rstrip("/")
     request = urllib.request.Request(
         base + "/forward-test/refresh", data=b"", method="POST",
