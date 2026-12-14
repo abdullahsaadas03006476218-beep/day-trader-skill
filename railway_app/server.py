@@ -31,6 +31,7 @@ from railway_app.ctrader_oauth import (authorization_url as ctrader_authorizatio
 from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_allowlist
 from railway_app.forward_testing import (record_prediction, evaluate_predictions, report as forward_test_report, refresh_due as forward_refresh_due)
 from railway_app.kronos_client import request_kronos_forecast
+from railway_app.research_confluence import assess_research_confluence
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -544,6 +545,8 @@ class Handler(BaseHTTPRequestHandler):
                     "analysis_only": True, "broker_access": "not_used",
                     "warning": "Kronos output is a model projection, not a calibrated probability, BUY/SELL signal, Exness quote, or trade approval."
                 })
+                if result.get("status") == "FORECAST_ONLY":
+                    result["research_intelligence"] = assess_research_confluence(candles, result)
                 status_code = 200 if result.get("status") == "FORECAST_ONLY" else 503
                 self.respond(status_code, result)
             except ValueError as exc:
