@@ -7,13 +7,19 @@ import json
 import os
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+import socket
 
 API_BASE = "https://www.myfxbook.com/api"
 TIMEOUT_SECONDS = 12
 
 
 class MyfxbookAPIError(RuntimeError):
-    pass
+    def __init__(self, stage, reason, http_status=None):
+        super().__init__("Myfxbook API operation failed")
+        self.stage = stage
+        self.reason = reason
+        self.http_status = http_status
 
 
 class MyfxbookReadOnlyClient:
@@ -31,22 +37,34 @@ class MyfxbookReadOnlyClient:
         try:
             with self.opener(request, timeout=TIMEOUT_SECONDS) as response:
                 raw = response.read(2_000_000)
-        except Exception as exc:
-            raise MyfxbookAPIError("Myfxbook request failed: " + type(exc).__name__)
+        except HTTPError as exc:
+            raise MyfxbookAPIError(method, "http_error", getattr(exc, "code", None))
+        except (URLError, TimeoutError, socket.timeout):
+            raise MyfxbookAPIError(method, "network_error")
+        except Exception:
+            raise MyfxbookAPIError(method, "transport_error")
         try:
             payload = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise MyfxbookAPIError("Myfxbook returned invalid JSON")
-        if not isinstance(payload, dict) or payload.get("error") is not False:
-            message = payload.get("message", "unknown API error") if isinstance(payload, dict) else "invalid response"
-            raise MyfxbookAPIError("Myfxbook API rejected request: " + str(message)[:120])
+            raise MyfxbookAPIError(method, "invalid_json")
+        if not isinstance(payload, dict):
+            raise MyfxbookAPIError(method, "invalid_response")
+        if payload.get("error") is not False:
+            message = str(payload.get("message", "")).lower()
+            if "invalid" in message and ("password" in message or "email" in message or "login" in message):
+                reason = "credentials_rejected"
+            elif "session" in message:
+                reason = "session_rejected"
+            else:
+                reason = "api_rejected"
+            raise MyfxbookAPIError(method, reason)
         return payload
 
     def snapshot(self):
         login = self._request("login", {"email": self.email, "password": self.password})
         session = str(login.get("session") or "").strip()
         if not session:
-            raise MyfxbookAPIError("Myfxbook login response did not contain a session")
+            raise MyfxbookAPIError("login", "session_missing")
         try:
             mine = self._request("get-my-accounts", {"session": session})
             watched = self._request("get-watched-accounts", {"session": session})
