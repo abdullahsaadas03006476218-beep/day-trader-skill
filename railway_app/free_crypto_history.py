@@ -136,6 +136,111 @@ def _fetch_kraken(symbol, interval_minutes):
     return _validate_rows(rows, "Kraken spot", INTERVALS_BY_KRAKEN_MINUTES[interval_minutes])
 
 
+def _aggregate_four_hour_from_hourly(symbol, limit, now):
+    """Build 4h candles from four consecutive, cross-venue 1h composite bars."""
+    hourly = fetch_crypto_history(symbol, "1h", MAX_BARS, now)
+    if hourly.get("data_quality") != "PASS":
+        return {
+            "symbol": symbol, "asset_class": "crypto",
+            "instrument_type": "independent spot-exchange OHLC reference composite",
+            "interval": "4h", "status": "degraded", "decision": "WAIT",
+            "data_quality": "FAIL", "source_count": hourly.get("source_count", 0),
+            "required_source_count": 2, "sources": hourly.get("sources", []),
+            "source_errors": hourly.get("source_errors", []),
+            "common_closed_bars": 0, "continuity_pass": False,
+            "missing_interval_count": None, "latest_bar_open": None,
+            "latest_bar_age_seconds": None, "max_close_dispersion_pct": None,
+            "close_dispersion_limit_pct": MAX_CLOSE_DISPERSION_PCT,
+            "received_at": now.isoformat(),
+            "timestamp_semantics": "UTC 4h interval-open time; aggregated from four closed 1h composites.",
+            "candles": [],
+            "limitations": ["4h history unavailable because the underlying 1h cross-venue history did not pass quality checks."],
+            "analysis_only": True, "trade_execution": "disabled",
+            "orders_placed": False, "exness_access": "not_used",
+        }
+
+    groups = {}
+    for candle in hourly["candles"]:
+        stamp = int(datetime.fromisoformat(candle["time"]).timestamp())
+        bucket = stamp - (stamp % 14400)
+        groups.setdefault(bucket, []).append(candle)
+
+    candles = []
+    dispersions = []
+    for bucket, rows in sorted(groups.items()):
+        rows = sorted(rows, key=lambda row: row["time"])
+        stamps = [int(datetime.fromisoformat(row["time"]).timestamp()) for row in rows]
+        expected = [bucket + offset * 3600 for offset in range(4)]
+        if stamps != expected:
+            continue
+        venues = set(rows[0].get("source_venues", []))
+        for row in rows[1:]:
+            venues.intersection_update(row.get("source_venues", []))
+        source_count = min(int(row.get("source_count", 0)) for row in rows)
+        if source_count < 2:
+            continue
+        dispersion = max(float(row.get("close_dispersion_pct", 0.0)) for row in rows)
+        dispersions.append(dispersion)
+        candles.append({
+            "time": datetime.fromtimestamp(bucket, timezone.utc).isoformat(),
+            "open": rows[0]["open"],
+            "high": max(row["high"] for row in rows),
+            "low": min(row["low"] for row in rows),
+            "close": rows[-1]["close"],
+            "source_count": source_count,
+            "source_venues": sorted(venues),
+            "close_dispersion_pct": round(dispersion, 6),
+        })
+
+    if len(candles) > limit:
+        candles = candles[-limit:]
+        dispersions = dispersions[-limit:]
+    seconds = 14400
+    latest_open = datetime.fromisoformat(candles[-1]["time"]) if candles else None
+    latest_age = (now - (latest_open + timedelta(seconds=seconds))).total_seconds() if latest_open else None
+    gap_count = sum(
+        1 for index in range(1, len(candles))
+        if (datetime.fromisoformat(candles[index]["time"]) -
+            datetime.fromisoformat(candles[index - 1]["time"])).total_seconds() != seconds
+    )
+    continuity_pass = bool(candles) and gap_count == 0
+    dispersion_pass = bool(dispersions) and max(dispersions) <= MAX_CLOSE_DISPERSION_PCT
+    freshness_pass = latest_age is not None and 0 <= latest_age <= seconds * 3
+    source_count = hourly.get("source_count", 0)
+    quality_pass = (
+        source_count >= 2 and len(candles) >= MIN_BARS
+        and continuity_pass and dispersion_pass and freshness_pass
+    )
+    return {
+        "symbol": symbol, "asset_class": "crypto",
+        "instrument_type": "independent spot-exchange OHLC reference composite",
+        "interval": "4h", "status": "ok" if quality_pass else "degraded",
+        "decision": "REFERENCE_ONLY" if quality_pass else "WAIT",
+        "data_quality": "PASS" if quality_pass else "FAIL",
+        "source_count": source_count, "required_source_count": 2,
+        "sources": hourly.get("sources", []),
+        "source_errors": hourly.get("source_errors", []),
+        "common_closed_bars": len(candles),
+        "continuity_pass": continuity_pass,
+        "missing_interval_count": gap_count,
+        "latest_bar_open": candles[-1]["time"] if candles else None,
+        "latest_bar_age_seconds": round(latest_age, 3) if latest_age is not None else None,
+        "max_close_dispersion_pct": round(max(dispersions), 6) if dispersions else None,
+        "close_dispersion_limit_pct": MAX_CLOSE_DISPERSION_PCT,
+        "received_at": now.isoformat(),
+        "timestamp_semantics": "UTC 4h interval-open time; aggregated from four consecutive closed 1h composites.",
+        "candles": candles,
+        "limitations": [
+            "Each 4h OHLC bar is aggregated from four consecutive, closed, cross-venue 1h composite bars.",
+            "At least two independent venues are required for every constituent hourly bar.",
+            "Public spot references are not Exness CFD or executable prices.",
+            "USDT/USD basis, spread, fees, financing and slippage are not modelled.",
+        ],
+        "analysis_only": True, "trade_execution": "disabled",
+        "orders_placed": False, "exness_access": "not_used",
+    }
+
+
 def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
     """Fetch aligned closed bars from >=2 spot venues; always reference-only."""
     symbol = str(symbol or "").strip().upper()
@@ -150,6 +255,8 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware.")
     now = now.astimezone(timezone.utc)
+    if interval == "4h":
+        return _aggregate_four_hour_from_hourly(symbol, limit, now)
     seconds, binance_interval, coinbase_granularity, kraken_interval = INTERVALS[interval]
     observations, errors = {}, []
     fetchers = [
