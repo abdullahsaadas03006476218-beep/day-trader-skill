@@ -255,8 +255,6 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware.")
     now = now.astimezone(timezone.utc)
-    if interval == "4h":
-        return _aggregate_four_hour_from_hourly(symbol, limit, now)
     seconds, binance_interval, coinbase_granularity, kraken_interval = INTERVALS[interval]
     observations, errors = {}, []
     fetchers = [

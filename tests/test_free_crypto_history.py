@@ -166,27 +166,46 @@ class FreeCryptoHistoryTests(unittest.TestCase):
             raise AssertionError(url)
         return fake
 
+    def _four_hour_fake(self, gap_index=None):
+        stamps = [
+            int(self.now.timestamp()) - 14400 * (70 - index)
+            for index in range(70)
+        ]
+        if gap_index is not None:
+            stamps.pop(gap_index)
+        def fake(url):
+            if "api.binance.com" in url:
+                return [[stamp * 1000, "99", "101", "98", "100", "10"]
+                        for stamp in stamps]
+            if "api.kraken.com" in url:
+                rows = [[stamp, "99", "101", "98", "99.99", "3", "100", 5]
+                        for stamp in stamps]
+                return {"error": [], "result": {"XXBTZUSD": rows, "last": 123}}
+            raise AssertionError("4h must use native Binance and Kraken bars: " + url)
+        return fake
+
     @patch("railway_app.free_crypto_history._get_json")
-    def test_four_hour_history_aggregates_hourly_cross_venue_bars(self, fetch):
-        fetch.side_effect = self._hourly_fake()
-        result = fetch_crypto_history("BTCUSD", "4h", 200, self.now)
+    def test_four_hour_history_uses_native_independent_venue_bars(self, fetch):
+        fetch.side_effect = self._four_hour_fake()
+        result = fetch_crypto_history("BTCUSD", "4h", 70, self.now)
         self.assertEqual(result["data_quality"], "PASS")
         self.assertEqual(result["interval"], "4h")
         self.assertGreaterEqual(result["common_closed_bars"], 60)
         self.assertTrue(result["continuity_pass"])
-        self.assertEqual(result["candles"][-1]["source_count"], 3)
-        self.assertTrue(any("api.exchange.coinbase.com" in call.args[0]
-                            for call in fetch.call_args_list))
+        self.assertEqual(result["candles"][-1]["source_count"], 2)
+        self.assertEqual({source["venue"] for source in result["sources"]},
+                         {"binance", "kraken"})
         self.assertFalse(result["orders_placed"])
 
     @patch("railway_app.free_crypto_history._get_json")
-    def test_four_hour_aggregation_uses_latest_contiguous_hourly_suffix(self, fetch):
-        fetch.side_effect = self._hourly_fake(gap_index=30)
-        result = fetch_crypto_history("BTCUSD", "4h", 200, self.now)
-        self.assertEqual(result["data_quality"], "PASS")
+    def test_four_hour_history_fails_closed_on_native_venue_gap(self, fetch):
+        fetch.side_effect = self._four_hour_fake(gap_index=30)
+        result = fetch_crypto_history("BTCUSD", "4h", 70, self.now)
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertEqual(result["data_quality"], "FAIL")
         self.assertTrue(result["continuity_pass"])
-        self.assertEqual(result["underlying_hourly_missing_interval_count"], 1)
-        self.assertGreaterEqual(result["common_closed_bars"], 60)
+        self.assertEqual(result["missing_interval_count"], 1)
+        self.assertEqual(result["common_closed_bars"], 39)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
