@@ -28,8 +28,7 @@ class ForwardTestingRouteTests(unittest.TestCase):
     def aligned_analysis(self):
         current = datetime.now(timezone.utc)
         aligned_minute = current.minute - (current.minute % 5)
-        stamp = (current.replace(minute=aligned_minute, second=0, microsecond=0)
-                 - timedelta(minutes=5)).isoformat()
+        stamp = current.replace(minute=aligned_minute, second=0, microsecond=0).isoformat()
         frames = {key: {"bias": "bullish", "as_of": stamp, "close": 110,
                         "ema20": 108, "ema50": 105, "rsi14": 60, "atr14": 1.5}
                   for key in ("4h", "1h", "15m", "5m")}
