@@ -237,7 +237,14 @@ class Handler(BaseHTTPRequestHandler):
                 "ctrader_oauth_scope": "accounts_only",
                 "ctrader_account_history_adapter": "not_connected",
                 "independently_verified_provider_count": 0,
-                "supported_integration_path": "cTrader Open API OAuth accounts-scope adapter requires user-created approved app credentials and account consent",
+                "provider_verification": {
+                    "status": "NO_INDEPENDENTLY_VERIFIED_PROVIDERS",
+                    "native_platform_adapters_connected": False,
+                    "required_evidence": ["platform_account_identity", "official_live_account_status",
+                        "raw_closed_trade_history", "trusted_read_only_adapter_attestation"],
+                    "self_asserted_metrics_are_not_verification": True,
+                },
+                "supported_integration_path": "A platform-specific read-only provider-history adapter is required; cTrader account OAuth alone does not verify strategy-provider history.",
                 "minimum_provider_history_days": 90,
                 "minimum_closed_trades": 100,
                 "minimum_profit_factor": 1.20,
@@ -546,7 +553,14 @@ class Handler(BaseHTTPRequestHandler):
                     "warning": "Kronos output is a model projection, not a calibrated probability, BUY/SELL signal, Exness quote, or trade approval."
                 })
                 if result.get("status") == "FORECAST_ONLY":
-                    result["research_intelligence"] = assess_research_confluence(candles, result)
+                    research = assess_research_confluence(candles, result)
+                    result["research_intelligence"] = research
+                    result["decision"] = research.get("decision", "NO_VALID_SETUP")
+                    result["signal_status"] = research.get("signal_status", "NO_VALID_SETUP")
+                    result["trade_plan"] = research.get("trade_plan")
+                    result["analysis_only"] = True
+                    result["trade_execution"] = "disabled"
+                    result["orders_placed"] = False
                 status_code = 200 if result.get("status") == "FORECAST_ONLY" else 503
                 self.respond(status_code, result)
             except ValueError as exc:

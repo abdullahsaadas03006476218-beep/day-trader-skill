@@ -25,7 +25,9 @@ class CopyTradeIntelligenceTests(unittest.TestCase):
         result = assess_provider(self.provider())
         self.assertTrue(result["quantitative_eligible"])
         self.assertFalse(result["source_verified"])
-        self.assertEqual(result["verification_status"], "UNVERIFIED")
+        self.assertEqual(result["verification_status"], "QUANTITATIVE_SCREEN_PASS_UNVERIFIED")
+        self.assertEqual(result["source_evidence"]["platform_identity"], "NOT_VERIFIED")
+        self.assertEqual(result["source_evidence"]["raw_trade_history"], "NOT_PROVIDED")
 
     def test_martingale_provider_is_rejected(self):
         result = assess_provider(self.provider(martingale=True))

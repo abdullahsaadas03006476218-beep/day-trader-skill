@@ -42,7 +42,10 @@ def assess_provider(provider):
         return {"provider_id": str(provider.get("provider_id", "unknown")),
                 "metrics_passed": False, "quantitative_eligible": False,
                 "source_verified": False, "verification_status": "UNVERIFIED",
-                "score": 0, "reasons": ["Missing fields: " + ", ".join(missing)]}
+                "score": 0, "reasons": ["Missing fields: " + ", ".join(missing)],
+                "source_evidence": {"platform_identity": "NOT_VERIFIED",
+                    "live_account": "NOT_VERIFIED", "raw_trade_history": "NOT_PROVIDED",
+                    "trusted_adapter_attestation": "NOT_PRESENT"}}
     pid = str(provider["provider_id"]).strip()
     if not pid:
         raise ValueError("provider_id cannot be empty")
@@ -92,8 +95,11 @@ def assess_provider(provider):
         "metrics_passed": quantitative_eligible,
         "quantitative_eligible": quantitative_eligible,
         "source_verified": False,
-        "verification_status": "UNVERIFIED",
+        "verification_status": "QUANTITATIVE_SCREEN_PASS_UNVERIFIED" if quantitative_eligible else "UNVERIFIED",
         "score": score,
+        "source_evidence": {"platform_identity": "NOT_VERIFIED",
+            "live_account": "NOT_VERIFIED", "raw_trade_history": "NOT_PROVIDED",
+            "trusted_adapter_attestation": "NOT_PRESENT"},
         "reasons": reasons + ["Platform identity, live-account status and raw history are not independently verified."],
         "metrics": {"track_record_days": days, "closed_trades": int(trades),
                     "profit_factor": pf, "max_drawdown_pct": dd,
@@ -194,6 +200,14 @@ def evaluate_copy_consensus(payload, now=None, verified_provider_ids=None):
         "copy_signal_status": "RESEARCH_ONLY" if candidate_direction else "UNVERIFIED_WAIT",
         "quantitatively_eligible_provider_count": sum(1 for item in assessed if item["quantitative_eligible"]),
         "independently_verified_provider_count": len(eligible),
+        "provider_verification": {
+            "status": "NO_INDEPENDENTLY_VERIFIED_PROVIDERS" if not eligible else "TRUSTED_ADAPTER_ATTESTATION_PRESENT",
+            "identity_verified_count": len(eligible),
+            "required_evidence": ["platform_account_identity", "official_live_account_status",
+                "raw_closed_trade_history", "trusted_read_only_adapter_attestation"],
+            "native_platform_adapters_connected": False,
+            "self_asserted_metrics_are_not_verification": True,
+        },
         "consensus": winner,
         "provider_assessments": assessed,
         "rejected_signal_reasons": rejected[:30],
