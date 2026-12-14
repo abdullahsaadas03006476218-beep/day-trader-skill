@@ -357,6 +357,18 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
             raise ValueError("Candles must be strictly chronological.")
         previous_time = stamp
         normalized.append({"time": stamp.isoformat(), "open": o, "high": h, "low": l, "close": c})
+    if symbol in ("BTCUSD", "ETHUSD"):
+        interval_seconds = {
+            "1m": 60, "5m": 300, "15m": 900, "30m": 1800,
+            "1h": 3600, "4h": 14400, "1d": 86400,
+        }.get(str(interval).strip().lower())
+        if interval_seconds is None:
+            raise ValueError("Crypto backtests require a supported fixed interval: 1m, 5m, 15m, 30m, 1h, 4h or 1d.")
+        for previous, current in zip(normalized, normalized[1:]):
+            elapsed = (datetime.fromisoformat(current["time"]) -
+                       datetime.fromisoformat(previous["time"])).total_seconds()
+            if elapsed != interval_seconds:
+                raise ValueError("Crypto backtest candles must be consecutive at the requested interval; missing or irregular bars invalidate the test.")
     execution_candles = None
     if bid_ask_candles is not None:
         if not isinstance(bid_ask_candles, list) or len(bid_ask_candles) != len(normalized):
