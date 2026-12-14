@@ -37,6 +37,26 @@ class ForwardTestingRouteTests(unittest.TestCase):
                 "timeframe_errors": {}, "providers": {key: "public composite" for key in frames},
                 "alignment": {"complete": True, "direction": "bullish", "all_four_aligned": True}}
 
+    def test_total_refresh_outage_is_reported_and_retry_cooldown_is_reset(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(
+            os.environ, {"FORWARD_TEST_STATE_PATH": os.path.join(temp, "state.json")}
+        ), patch("railway_app.server.forward_refresh_due", return_value=True), patch(
+            "railway_app.server.multi_timeframe_analysis",
+            side_effect=RuntimeError("public history temporarily unavailable")
+        ), patch("railway_app.server.forward_refresh_failed") as failed, patch(
+            "railway_app.server.ExnessReadOnlyClient.from_env",
+            side_effect=AssertionError("Exness must not be accessed")
+        ):
+            request = Request(self.base_url + "/forward-test/refresh", data=b"", method="POST")
+            result = json.loads(urlopen(request, timeout=3).read().decode())
+            self.assertEqual(result["status"], "REFRESH_UNAVAILABLE")
+            self.assertEqual(len(result["source_errors"]), 2)
+            self.assertEqual(result["report"]["total_predictions"], 0)
+            failed.assert_called_once_with()
+            self.assertEqual(result["trade_execution"], "disabled")
+            self.assertFalse(result["orders_placed"])
+            self.assertEqual(result["exness_access"], "not_used")
+
     def test_refresh_records_public_candidates_without_exness(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(
             os.environ, {"FORWARD_TEST_STATE_PATH": os.path.join(temp, "state.json")}
