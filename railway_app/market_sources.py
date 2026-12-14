@@ -176,7 +176,14 @@ def btc_market_intelligence():
 def market_intelligence(symbol):
     if symbol == "BTCUSD":
         return btc_market_intelligence()
-    reference_symbols = {"XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X", "GBPUSD": "GBPUSD=X", "GBPJPY": "GBPJPY=X"}
+    reference_symbols = {
+        "XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X",
+        "GBPUSD": "GBPUSD=X", "GBPJPY": "GBPJPY=X",
+        "WTI": "CL=F", "BRENT": "BZ=F", "NATGAS": "NG=F",
+        "HEATINGOIL": "HO=F", "GASOLINE": "RB=F",
+        "SPX": "^GSPC", "NDX": "^NDX", "DJI": "^DJI",
+        "RUT": "^RUT", "DXY": "DX-Y.NYB",
+    }
     if symbol == "XAUUSDT":
         return {
             "symbol": symbol,
@@ -186,12 +193,14 @@ def market_intelligence(symbol):
             "warning": "This is a Binance futures reference, not spot gold or an Exness CFD quote. Contract basis, trading hours, fees and liquidity may differ."
         }
     if symbol in reference_symbols:
+        energy_or_index = symbol in {"WTI", "BRENT", "NATGAS", "HEATINGOIL", "GASOLINE", "SPX", "NDX", "DJI", "RUT", "DXY"}
         return {
             "symbol": symbol,
-            "status": "limited_free_sources",
+            "status": ("public_reference_mapping_not_feed_verified" if energy_or_index else "limited_free_sources"),
             "available_reference": "Yahoo Finance " + reference_symbols[symbol] + " chart reference",
+            "instrument_type": ("energy front-month futures or cash-index reference" if energy_or_index else "FX/gold reference"),
             "broker_reference": "Not accessed. This public reference is not a broker quote or contract specification.",
             "execution": "read_only_analysis_no_orders",
-            "warning": "Yahoo is a public reference, not an Exness executable CFD quote. FX/gold spread, contract size, financing, currency conversion and market sessions can differ."
+            "warning": ("Yahoo energy/index data may be delayed or session-limited; futures rolls, cash-index methodology, contract multipliers, basis and CFD pricing differ. " if energy_or_index else "Yahoo is a public reference, not an Exness executable CFD quote. FX/gold spread, contract size, financing, currency conversion and market sessions can differ. ") + "No broker account or wallet is accessed."
         }
-    raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD or GBPJPY.")
+    raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD, GBPJPY, WTI, BRENT, NATGAS, HEATINGOIL, GASOLINE, SPX, NDX, DJI, RUT or DXY.")
