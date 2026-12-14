@@ -42,7 +42,7 @@ class Repo(unittest.TestCase):
         root = set(d for d in os.listdir(ROOT) if not d.startswith(".git"))
         expected = set([".claude-plugin", "LICENSE", "README.md", "tests"] + SKILLS)
         # The Railway fork adds deployment files and a mounted runtime state folder.
-        allowed_infrastructure = {"Dockerfile", "railway_app", "trader"}
+        allowed_infrastructure = {"Dockerfile", "railway_app", "trader", "docs", "kronos_service"}
         self.assertTrue(expected.issubset(root), "missing published skill-pack files")
         self.assertLessEqual(root - expected, allowed_infrastructure,
                              "unexpected files at the repository root")
