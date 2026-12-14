@@ -40,7 +40,10 @@ class ForwardTestingRouteTests(unittest.TestCase):
         ), patch("railway_app.server.forward_refresh_due", return_value=True), patch(
             "railway_app.server.multi_timeframe_analysis", return_value=self.aligned_analysis()
         ), patch("railway_app.server.fetch_crypto_history", return_value={
-            "data_quality": "PASS", "candles": [], "source_count": 3,
+            "data_quality": "PASS", "candles": [{
+                "time": datetime.now(timezone.utc).isoformat(),
+                "open": 110, "high": 111, "low": 109, "close": 110.5,
+            }], "source_count": 3,
         }), patch("railway_app.server.ExnessReadOnlyClient.from_env",
                   side_effect=AssertionError("Exness must not be accessed")):
             request = Request(self.base_url + "/forward-test/refresh", data=b"", method="POST")
