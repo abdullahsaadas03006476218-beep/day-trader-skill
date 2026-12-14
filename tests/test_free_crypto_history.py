@@ -47,6 +47,27 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         self.assertTrue(any("USDT/USD basis" in item for item in result["limitations"]))
 
     @patch("railway_app.free_crypto_history._get_json")
+    def test_missing_common_interval_fails_closed(self, fetch):
+        missing = self.times[30]
+        def fake(url):
+            payload = self.fake_get(url)
+            if "api.binance.com" in url or "api.kraken.com" in url:
+                if "api.binance.com" in url:
+                    return [row for row in payload if int(row[0]) // 1000 != missing]
+                payload["result"]["XXBTZUSD"] = [
+                    row for row in payload["result"]["XXBTZUSD"] if int(float(row[0])) != missing
+                ]
+            elif "api.exchange.coinbase.com" in url:
+                return [row for row in payload if int(row[0]) != missing]
+            return payload
+        fetch.side_effect = fake
+        result = fetch_crypto_history("BTCUSD", "5m", 70, self.now)
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertEqual(result["data_quality"], "FAIL")
+        self.assertFalse(result["continuity_pass"])
+        self.assertEqual(result["missing_interval_count"], 1)
+
+    @patch("railway_app.free_crypto_history._get_json")
     def test_single_venue_fails_closed(self, fetch):
         def fake(url):
             if "api.binance.com" in url:
