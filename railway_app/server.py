@@ -27,7 +27,7 @@ from railway_app.market_availability import classify_broker_availability
 from railway_app.walk_forward import run_walk_forward
 from railway_app.signal_quality import grade_signal_quality
 from railway_app.copytrade_intel import evaluate_copy_consensus
-from railway_app.myfxbook_readonly import client_from_env as myfxbook_client_from_env, configuration_status as myfxbook_configuration_status
+from railway_app.myfxbook_readonly import (client_from_env as myfxbook_client_from_env, configuration_status as myfxbook_configuration_status, MyfxbookAPIError)
 from railway_app.ctrader_oauth import (authorization_url as ctrader_authorization_url, issue_state as ctrader_issue_state, consume_state as ctrader_consume_state, exchange_code as ctrader_exchange_code, save_tokens as ctrader_save_tokens, token_status as ctrader_token_status)
 from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_allowlist
 from railway_app.forward_testing import (record_prediction, evaluate_predictions, report as forward_test_report, refresh_due as forward_refresh_due)
@@ -1249,6 +1249,12 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                         status_code = 503
                         heading = "NOT_CONFIGURED"
                         detail = "Myfxbook credentials are not configured correctly."
+                    except MyfxbookAPIError as exc:
+                        status_code = 503
+                        heading = "MYFXBOOK_UNAVAILABLE"
+                        detail = ("Diagnostic: MyfxbookAPIError | stage=" + exc.stage
+                                  + " | reason=" + exc.reason
+                                  + (" | http=" + str(exc.http_status) if exc.http_status else ""))
                     except Exception as exc:
                         status_code = 503
                         heading = "MYFXBOOK_UNAVAILABLE"
