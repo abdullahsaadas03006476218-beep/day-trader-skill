@@ -87,7 +87,7 @@ def _load_timeframe_candles(symbol, interval, loader):
     """Use broker loaders verbatim; only public Yahoo gold needs local H4 aggregation."""
     if getattr(loader, "exness_account_scoped", False):
         return loader(symbol, interval)
-    if symbol == "BTCUSD" or interval != "4h":
+    if symbol in ("BTCUSD", "ETHUSD") or interval != "4h":
         return loader(symbol, interval)
     hourly, provider = loader(symbol, "1h")
     buckets = {}
@@ -119,8 +119,8 @@ def _load_timeframe_candles(symbol, interval, loader):
 def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     """Build 4h/1h/15m/5m context and always fail closed on missing evidence."""
     symbol = str(symbol or "").strip().upper()
-    if symbol not in ("BTCUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
-        raise ValueError("Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
+    if symbol not in ("BTCUSD", "ETHUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
+        raise ValueError("Use BTCUSD, ETHUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
     loader = candle_loader or fetch_candles
     now = now or datetime.now(timezone.utc)
     frames, providers, errors = {}, {}, {}
