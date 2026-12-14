@@ -35,6 +35,7 @@ from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_all
 from railway_app.forward_testing import (record_prediction, evaluate_predictions, report as forward_test_report, refresh_due as forward_refresh_due, refresh_failed as forward_refresh_failed)
 from railway_app.kronos_client import request_kronos_forecast
 from railway_app.research_confluence import assess_research_confluence
+from railway_app.full_system_scan import build_full_system_scan
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -151,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSDT":"Binance USD-M TradFi perpetual public reference",
                                                   "XAUUSD":"Yahoo Finance public reference", "EURUSD":"Yahoo Finance public reference", "USDJPY":"Yahoo Finance public reference", "GBPUSD":"Yahoo Finance public reference", "GBPJPY":"Yahoo Finance public reference"},
-                               "analysis_endpoints":{"/forex-intelligence":"public-only 4h/1h/15m/5m forex trend/momentum candidate analysis; BUY_WATCH/SELL_WATCH/WAIT only; no broker access", "/kronos-forecast":"optional isolated Kronos-mini 12x5m numeric research forecast; disabled unless KRONOS_SERVICE_URL is configured", "/signal-quality":"public-only 4h/1h/15m/5m candidate analysis; broker not accessed", "/analyze":"single timeframe","/multi-timeframe":"broker-backed route; do not use for public-only analysis","/backtest":"historical cost-aware research with chronological holdout","/forward-test/report":"persisted shadow-prediction outcomes, never broker fills","/forward-test/refresh":"rate-limited public-reference shadow testing refresh","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
+                               "analysis_endpoints":{"/forex-intelligence":"public-only 4h/1h/15m/5m forex trend/momentum candidate analysis; BUY_WATCH/SELL_WATCH/WAIT only; no broker access", "/kronos-forecast":"optional isolated Kronos-mini 12x5m numeric research forecast; disabled unless KRONOS_SERVICE_URL is configured", "/signal-quality":"public-only 4h/1h/15m/5m candidate analysis; broker not accessed", "/full-system-scan":"consolidated public-reference market scan; broker risk blocked, news unavailable unless a verified provider is connected", "/analyze":"single timeframe","/multi-timeframe":"broker-backed route; do not use for public-only analysis","/backtest":"historical cost-aware research with chronological holdout","/forward-test/report":"persisted shadow-prediction outcomes, never broker fills","/forward-test/refresh":"rate-limited public-reference shadow testing refresh","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "market_intelligence":"/market-intelligence/coverage",
                                "instrument_discovery":"/market-intelligence/universe",
                                "provider_quote":"/market-intelligence/quote?symbol=SYMBOL&asset_class=CLASS",
@@ -754,6 +755,28 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     "error": "Forex public-reference analysis unavailable or failed quality checks.",
                     "trade_execution": "disabled", "orders_placed": False,
                     "exness_access": "not_used"})
+            return
+        if parsed.path == "/full-system-scan":
+            q = parse_qs(parsed.query)
+            raw_symbols = q.get("symbols", [None])[0]
+            if raw_symbols:
+                symbols = [item.strip().upper() for item in raw_symbols.split(",") if item.strip()]
+            else:
+                symbols = [q.get("symbol", ["EURUSD"])[0].strip().upper()]
+            try:
+                result = build_full_system_scan(symbols)
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {
+                    "status": "INVALID_INPUT", "error": str(exc)[:180],
+                    "decision": "WAIT", "trade_execution": "disabled", "orders_placed": False,
+                })
+            except Exception:
+                self.respond(503, {
+                    "status": "SCAN_UNAVAILABLE", "decision": "WAIT",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "exness_access": "not_used",
+                })
             return
         if parsed.path == "/signal-quality":
             q = parse_qs(parsed.query)
