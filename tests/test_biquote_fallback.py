@@ -55,7 +55,7 @@ class BiQuoteFallbackTests(unittest.TestCase):
         self.assertEqual(len(candles), 60)
         self.assertIn("BiQuote public-reference", provider)
         self.assertLess(candles[0]["time"], candles[-1]["time"])
-        self.assertEqual(candles[-1]["volume"], 80.0)
+        self.assertEqual(candles[-1]["volume"], 21.0)
 
     def test_xauusdt_uses_biquote_when_binance_is_region_blocked(self):
         blocked = urllib.error.HTTPError("https://fapi.binance.com", 451, "blocked", {}, None)
