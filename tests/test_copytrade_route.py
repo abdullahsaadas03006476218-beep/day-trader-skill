@@ -51,6 +51,38 @@ class CopyTradeRouteTests(unittest.TestCase):
         self.assertIn("no-store", response.headers.get("Cache-Control"))
         self.assertNotIn("COPYTRADE_WEBHOOK_TOKEN", page.split("<script>")[0])
 
+    def test_myfxbook_browser_diagnostic_authenticates_with_authorization_header(self):
+        request = Request(
+            self.base_url + "/copytrade/myfxbook/test",
+            data=b"",
+            headers={"Authorization": "Bearer test-secret"},
+            method="POST",
+        )
+        with patch.dict(os.environ, {"COPYTRADE_WEBHOOK_TOKEN": "test-secret"}), \
+             patch("railway_app.server.myfxbook_client_from_env") as client:
+            client.return_value.snapshot.return_value = {
+                "own_accounts": [{"id": 1}], "watched_accounts": []
+            }
+            response = urlopen(request, timeout=3)
+            page = response.read().decode()
+        self.assertEqual(response.status, 200)
+        self.assertIn("LOGIN_SUCCESS", page)
+        client.return_value.snapshot.assert_called_once_with()
+
+    def test_myfxbook_browser_diagnostic_rejects_missing_authorization_header(self):
+        request = Request(
+            self.base_url + "/copytrade/myfxbook/test",
+            data=b"",
+            method="POST",
+        )
+        with patch.dict(os.environ, {"COPYTRADE_WEBHOOK_TOKEN": "test-secret"}), \
+             patch("railway_app.server.myfxbook_client_from_env") as client:
+            response = urlopen(request, timeout=3)
+            page = response.read().decode()
+        self.assertEqual(response.status, 401)
+        self.assertIn("TOKEN_REJECTED", page)
+        client.assert_not_called()
+
     def test_status_is_signal_only_and_has_no_live_connectors(self):
         result = json.loads(urlopen(self.base_url + "/copytrade/status", timeout=3).read().decode())
         self.assertEqual(result["status"], "signal_only")
