@@ -563,6 +563,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 symbol = q["symbol"][0].upper()
+                # Validate caller-provided contract size and lot volume against current broker metadata.
+                instrument_conditions = read_instrument_conditions(ExnessReadOnlyClient.from_env(), symbol)
+                if instrument_conditions.get("contract_spec_verified") is not True:
+                    raise ValueError("Current Exness contract conditions are not verified.")
                 conversion_quote = None
                 if symbol in ("USDJPY", "GBPJPY"):
                     # Never accept a caller-supplied verification flag or FX rate.
@@ -576,7 +580,8 @@ class Handler(BaseHTTPRequestHandler):
                     commission_cost_usd=q["commission_cost_usd"][0],
                     slippage_reserve_usd=q["slippage_reserve_usd"][0],
                     financing_reserve_usd=q["financing_reserve_usd"][0],
-                    conversion_quote=conversion_quote)
+                    conversion_quote=conversion_quote,
+                    instrument_conditions=instrument_conditions)
                 self.respond(200, result)
             except ValueError as exc:
                 self.respond(400, {"error": str(exc), "decision": "NO TRADE",
