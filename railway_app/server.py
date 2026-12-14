@@ -29,6 +29,7 @@ from railway_app.signal_quality import grade_signal_quality
 from railway_app.copytrade_intel import evaluate_copy_consensus
 from railway_app.ctrader_oauth import (authorization_url as ctrader_authorization_url, issue_state as ctrader_issue_state, consume_state as ctrader_consume_state, exchange_code as ctrader_exchange_code, save_tokens as ctrader_save_tokens, token_status as ctrader_token_status)
 from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_allowlist
+from railway_app.forward_testing import (record_prediction, evaluate_predictions, report as forward_test_report, refresh_due as forward_refresh_due)
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -59,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
                                "skills_total":len(modules),
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSD":"Yahoo Finance reference + Exness account-scoped quote/conditions", "EURUSD":"Yahoo Finance reference + Exness account-scoped quote/conditions", "USDJPY":"Yahoo Finance reference + Exness account-scoped quote/conditions", "GBPJPY":"Yahoo Finance reference + Exness account-scoped quote/conditions"},
-                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
+                               "analysis_endpoints":{"/analyze":"single timeframe","/multi-timeframe":"4h/1h/15m/5m confluence","/backtest":"historical cost-aware research with chronological holdout","/forward-test/report":"persisted shadow-prediction outcomes, never broker fills","/forward-test/refresh":"rate-limited public-reference shadow testing refresh","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "market_intelligence":"/market-intelligence/coverage",
                                "provider_quote":"/market-intelligence/quote?symbol=SYMBOL&asset_class=CLASS",
                                "trade_execution":"disabled",
@@ -477,12 +478,24 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self.respond(400, {"error":str(exc),"trade_execution":"disabled"})
             return
+        if parsed.path == "/forward-test/report":
+            self.respond(200, forward_test_report())
+            return
         if parsed.path == "/signal-quality":
             q = parse_qs(parsed.query)
             symbol = q.get("symbol", ["BTCUSD"])[0].upper()
             try:
-                # Public-reference-only: this route intentionally never accesses Exness.
-                analysis = multi_timeframe_analysis(symbol)
+                # BTC/ETH use aligned public spot history from independent venues.
+                # This route intentionally never instantiates or accesses Exness.
+                if symbol in ("BTCUSD", "ETHUSD"):
+                    def public_crypto_loader(requested_symbol, interval):
+                        history = fetch_crypto_history(requested_symbol, interval, 200)
+                        if history.get("data_quality") != "PASS":
+                            raise RuntimeError("Cross-venue public history failed quality checks.")
+                        return history["candles"], "Binance/Coinbase/Kraken aligned public spot reference"
+                    analysis = multi_timeframe_analysis(symbol, candle_loader=public_crypto_loader)
+                else:
+                    analysis = multi_timeframe_analysis(symbol)
                 result = grade_signal_quality(analysis, broker_quote_verified=False, contract_spec_verified=False)
                 result.update({
                     "symbol": symbol, "as_of": analysis.get("as_of"),
@@ -1015,6 +1028,70 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/forward-test/refresh":
+            try:
+                if not forward_refresh_due():
+                    self.respond(200, {
+                        "status": "REFRESH_COOLDOWN", "decision": "NO TRADE",
+                        "report": forward_test_report(), "trade_execution": "disabled",
+                        "orders_placed": False,
+                    })
+                    return
+                results, errors = [], []
+                for symbol in ("BTCUSD", "ETHUSD"):
+                    try:
+                        def public_crypto_loader(requested_symbol, interval):
+                            history = fetch_crypto_history(requested_symbol, interval, 200)
+                            if history.get("data_quality") != "PASS":
+                                raise RuntimeError("Cross-venue history quality gate failed for " + interval)
+                            return history["candles"], "Binance/Coinbase/Kraken aligned public spot reference"
+                        analysis = multi_timeframe_analysis(symbol, candle_loader=public_crypto_loader)
+                        graded = grade_signal_quality(
+                            analysis, broker_quote_verified=False, contract_spec_verified=False
+                        )
+                        levels = graded.get("reference_levels")
+                        candidate = graded.get("candidate_signal")
+                        if (graded.get("quality_status") == "BROKER_VERIFICATION_REQUIRED"
+                                and candidate in ("BUY", "SELL") and levels):
+                            saved = record_prediction(
+                                symbol=symbol, candidate_signal=candidate, levels=levels,
+                                as_of=levels.get("as_of"),
+                                source_provenance={
+                                    "timeframes": analysis.get("providers", {}),
+                                    "source_count_minimum": 2,
+                                    "public_spot_only": True,
+                                    "quality_status": graded.get("quality_status"),
+                                },
+                                evidence_score=graded.get("evidence_score"),
+                            )
+                        else:
+                            saved = {"recorded": False, "reason": graded.get("quality_status", "NO_QUALIFIED_CANDIDATE")}
+                        history_5m = fetch_crypto_history(symbol, "5m", 200)
+                        if history_5m.get("data_quality") != "PASS":
+                            raise RuntimeError("5m outcome history quality gate failed.")
+                        evaluated = evaluate_predictions(symbol, history_5m["candles"])
+                        results.append({
+                            "symbol": symbol, "quality_status": graded.get("quality_status"),
+                            "candidate": candidate or "WAIT", "prediction": saved,
+                            "outcomes_updated": evaluated["updated"],
+                            "source_count": history_5m.get("source_count"),
+                        })
+                    except Exception as exc:
+                        errors.append({"symbol": symbol, "status": "unavailable", "reason": str(exc)[:180]})
+                self.respond(200, {
+                    "status": "REFRESH_COMPLETE" if results else "REFRESH_UNAVAILABLE",
+                    "symbols": results, "source_errors": errors,
+                    "report": forward_test_report(), "decision": "NO TRADE",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "exness_access": "not_used",
+                })
+            except Exception:
+                self.respond(503, {
+                    "status": "FORWARD_TEST_REFRESH_UNAVAILABLE",
+                    "decision": "NO TRADE", "trade_execution": "disabled",
+                    "orders_placed": False,
+                })
+            return
         if parsed.path != "/copytrade/evaluate":
             self.respond(404, {"error": "not_found"})
             return
