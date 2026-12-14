@@ -13,7 +13,7 @@ class PublicCryptoMtfTests(unittest.TestCase):
         for index in range(200):
             close = 100.0 + index * 0.1
             candles.append({
-                "time": (now - timedelta(seconds=seconds * (199-index))).isoformat(),
+                "time": (now - timedelta(seconds=seconds * (200-index))).isoformat(),
                 "open": close - 0.05, "high": close + 0.1,
                 "low": close - 0.1, "close": close,
             })
@@ -77,6 +77,7 @@ class PublicCryptoMtfTests(unittest.TestCase):
         def loader(symbol, interval):
             calls.append((symbol, interval))
             return self.loader(symbol, interval)
+        loader.returns_closed_candles = True
         with patch("railway_app.mtf_analysis.broker_readiness_gate",
                    return_value={"status": "NO TRADE"}):
             result = multi_timeframe_analysis(
@@ -90,6 +91,8 @@ class PublicCryptoMtfTests(unittest.TestCase):
         self.assertEqual(set(result["timeframes"]), {"4h", "1h", "15m", "5m"})
         self.assertFalse(result["timeframe_errors"])
         self.assertEqual(result["candle_source"], "PUBLIC_REFERENCE")
+        self.assertEqual(result["timeframes"]["5m"]["closed_candles"], 200)
+        self.assertEqual(result["timeframes"]["5m"]["as_of"], datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc).isoformat())
 
 
 if __name__ == "__main__":

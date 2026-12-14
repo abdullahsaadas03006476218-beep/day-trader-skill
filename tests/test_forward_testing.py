@@ -42,7 +42,7 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
                           as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]})
         result = evaluate_predictions("BTCUSD", [{
-            "time": self.stamp(5), "open": 100, "high": 104, "low": 97, "close": 101
+            "time": self.stamp(0), "open": 100, "high": 104, "low": 97, "close": 101
         }])
         self.assertEqual(result["updated"], 1)
         state = report()
@@ -54,7 +54,7 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
                           as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]})
         evaluate_predictions("BTCUSD", [{
-            "time": self.stamp(5), "open": 100, "high": 103, "low": 99, "close": 102
+            "time": self.stamp(0), "open": 100, "high": 103, "low": 99, "close": 102
         }])
         state = report()
         self.assertEqual(state["wins"], 1)
@@ -66,12 +66,12 @@ class ForwardTestingLedgerTests(unittest.TestCase):
                           as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]},
                           horizon_bars=2)
         first = evaluate_predictions("ETHUSD", [
-            {"time": self.stamp(5), "open": 100, "high": 101, "low": 99, "close": 99.5}
+            {"time": self.stamp(0), "open": 100, "high": 101, "low": 99, "close": 99.5}
         ])
         self.assertEqual(first["updated"], 0)
         second = evaluate_predictions("ETHUSD", [
-            {"time": self.stamp(5), "open": 100, "high": 101, "low": 99, "close": 99.5},
-            {"time": self.stamp(10), "open": 99.5, "high": 100, "low": 98, "close": 98.5},
+            {"time": self.stamp(0), "open": 100, "high": 101, "low": 99, "close": 99.5},
+            {"time": self.stamp(5), "open": 99.5, "high": 100, "low": 98, "close": 98.5},
         ])
         self.assertEqual(second["updated"], 1)
         self.assertEqual(report()["closed"], 1)
@@ -103,8 +103,8 @@ class ForwardTestingLedgerTests(unittest.TestCase):
                           as_of=self.stamp(0), source_provenance={})
         with self.assertRaisesRegex(ValueError, "consecutive"):
             evaluate_predictions("BTCUSD", [
-                {"time": self.stamp(5), "open": 100, "high": 101, "low": 99, "close": 100},
-                {"time": self.stamp(15), "open": 100, "high": 101, "low": 99, "close": 100},
+                {"time": self.stamp(0), "open": 100, "high": 101, "low": 99, "close": 100},
+                {"time": self.stamp(10), "open": 100, "high": 101, "low": 99, "close": 100},
             ])
 
     def test_does_not_shift_old_prediction_horizon_when_first_future_bar_is_missing(self):
@@ -127,7 +127,7 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
                           as_of=self.stamp(0), source_provenance={})
         evaluate_predictions("BTCUSD", [{
-            "time": self.stamp(5), "open": 97, "high": 104, "low": 96, "close": 100
+            "time": self.stamp(0), "open": 97, "high": 104, "low": 96, "close": 100
         }])
         row = report()
         self.assertEqual(row["closed"], 1)
@@ -138,7 +138,7 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         record_prediction(symbol="ETHUSD", candidate_signal="SELL", levels=self.levels("SELL"),
                           as_of=self.stamp(0), source_provenance={})
         evaluate_predictions("ETHUSD", [{
-            "time": self.stamp(5), "open": 103, "high": 104, "low": 96, "close": 100
+            "time": self.stamp(0), "open": 103, "high": 104, "low": 96, "close": 100
         }])
         row = report()
         self.assertEqual(row["closed"], 1)
@@ -149,7 +149,7 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
                           as_of=self.stamp(0), source_provenance={})
         evaluate_predictions("BTCUSD", [{
-            "time": self.stamp(5), "open": 104, "high": 105, "low": 103, "close": 104
+            "time": self.stamp(0), "open": 104, "high": 105, "low": 103, "close": 104
         }])
         row = report()
         self.assertEqual(row["wins"], 1)

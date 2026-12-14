@@ -33,6 +33,7 @@ class ForwardTestingRouteTests(unittest.TestCase):
         frames = {key: {"bias": "bullish", "as_of": stamp, "close": 110,
                         "ema20": 108, "ema50": 105, "rsi14": 60, "atr14": 1.5}
                   for key in ("4h", "1h", "15m", "5m")}
+        self._entry_stamp = stamp
         return {"as_of": datetime.now(timezone.utc).isoformat(), "timeframes": frames,
                 "timeframe_errors": {}, "providers": {key: "public composite" for key in frames},
                 "alignment": {"complete": True, "direction": "bullish", "all_four_aligned": True}}
@@ -44,7 +45,7 @@ class ForwardTestingRouteTests(unittest.TestCase):
             "railway_app.server.multi_timeframe_analysis", return_value=self.aligned_analysis()
         ), patch("railway_app.server.fetch_crypto_history", return_value={
             "data_quality": "PASS", "candles": [{
-                "time": datetime.now(timezone.utc).isoformat(),
+                "time": self._entry_stamp,
                 "open": 110, "high": 111, "low": 109, "close": 110.5,
             }], "source_count": 3,
         }), patch("railway_app.server.ExnessReadOnlyClient.from_env",

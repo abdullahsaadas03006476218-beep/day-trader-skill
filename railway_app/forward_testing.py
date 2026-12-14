@@ -121,6 +121,7 @@ def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provena
     prediction = {
         "id": prediction_id, "symbol": symbol, "side": side,
         "interval": "5m", "entry_time": stamp.isoformat(),
+        "entry_time_semantics": "NEXT_BAR_OPEN_AT_CLOSE",
         "entry_reference": entry, "stop_reference": stop,
         "target_reference": target, "risk_distance": risk,
         "risk_reward": round(abs(target - entry) / risk, 6),
@@ -171,13 +172,17 @@ def evaluate_predictions(symbol, candles):
             if prediction.get("symbol") != symbol or prediction.get("status") != "OPEN":
                 continue
             entry_time = _stamp(prediction["entry_time"])
-            future = [bar for bar in normalized if bar["time"] > entry_time]
+            inclusive_entry = prediction.get("entry_time_semantics") == "NEXT_BAR_OPEN_AT_CLOSE"
+            future = [bar for bar in normalized if (
+                bar["time"] >= entry_time if inclusive_entry else bar["time"] > entry_time
+            )]
             if not future:
                 continue
             # A bounded recent-history fetch may no longer contain the first
             # post-entry candle for an older OPEN observation. Never relabel a
             # later candle as horizon bar 1; wait for a complete window instead.
-            if (future[0]["time"] - entry_time).total_seconds() != 300:
+            expected_first_offset = 0 if inclusive_entry else 300
+            if (future[0]["time"] - entry_time).total_seconds() != expected_first_offset:
                 continue
             side = prediction["side"]
             stop, target = prediction["stop_reference"], prediction["target_reference"]
@@ -272,7 +277,7 @@ def report():
         "sample_size_warning": "Fewer than 30 closed observations; descriptive results only." if len(closed) < 30 else None,
         "by_symbol": by_symbol,
         "methodology": {
-            "entry": "5m latest closed public-reference composite close at candidate timestamp",
+            "entry": "5m latest closed public-reference composite close; timestamp denotes bar close and outcomes begin at the next bar open",
             "horizon_bars": HORIZON_BARS, "stop_target": "candidate reference levels as recorded",
             "same_bar_stop_and_target": "STOP_FIRST conservative assumption",
             "costs": "Not included: public spot OHLC cannot model broker CFD spread, commission, financing or slippage.",

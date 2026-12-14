@@ -1,5 +1,5 @@
 """Fail-closed multi-timeframe market structure analysis; no order execution."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import math
 from railway_app.analysis import fetch_candles
 from railway_app.risk_gate import broker_readiness_gate, configured_risk_cap_usd
@@ -23,11 +23,13 @@ def _parse_time(value):
     return parsed.astimezone(timezone.utc)
 
 
-def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False):
+def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False,
+                        last_candle_is_closed=False):
     if not isinstance(candles, list) or len(candles) < 60:
         raise ValueError("At least 60 candles are required per timeframe.")
-    # Exclude the newest candle because it may still be forming.
-    closed = candles[:-1]
+    # Some providers already filter out unfinished bars. Do not drop their
+    # latest completed bar a second time.
+    closed = candles if last_candle_is_closed else candles[:-1]
     if len(closed) < 55:
         raise ValueError("Insufficient closed candle history.")
     last = closed[-1]
@@ -54,7 +56,8 @@ def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False
     ):
         raise ValueError("Continuous crypto timeframe contains missing or irregular candle intervals.")
     stamp = stamps[-1]
-    age = (now - stamp).total_seconds()
+    bar_close_time = stamp + timedelta(seconds=interval_seconds)
+    age = (now - bar_close_time).total_seconds()
     if age < -60 or age > interval_seconds * 3:
         raise ValueError("Latest closed candle is stale, future-dated or has an invalid timestamp.")
     last_close = closes[-1]
@@ -80,7 +83,8 @@ def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False
     recent_high = max(highs[-20:])
     recent_low = min(lows[-20:])
     return {
-        "bias": bias, "as_of": stamp.isoformat(), "age_seconds": round(age),
+        "bias": bias, "as_of": bar_close_time.isoformat(),
+        "bar_open_time": stamp.isoformat(), "age_seconds": round(age),
         "close": round(last_close, 5), "ema20": round(ema20, 5),
         "ema50": round(ema50, 5), "rsi14": round(rsi, 2),
         "atr14": round(atr, 5), "range_high_20": round(recent_high, 5),
@@ -134,7 +138,8 @@ def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
             candles, provider = _load_timeframe_candles(symbol, interval, loader)
             frames[interval] = _timeframe_snapshot(
                 candles, seconds, now,
-                require_continuity=symbol in ("BTCUSD", "ETHUSD")
+                require_continuity=symbol in ("BTCUSD", "ETHUSD"),
+                last_candle_is_closed=getattr(loader, "returns_closed_candles", False)
             )
             providers[interval] = provider
         except Exception as exc:
