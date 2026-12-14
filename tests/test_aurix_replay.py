@@ -48,6 +48,20 @@ class AurixReplayTests(unittest.TestCase):
             sum(result["rejection_diagnostics"]["bias_combinations"].values()),
             result["oos_bars_considered"] - result["data_quality_rejections"],
         )
+        funnel = result["rejection_diagnostics"]["qualification_funnel"]
+        self.assertEqual(
+            funnel["valid_snapshots"],
+            result["oos_bars_considered"] - result["data_quality_rejections"],
+        )
+        stages = [
+            funnel["one_hour_direction_established"],
+            funnel["four_hour_context_accepted"],
+            funnel["fifteen_minute_setup_confirmed"],
+            funnel["five_minute_entry_confirmed"],
+            funnel["technical_quality_passed"],
+        ]
+        self.assertTrue(all(later <= earlier for earlier, later in zip(stages, stages[1:])))
+        self.assertLessEqual(funnel["technical_quality_passed"], result["qualified_candidates"])
         self.assertTrue(all(fold["oos_bars"] >= 10 for fold in result["folds"]))
         self.assertTrue(all(trade["broker_quote_verified"] is False
                             for fold in result["folds"] for trade in fold["trades"]))
