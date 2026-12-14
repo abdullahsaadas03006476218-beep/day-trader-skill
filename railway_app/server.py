@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from railway_app.analysis import analyze, fetch_candles
 from railway_app.mtf_analysis import multi_timeframe_analysis, TIMEFRAMES, _load_timeframe_candles
 from railway_app.aurix_replay import run_aurix_replay
+from railway_app.aurix_rsi_variant_research import run_aurix_rsi_variant_research
 from railway_app.market_sources import market_intelligence
 from railway_app.universal_market_data import coverage_report, read_quote
 from railway_app.market_universe import discover_instruments
@@ -793,6 +794,43 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     "trade_execution": "disabled", "orders_placed": False,
                     "exness_access": "not_used",
                 })
+            return
+        if parsed.path == "/aurix-rsi-variant-research":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["EURUSD"])[0].strip().upper()
+            try:
+                folds = int(q.get("folds", ["4"])[0])
+                max_hold_bars = int(q.get("max_hold_bars", ["24"])[0])
+                providers = {}
+                def public_history_loader(requested_symbol, interval):
+                    if requested_symbol in ("BTCUSD", "ETHUSD"):
+                        history = fetch_crypto_history(requested_symbol, interval, 200)
+                        if history.get("data_quality") != "PASS":
+                            raise RuntimeError("Cross-venue public history failed quality checks for " + requested_symbol + " " + interval + ".")
+                        return history["candles"], _public_crypto_provider_label(history)
+                    return fetch_candles(requested_symbol, interval)
+                frames = {}
+                for interval, _seconds in TIMEFRAMES:
+                    if symbol == "XAUUSDT" and interval == "4h":
+                        candles, provider = public_history_loader(symbol, interval)
+                    else:
+                        candles, provider = _load_timeframe_candles(symbol, interval, public_history_loader)
+                    frames[interval] = candles
+                    providers[interval] = provider
+                result = run_aurix_rsi_variant_research(
+                    frames, symbol=symbol, folds=folds, max_hold_bars=max_hold_bars,
+                    as_of=datetime.now(timezone.utc))
+                result["providers"] = providers
+                result["data_source_notice"] = "Research-only public reference data. Production rules remain unchanged; no broker or order access."
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {"status": "INVALID_RESEARCH_INPUT", "symbol": symbol,
+                    "error": str(exc)[:200], "decision": "NO TRADE",
+                    "research_only": True, "trade_execution": "disabled", "orders_placed": False})
+            except Exception as exc:
+                self.respond(503, {"status": "RESEARCH_DATA_UNAVAILABLE", "symbol": symbol,
+                    "error": str(exc)[:200], "decision": "NO TRADE",
+                    "research_only": True, "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path == "/aurix-historical-replay":
             q = parse_qs(parsed.query)
