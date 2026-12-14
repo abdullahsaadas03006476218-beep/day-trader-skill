@@ -241,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Myfxbook read-only connection test</title>
 <style>body{font:16px system-ui;max-width:560px;margin:40px auto;padding:0 18px;color:#18212b}input,button{font:inherit;padding:12px;width:100%;box-sizing:border-box;margin:8px 0}button{cursor:pointer}</style></head>
-<body><h2>Myfxbook connection test</h2><p>Enter your Railway COPYTRADE_WEBHOOK_TOKEN. The form sends it in an HTTPS POST body to this same service. It is not placed in the URL or browser storage.</p>
+<body><h2>Myfxbook connection test</h2><p>Enter your Railway COPYTRADE_WEBHOOK_TOKEN. The form sends it in an HTTPS Authorization header to this same service, never in the URL, request body or browser storage.</p>
 <form id="diagnostic-form" autocomplete="off">
 <label for="token">Private webhook token</label><input id="token" name="token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" required>
 <button id="submit-button" type="submit">Test read-only Myfxbook login</button>
@@ -256,14 +256,11 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
   button.disabled = true;
   result.textContent = "Testing read-only connection…";
   try {
-    const body = new URLSearchParams();
-    body.set("token", input.value);
     const response = await fetch("/copytrade/myfxbook/test", {
       method: "POST",
-      headers: {"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
-      body: body.toString(),
+      headers: {"Authorization": "Bearer " + input.value},
       cache: "no-store",
-      credentials: "same-origin"
+      credentials:'same-origin'
     });
     const html = await response.text();
     document.open();
@@ -1281,27 +1278,11 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
     def do_POST(self):
         parsed = urlparse(self.path)
         if parsed.path == "/copytrade/myfxbook/test":
-            stage = "read_content_length"
+            stage = "read_authorization_header"
             try:
-                raw_length = self.headers.get("Content-Length")
-                if raw_length is None or not raw_length.isdigit():
-                    raise ValueError("content_length_missing_or_invalid")
-                length = int(raw_length)
-                if length <= 0 or length > 8192:
-                    raise ValueError("form_size_out_of_range")
-                stage = "read_form_body"
-                raw_body = self.rfile.read(length)
-                if len(raw_body) != length:
-                    raise ValueError("incomplete_form_body")
-                stage = "decode_form_body"
-                decoded_body = raw_body.decode("utf-8")
-                stage = "parse_form_fields"
-                form = parse_qs(decoded_body, keep_blank_values=True)
-                if "token" not in form or not form["token"][0]:
-                    raise ValueError("token_field_missing")
-                supplied_token = form["token"][0]
+                supplied_token = self.headers.get("Authorization", "")
                 expected_token = os.environ.get("COPYTRADE_WEBHOOK_TOKEN", "")
-                if not expected_token or not hmac.compare_digest(supplied_token, expected_token):
+                if not expected_token or not hmac.compare_digest(supplied_token, "Bearer " + expected_token):
                     status_code = 401 if expected_token else 503
                     heading = "TOKEN_REJECTED" if expected_token else "WEBHOOK_NOT_CONFIGURED"
                     detail = "The private webhook token was not accepted." if expected_token else "The webhook token is not configured on the service."
