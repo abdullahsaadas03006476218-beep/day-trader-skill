@@ -1,4 +1,4 @@
-# Runs the deployed research-only comparison and preserves the raw JSON artifact.
+# Runs the deployed research-only comparison and preserves raw JSON artifacts.
 name: AURIX live RSI research
 on:
   push:
@@ -11,42 +11,65 @@ permissions:
 jobs:
   run-live-research:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 45
     steps:
-      - name: Fetch production EURUSD comparison
+      - name: Fetch all supported market comparisons
         shell: bash
         run: |
+          set +e
           mkdir -p research-results
-          URL="https://day-trader-analysis-production.up.railway.app/aurix-rsi-variant-research?symbol=EURUSD&folds=4"
-          if ! curl --silent --show-error --fail-with-body --location --max-time 180 "$URL" -o research-results/eurusd.json; then
-            printf '{"status":"LIVE_ENDPOINT_REQUEST_FAILED","symbol":"EURUSD"}\n' > research-results/eurusd-error.json
-            exit 1
-          fi
+          failed=0
+          for symbol in EURUSD GBPUSD USDJPY GBPJPY BTCUSD ETHUSD XAUUSD XAUUSDT; do
+            echo "===== $symbol ====="
+            url="https://day-trader-analysis-production.up.railway.app/aurix-rsi-variant-research?symbol=$symbol&folds=4"
+            if ! curl --silent --show-error --fail-with-body --location --max-time 240 "$url" -o "research-results/$symbol.json"; then
+              echo "FETCH_FAILED $symbol"
+              printf '{"status":"LIVE_ENDPOINT_REQUEST_FAILED","symbol":"%s"}\n' "$symbol" > "research-results/$symbol-error.json"
+              failed=$((failed+1))
+            fi
+          done
           python - <<'PY'
           import json
           from pathlib import Path
-          p = Path("research-results/eurusd.json")
-          data = json.loads(p.read_text())
-          required = {"CUTLER_BASELINE", "WILDER_RSI", "BEARISH_PULLBACK"}
-          variants = data.get("variants", {})
-          missing = sorted(required - set(variants))
-          print("status:", data.get("status"))
-          print("symbol:", data.get("symbol"))
-          print("production_rules_changed:", data.get("production_rules_changed"))
-          for name in sorted(required):
-              row = variants.get(name, {})
-              metrics = row.get("aggregate_cost_sensitivity", {}).get("0.1", {})
-              print(name, {
-                  "closed_oos_trades": row.get("closed_oos_trades"),
-                  "win_rate_pct": metrics.get("win_rate_pct"),
-                  "expectancy_net_r": metrics.get("expectancy_net_r"),
-                  "profit_factor": metrics.get("profit_factor"),
-                  "sample_status": row.get("sample_status"),
-              })
-          if data.get("status") != "AURIX_RSI_VARIANT_RESEARCH_COMPLETE" or missing:
-              raise SystemExit("Research response incomplete; missing variants: " + str(missing))
-          if data.get("production_rules_changed") is not False:
-              raise SystemExit("Safety check failed: production rules must remain unchanged.")
+          required = ("CUTLER_BASELINE", "WILDER_RSI", "BEARISH_PULLBACK")
+          costs = ("0.0", "0.05", "0.1", "0.2")
+          good = 0
+          for path in sorted(Path("research-results").glob("*.json")):
+              if path.name.endswith("-error.json"):
+                  continue
+              data = json.loads(path.read_text())
+              symbol = data.get("symbol", path.stem)
+              variants = data.get("variants", {})
+              missing = [v for v in required if v not in variants]
+              print("\\nMARKET", symbol, "STATUS", data.get("status"),
+                    "PRODUCTION_RULES_CHANGED", data.get("production_rules_changed"))
+              if data.get("status") != "AURIX_RSI_VARIANT_RESEARCH_COMPLETE" or missing:
+                  print("INCOMPLETE_VARIANTS", missing)
+                  continue
+              if data.get("production_rules_changed") is not False:
+                  raise SystemExit("Safety check failed: production rules changed for " + symbol)
+              good += 1
+              for name in required:
+                  row = variants[name]
+                  print("VARIANT", name, "CLOSED_OOS_TRADES", row.get("closed_oos_trades"),
+                        "SAMPLE_STATUS", row.get("sample_status"))
+                  for cost in costs:
+                      m = row.get("aggregate_cost_sensitivity", {}).get(cost, {})
+                      print("COST_R", cost, "WIN_RATE_PCT", m.get("win_rate_pct"),
+                            "EXPECTANCY_NET_R", m.get("expectancy_net_r"),
+                            "PROFIT_FACTOR", m.get("profit_factor"),
+                            "MAX_DRAWDOWN_R", m.get("max_drawdown_r"),
+                            "WINS", m.get("wins"), "LOSSES", m.get("losses"))
+                  for fold in row.get("folds", []):
+                      m = fold.get("cost_sensitivity", {}).get("0.1", {})
+                      print("FOLD", fold.get("fold"), "OOS_BARS", fold.get("oos_bars"),
+                            "TRADES", m.get("trades"), "WIN_RATE_PCT", m.get("win_rate_pct"),
+                            "EXPECTANCY_NET_R", m.get("expectancy_net_r"),
+                            "PROFIT_FACTOR", m.get("profit_factor"),
+                            "MAX_DRAWDOWN_R", m.get("max_drawdown_r"))
+          print("VALID_MARKETS", good)
+          if good == 0:
+              raise SystemExit("No complete market comparisons were retrieved.")
           PY
       - name: Save research output
         if: always()
@@ -55,4 +78,4 @@ jobs:
           name: aurix-live-rsi-research
           path: research-results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
