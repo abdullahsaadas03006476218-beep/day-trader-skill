@@ -17,6 +17,8 @@ jobs:
         shell: bash
         run: |
           set +e
+          echo "RESEARCH_WORKFLOW_COMMIT=$GITHUB_SHA"
+          echo "RESEARCH_STARTED_AT=$(date -u +%FT%TZ)"
           mkdir -p research-results
           failed=0
           for symbol in EURUSD GBPUSD USDJPY GBPJPY BTCUSD ETHUSD XAUUSD XAUUSDT; do
