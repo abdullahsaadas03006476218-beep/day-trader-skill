@@ -6,7 +6,7 @@ closed OHLC bars; if stop and target are both touched in one bar, stop wins.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import fcntl
 import hashlib
 import json
