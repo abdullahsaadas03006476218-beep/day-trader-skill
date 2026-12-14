@@ -1,15 +1,13 @@
 name: Kronos production inference smoke test
 
 on:
-  pull_request:
+  push:
     branches:
       - main
     paths:
-      - .github/workflows/kronos-production-smoke.yml
-  push:
-    branches:
-      - kronos-smoke-20261214
-    paths:
+      - railway_app/analysis.py
+      - tests/test_biquote_fallback.py
+      - kronos_service/**
       - .github/workflows/kronos-production-smoke.yml
 
 jobs:
