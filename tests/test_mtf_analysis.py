@@ -94,6 +94,36 @@ class PublicCryptoMtfTests(unittest.TestCase):
         self.assertEqual(result["timeframes"]["5m"]["closed_candles"], 200)
         self.assertEqual(result["timeframes"]["5m"]["as_of"], datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc).isoformat())
 
+    
+    def test_gold_usdt_and_gbpusd_are_supported_by_public_mtf_loader(self):
+        for symbol in ("XAUUSDT", "GBPUSD"):
+            calls = []
+            def loader(requested_symbol, interval):
+                calls.append((requested_symbol, interval))
+                seconds = {"1h": 3600, "15m": 900, "5m": 300}[interval]
+                now = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+                candles = []
+                for index in range(400):
+                    close = 2000.0 + index * 0.1
+                    candles.append({
+                        "time": (now - timedelta(seconds=seconds * (400-index))).isoformat(),
+                        "open": close - 0.05, "high": close + 0.1,
+                        "low": close - 0.1, "close": close,
+                    })
+                return candles, "public reference fixture"
+            with patch("railway_app.mtf_analysis.broker_readiness_gate",
+                       return_value={"status": "NO TRADE"}):
+                result = multi_timeframe_analysis(
+                    symbol, candle_loader=loader,
+                    now=datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+                )
+            self.assertFalse(result["timeframe_errors"], (symbol, result["timeframe_errors"]))
+            self.assertEqual(set(result["timeframes"]), {"4h", "1h", "15m", "5m"})
+            self.assertEqual(result["candle_source"], "PUBLIC_REFERENCE")
+            self.assertEqual(result["decision"], "NO TRADE")
+            self.assertIn((symbol, "1h"), calls)
+            self.assertEqual(result["execution"], "read_only_analysis_no_orders")
+
 
 if __name__ == "__main__":
     unittest.main()

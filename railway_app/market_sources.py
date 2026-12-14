@@ -176,14 +176,22 @@ def btc_market_intelligence():
 def market_intelligence(symbol):
     if symbol == "BTCUSD":
         return btc_market_intelligence()
-    reference_symbols = {"XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X", "GBPJPY": "GBPJPY=X"}
+    reference_symbols = {"XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X", "GBPUSD": "GBPUSD=X", "GBPJPY": "GBPJPY=X"}
+    if symbol == "XAUUSDT":
+        return {
+            "symbol": symbol,
+            "status": "public_futures_reference",
+            "available_reference": "Binance USD-M TradFi perpetual continuous-kline reference",
+            "execution": "read_only_analysis_no_orders",
+            "warning": "This is a Binance futures reference, not spot gold or an Exness CFD quote. Contract basis, trading hours, fees and liquidity may differ."
+        }
     if symbol in reference_symbols:
         return {
             "symbol": symbol,
             "status": "limited_free_sources",
             "available_reference": "Yahoo Finance " + reference_symbols[symbol] + " chart reference",
-            "broker_reference": "Exness read-only quote and exact instrument conditions are checked separately.",
+            "broker_reference": "Not accessed. This public reference is not a broker quote or contract specification.",
             "execution": "read_only_analysis_no_orders",
             "warning": "Yahoo is a public reference, not an Exness executable CFD quote. FX/gold spread, contract size, financing, currency conversion and market sessions can differ."
         }
-    raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
+    raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD or GBPJPY.")

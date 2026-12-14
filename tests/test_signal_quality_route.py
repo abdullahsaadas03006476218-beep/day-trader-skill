@@ -77,6 +77,15 @@ class SignalQualityRouteTests(unittest.TestCase):
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
 
+    
+    def test_status_lists_all_six_core_markets_and_public_only_route(self):
+        result = json.loads(urlopen(self.base_url + "/status", timeout=3).read().decode())
+        adapters = result["market_adapters"]
+        for symbol in ("XAUUSDT", "XAUUSD", "BTCUSD", "EURUSD", "GBPUSD", "USDJPY"):
+            self.assertIn(symbol, adapters)
+        self.assertIn("public-only", result["analysis_endpoints"]["/signal-quality"])
+        self.assertEqual(result["trade_execution"], "disabled")
+
 
 if __name__ == "__main__":
     unittest.main()

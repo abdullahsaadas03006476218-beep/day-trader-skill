@@ -128,8 +128,8 @@ def _load_timeframe_candles(symbol, interval, loader):
 def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     """Build 4h/1h/15m/5m context and always fail closed on missing evidence."""
     symbol = str(symbol or "").strip().upper()
-    if symbol not in ("BTCUSD", "ETHUSD", "XAUUSD", "EURUSD", "USDJPY", "GBPJPY"):
-        raise ValueError("Use BTCUSD, ETHUSD, XAUUSD, EURUSD, USDJPY or GBPJPY.")
+    if symbol not in ("BTCUSD", "ETHUSD", "XAUUSD", "XAUUSDT", "EURUSD", "USDJPY", "GBPUSD", "GBPJPY"):
+        raise ValueError("Use BTCUSD, ETHUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD or GBPJPY.")
     loader = candle_loader or fetch_candles
     now = now or datetime.now(timezone.utc)
     frames, providers, errors = {}, {}, {}
