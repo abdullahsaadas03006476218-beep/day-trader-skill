@@ -170,52 +170,23 @@ class Handler(BaseHTTPRequestHandler):
             page = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Myfxbook read-only connection test</title>
-<style>body{font:16px system-ui;max-width:560px;margin:40px auto;padding:0 18px;color:#18212b}input,button{font:inherit;padding:12px;width:100%;box-sizing:border-box;margin:8px 0}button{cursor:pointer}button:disabled{opacity:.55}pre{white-space:pre-wrap;background:#f3f5f7;padding:14px;border-radius:8px;min-height:3em}</style></head>
-<body><h2>Myfxbook connection test</h2><p>Enter your Railway COPYTRADE_WEBHOOK_TOKEN. It is sent only in an Authorization header to this same service. It is not saved in the URL or browser storage.</p>
-<label for="token">Private webhook token</label><input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
-<button id="run" type="button" onclick="runMyfxbookTest()">Test read-only Myfxbook login</button><pre id="result" role="status" aria-live="polite">Ready. Enter the private token and tap the button.</pre>
-<script>
-async function runMyfxbookTest(){
- const token=document.getElementById('token');
- const result=document.getElementById('result');
- const button=document.getElementById('run');
- const secret=token.value;
- if(!secret){result.textContent='TOKEN_REQUIRED — enter the private token first.';token.focus();return;}
- token.value='';
- button.disabled=true;
- result.textContent='Testing Myfxbook connection…';
- try{
-  const response=await fetch('/copytrade/myfxbook/snapshot',{method:'GET',headers:{'Authorization':'Bearer '+secret},cache:'no-store',credentials:'same-origin'});
-  const data=await response.json();
-  const nl=String.fromCharCode(10);
-  if(response.ok){
-   result.textContent='LOGIN_SUCCESS'+nl+'Status: '+String(data.status||'CONNECTED_READ_ONLY')+nl+
-    'Your accounts returned: '+(Array.isArray(data.own_accounts)?data.own_accounts.length:0)+nl+
-    'Watched-account summaries: '+(Array.isArray(data.watched_accounts)?data.watched_accounts.length:0)+nl+
-    'Independently verified third-party providers: '+(data.independently_verified_third_party_provider_count??0)+nl+
-    'Trading: disabled | Exness: not used';
-  }else{
-   result.textContent=(response.status===401?'TOKEN_REJECTED':(data.error||'CONNECTION_FAILED'))+nl+
-    'HTTP '+response.status+nl+'Trading: disabled | Exness: not used';
-  }
- }catch(_){
-  result.textContent='REQUEST_FAILED'+String.fromCharCode(10)+'Could not reach the service. Please retry once.';
- }finally{
-  button.disabled=false;
-  token.value='';
- }
-}
-</script></body></html>""".encode("utf-8")
+<style>body{font:16px system-ui;max-width:560px;margin:40px auto;padding:0 18px;color:#18212b}input,button{font:inherit;padding:12px;width:100%;box-sizing:border-box;margin:8px 0}button{cursor:pointer}</style></head>
+<body><h2>Myfxbook connection test</h2><p>Enter your Railway COPYTRADE_WEBHOOK_TOKEN. The form sends it in an HTTPS POST body to this same service. It is not placed in the URL or browser storage.</p>
+<form method="post" action="/copytrade/myfxbook/test" autocomplete="off">
+<label for="token">Private webhook token</label><input id="token" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+<button type="submit">Test read-only Myfxbook login</button>
+</form><p>Trading remains disabled. Exness is not used.</p></body></html>"""
+            body = page.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(page)))
+            self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
             self.end_headers()
-            self.wfile.write(page)
+            self.wfile.write(body)
             return
         if parsed.path == "/copytrade/myfxbook/snapshot":
             expected = os.environ.get("COPYTRADE_WEBHOOK_TOKEN", "")
@@ -1210,6 +1181,60 @@ async function runMyfxbookTest(){
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/copytrade/myfxbook/test":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 8192:
+                    raise ValueError("invalid_form_size")
+                form = parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True)
+                supplied_token = form.get("token", [""])[0]
+                expected_token = os.environ.get("COPYTRADE_WEBHOOK_TOKEN", "")
+                if not expected_token or not hmac.compare_digest(supplied_token, expected_token):
+                    status_code = 401 if expected_token else 503
+                    heading = "TOKEN_REJECTED" if expected_token else "WEBHOOK_NOT_CONFIGURED"
+                    detail = "The private webhook token was not accepted." if expected_token else "The webhook token is not configured on the service."
+                else:
+                    try:
+                        snapshot = myfxbook_client_from_env().snapshot()
+                        status_code = 200
+                        heading = "LOGIN_SUCCESS"
+                        detail = ("Read-only Myfxbook login succeeded. Own accounts returned: "
+                                  + str(len(snapshot.get("own_accounts", [])))
+                                  + ". Watched-account summaries: "
+                                  + str(len(snapshot.get("watched_accounts", [])))
+                                  + ". Third-party provider verification is not established.")
+                    except ValueError:
+                        status_code = 503
+                        heading = "NOT_CONFIGURED"
+                        detail = "Myfxbook credentials are not configured correctly."
+                    except Exception as exc:
+                        status_code = 503
+                        heading = "MYFXBOOK_UNAVAILABLE"
+                        detail = "Diagnostic: " + type(exc).__name__
+            except Exception:
+                status_code = 400
+                heading = "REQUEST_INVALID"
+                detail = "The diagnostic form could not be processed."
+            page = ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+                    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                    "<meta name='referrer' content='no-referrer'><title>Myfxbook test result</title>"
+                    "<style>body{font:16px system-ui;max-width:560px;margin:40px auto;padding:0 18px;color:#18212b}"
+                    "pre{white-space:pre-wrap;background:#f3f5f7;padding:14px;border-radius:8px}</style></head>"
+                    "<body><h2>Myfxbook connection test</h2><pre>" + heading + "\\n" + detail
+                    + "\\nTrading: disabled | Exness: not used</pre>"
+                    "<p><a href='/copytrade/myfxbook/test'>Return to diagnostic</a></p></body></html>")
+            body = page.encode("utf-8")
+            self.send_response(status_code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if parsed.path == "/unified-market-scan":
             expected = os.environ.get("UNIFIED_SCAN_INGEST_TOKEN", "")
             supplied = self.headers.get("X-Unified-Scan-Token", "")
