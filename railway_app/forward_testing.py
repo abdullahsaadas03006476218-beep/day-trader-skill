@@ -19,6 +19,7 @@ import threading
 _DEFAULT_STATE = "/data/forward-testing/state.json"
 _THREAD_LOCK = threading.RLock()
 HORIZON_BARS = 12
+DEFAULT_STRATEGY_VERSION = "AURIX_MTF_CANDIDATE_V1"
 
 
 def _state_path():
