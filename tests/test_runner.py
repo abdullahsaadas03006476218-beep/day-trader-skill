@@ -1,7 +1,7 @@
 """Tests for scheduled runner source-failure isolation."""
 import unittest
 
-from railway_app.runner import optional_source_unavailable, is_expected_orb_session_noop
+from railway_app.runner import optional_source_unavailable, is_expected_orb_session_noop, build_skill_health
 
 
 class OptionalSourceOutageTests(unittest.TestCase):
@@ -39,6 +39,42 @@ class OptionalSourceOutageTests(unittest.TestCase):
 
     def test_unrelated_sec_errors_remain_fatal(self):
         self.assertFalse(optional_source_unavailable("trader-analyst", "invalid SEC User-Agent"))
+
+
+class SkillHealthAuditTests(unittest.TestCase):
+
+    def setUp(self):
+        self.conditions = {
+            "has_watchlist": False, "has_entry": False, "has_plan": False,
+            "has_config": False, "has_orders": False, "alerts_enabled": False,
+            "analyst_configured": False,
+        }
+
+    def test_audit_reports_all_eleven_skills(self):
+        audit = build_skill_health([], self.conditions)
+        self.assertEqual(len(audit["skills"]), 11)
+        self.assertEqual(audit["execution"], "analysis_only_no_broker_orders")
+
+    def test_smoke_check_is_not_misreported_as_live_execution(self):
+        result = {"skill": "trader-risk", "command": ["check.py", "--help"],
+                  "status": "success", "finished_at": "2026-12-15T00:00:00Z"}
+        audit = build_skill_health([result], self.conditions)
+        risk = next(item for item in audit["skills"] if item["module"] == "trader-risk")
+        self.assertEqual(risk["runtime_status"], "waiting_for_input")
+        self.assertEqual(risk["smoke_status"], "success")
+
+    def test_live_no_signal_is_a_successful_runtime_state(self):
+        result = {"skill": "trader-entry", "command": ["entry.py", "watchlist"],
+                  "status": "no_signal", "finished_at": "2026-12-15T00:00:00Z"}
+        audit = build_skill_health([result], self.conditions)
+        entry = next(item for item in audit["skills"] if item["module"] == "trader-entry")
+        self.assertEqual(entry["runtime_status"], "running_no_signal")
+
+    def test_alerts_are_explicitly_waiting_for_rules(self):
+        audit = build_skill_health([], self.conditions)
+        alerts = next(item for item in audit["skills"] if item["module"] == "trader-alerts")
+        self.assertEqual(alerts["runtime_status"], "waiting_for_input")
+        self.assertIn("alert rules", alerts["reason"])
 
 
 if __name__ == "__main__":
