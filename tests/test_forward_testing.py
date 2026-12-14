@@ -1,0 +1,97 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from railway_app.forward_testing import (
+    record_prediction, evaluate_predictions, report, refresh_due,
+)
+
+
+class ForwardTestingLedgerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = patch.dict(os.environ, {"FORWARD_TEST_STATE_PATH": os.path.join(self.temp.name, "state.json")})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
+    def stamp(self, minutes):
+        return (datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc) + timedelta(minutes=minutes)).isoformat()
+
+    def levels(self, side="BUY"):
+        if side == "BUY":
+            return {"entry_reference": 100, "stop_loss_reference": 98, "take_profit_reference": 103, "as_of": self.stamp(0)}
+        return {"entry_reference": 100, "stop_loss_reference": 102, "take_profit_reference": 97, "as_of": self.stamp(0)}
+
+    def test_records_and_deduplicates_shadow_candidate(self):
+        args = dict(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                    as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]},
+                    evidence_score=70)
+        first = record_prediction(**args)
+        second = record_prediction(**args)
+        self.assertTrue(first["recorded"])
+        self.assertTrue(second["duplicate"])
+        self.assertEqual(report()["total_predictions"], 1)
+        self.assertEqual(report()["open"], 1)
+
+    def test_stop_and_target_same_bar_assumes_stop(self):
+        record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                          as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]})
+        result = evaluate_predictions("BTCUSD", [{
+            "time": self.stamp(5), "open": 100, "high": 104, "low": 97, "close": 101
+        }])
+        self.assertEqual(result["updated"], 1)
+        state = report()
+        self.assertEqual(state["closed"], 1)
+        self.assertEqual(state["losses"], 1)
+        self.assertEqual(state["expectancy_r"], -1.0)
+
+    def test_target_closes_buy_prediction_at_one_point_five_r(self):
+        record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                          as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]})
+        evaluate_predictions("BTCUSD", [{
+            "time": self.stamp(5), "open": 100, "high": 103, "low": 99, "close": 102
+        }])
+        state = report()
+        self.assertEqual(state["wins"], 1)
+        self.assertEqual(state["expectancy_r"], 1.5)
+        self.assertEqual(state["profit_factor_r"], "infinite")
+
+    def test_time_exit_occurs_only_after_full_horizon(self):
+        record_prediction(symbol="ETHUSD", candidate_signal="SELL", levels=self.levels("SELL"),
+                          as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]},
+                          horizon_bars=2)
+        first = evaluate_predictions("ETHUSD", [
+            {"time": self.stamp(5), "open": 100, "high": 101, "low": 99, "close": 99.5}
+        ])
+        self.assertEqual(first["updated"], 0)
+        second = evaluate_predictions("ETHUSD", [
+            {"time": self.stamp(5), "open": 100, "high": 101, "low": 99, "close": 99.5},
+            {"time": self.stamp(10), "open": 99.5, "high": 100, "low": 98, "close": 98.5},
+        ])
+        self.assertEqual(second["updated"], 1)
+        self.assertEqual(report()["closed"], 1)
+
+    def test_refresh_is_rate_limited(self):
+        first = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+        self.assertTrue(refresh_due(first, minimum_interval_seconds=600))
+        self.assertFalse(refresh_due(first + timedelta(minutes=5), minimum_interval_seconds=600))
+        self.assertTrue(refresh_due(first + timedelta(minutes=11), minimum_interval_seconds=600))
+
+    def test_rejects_naive_timestamp_and_invalid_levels(self):
+        with self.assertRaises(ValueError):
+            record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                              as_of="2026-12-14T00:00:00", source_provenance={})
+        with self.assertRaises(ValueError):
+            record_prediction(symbol="BTCUSD", candidate_signal="BUY",
+                              levels={"entry_reference": 100, "stop_loss_reference": 101,
+                                      "take_profit_reference": 103},
+                              as_of=self.stamp(0), source_provenance={})
+
+
+if __name__ == "__main__":
+    unittest.main()
