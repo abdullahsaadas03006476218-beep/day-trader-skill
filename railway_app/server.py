@@ -27,6 +27,7 @@ from railway_app.market_availability import classify_broker_availability
 from railway_app.walk_forward import run_walk_forward
 from railway_app.signal_quality import grade_signal_quality
 from railway_app.copytrade_intel import evaluate_copy_consensus
+from railway_app.myfxbook_readonly import client_from_env as myfxbook_client_from_env, configuration_status as myfxbook_configuration_status
 from railway_app.ctrader_oauth import (authorization_url as ctrader_authorization_url, issue_state as ctrader_issue_state, consume_state as ctrader_consume_state, exchange_code as ctrader_exchange_code, save_tokens as ctrader_save_tokens, token_status as ctrader_token_status)
 from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_allowlist
 from railway_app.forward_testing import (record_prediction, evaluate_predictions, report as forward_test_report, refresh_due as forward_refresh_due)
@@ -162,6 +163,30 @@ class Handler(BaseHTTPRequestHandler):
                 "exness_order_access": "none"
             })
             return
+        if parsed.path == "/copytrade/myfxbook/status":
+            self.respond(200, myfxbook_configuration_status())
+            return
+        if parsed.path == "/copytrade/myfxbook/snapshot":
+            expected = os.environ.get("COPYTRADE_WEBHOOK_TOKEN", "")
+            supplied = self.headers.get("Authorization", "")
+            if not expected or not hmac.compare_digest(supplied, "Bearer " + expected):
+                self.respond(401 if expected else 503, {
+                    "error": "authentication_required" if expected else "webhook_not_configured",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "exness_access": "not_used",
+                })
+                return
+            try:
+                self.respond(200, myfxbook_client_from_env().snapshot())
+            except ValueError as exc:
+                self.respond(503, {"status": "NOT_CONFIGURED", "error": str(exc)[:160],
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "exness_access": "not_used", "credentials_exposed": False})
+            except Exception:
+                self.respond(503, {"status": "MYFXBOOK_UNAVAILABLE",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "exness_access": "not_used", "credentials_exposed": False})
+            return
         if parsed.path == "/copytrade/ctrader/connect":
             client_id = os.environ.get("CTRADER_CLIENT_ID", "").strip()
             redirect_uri = os.environ.get("CTRADER_REDIRECT_URI", "").strip()
@@ -231,7 +256,10 @@ class Handler(BaseHTTPRequestHandler):
                 "fresh_signal_consensus": "blocked_until_trusted_adapter_attestation",
                 "independent_source_verification": "required",
                 "ingestion": "authenticated JSON webhook; sender authentication does not verify provider identity or performance",
-                "native_platform_connectors": [],
+                "native_platform_connectors": ["Myfxbook read-only personal-account API"],
+                "myfxbook_status": "/copytrade/myfxbook/status",
+                "myfxbook_snapshot": "/copytrade/myfxbook/snapshot (authenticated; read-only)",
+                "myfxbook_third_party_provider_verification": "NOT_AVAILABLE_FROM_PERSONAL_API_ALONE",
                 "ctrader_oauth_onboarding": "/copytrade/ctrader/connect",
                 "ctrader_oauth_status": "/copytrade/ctrader/status",
                 "ctrader_oauth_scope": "accounts_only",

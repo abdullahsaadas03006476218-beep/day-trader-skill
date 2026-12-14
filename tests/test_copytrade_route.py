@@ -44,7 +44,7 @@ class CopyTradeRouteTests(unittest.TestCase):
     def test_status_is_signal_only_and_has_no_live_connectors(self):
         result = json.loads(urlopen(self.base_url + "/copytrade/status", timeout=3).read().decode())
         self.assertEqual(result["status"], "signal_only")
-        self.assertEqual(result["native_platform_connectors"], [])
+        self.assertEqual(result["native_platform_connectors"], ["Myfxbook read-only personal-account API"])
         self.assertEqual(result["provider_verification"]["status"], "NO_INDEPENDENTLY_VERIFIED_PROVIDERS")
         self.assertFalse(result["provider_verification"]["native_platform_adapters_connected"])
         self.assertEqual(result["trade_execution"], "disabled")
