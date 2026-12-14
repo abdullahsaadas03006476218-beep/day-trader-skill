@@ -39,7 +39,7 @@ class AurixRsiVariantResearchTests(unittest.TestCase):
         for i in range(21):
             close = 98.5 if i < 20 else 98.0
             rows15.append({"close": close, "high": 100.0 if i == 20 else close + .1})
-        rows5 = [{"low": 97.0}, {"low": 95.0}]
+        rows5 = [{"low": 97.0, "close": 97.5}, {"low": 95.0, "close": 96.0}]
         passed, reason = _pullback_bearish(snap, {"15m": rows15, "5m": rows5})
         self.assertTrue(passed, reason)
 
