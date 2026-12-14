@@ -59,6 +59,12 @@ def _write(path, state):
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
+        # Persist the rename itself across a host crash, not only file contents.
+        directory_fd = os.open(str(path.parent), os.O_RDONLY)
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
@@ -100,6 +106,12 @@ def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provena
         raise ValueError("horizon_bars must be an integer from 1 to 1000.")
     if not isinstance(source_provenance, dict):
         raise ValueError("source_provenance must be a structured object.")
+    if evidence_score is not None:
+        if (isinstance(evidence_score, bool) or
+                not isinstance(evidence_score, (int, float)) or
+                not math.isfinite(float(evidence_score)) or
+                not 0 <= float(evidence_score) <= 100):
+            raise ValueError("evidence_score must be finite evidence points from 0 to 100.")
     stamp = _stamp(as_of)
     risk = abs(entry - stop)
     identity = "|".join((symbol, side, stamp.isoformat(), format(entry, ".12g")))
