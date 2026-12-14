@@ -249,7 +249,7 @@ def report():
     }
 
 
-def refresh_due(now=None, minimum_interval_seconds=600):
+def refresh_due(now=None, minimum_interval_seconds=900):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("now must be timezone-aware.")

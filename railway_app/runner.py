@@ -232,6 +232,7 @@ def refresh_forward_testing(timeout=180):
                 "skill": "forward-testing", "status": status,
                 "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
                 "report": payload.get("report", {}),
+                "symbols": payload.get("symbols", []),
                 "source_errors": payload.get("source_errors", []),
                 "execution": "disabled",
             }
@@ -374,10 +375,17 @@ def main():
     counts = {}
     for r in results:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
+    forward_result = next((item for item in results if item.get("skill") == "forward-testing"), None)
     summary = {
         "as_of": datetime.now(timezone.utc).isoformat(),
         "runs": len(results),
         "status_counts": counts,
+        "forward_testing": ({
+            "status": forward_result.get("status"),
+            "report": forward_result.get("report", {}),
+            "symbols": forward_result.get("symbols", []),
+            "source_errors": forward_result.get("source_errors", []),
+        } if forward_result else {"status": "not_run"}),
         "execution": "disabled_no_broker_orders"
     }
     print(json.dumps(summary), flush=True)
