@@ -115,11 +115,33 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         self.assertIn("granularity=86400", fetch.call_args.args[0])
 
     @patch("railway_app.free_crypto_history._get_json")
-    def test_four_hour_history_does_not_call_unsupported_coinbase_interval(self, fetch):
-        fetch.side_effect = self.fake_get
-        fetch_crypto_history("BTCUSD", "4h", 70, self.now)
-        self.assertFalse(any("api.exchange.coinbase.com" in call.args[0]
-                             for call in fetch.call_args_list))
+    def test_four_hour_history_aggregates_hourly_cross_venue_bars(self, fetch):
+        hourly_times = [
+            int(self.now.timestamp()) - 3600 * (300 - index)
+            for index in range(300)
+        ]
+        def fake_hourly(url):
+            if "api.binance.com" in url:
+                return [[stamp * 1000, "99", "101", "98", "100", "10"]
+                        for stamp in hourly_times]
+            if "api.exchange.coinbase.com" in url:
+                return [[stamp, "98", "101", "99", "100.02", "5"]
+                        for stamp in reversed(hourly_times)]
+            if "api.kraken.com" in url:
+                rows = [[stamp, "99", "101", "98", "99.99", "3", "100", 5]
+                        for stamp in hourly_times]
+                return {"error": [], "result": {"XXBTZUSD": rows, "last": 123}}
+            raise AssertionError(url)
+        fetch.side_effect = fake_hourly
+        result = fetch_crypto_history("BTCUSD", "4h", 200, self.now)
+        self.assertEqual(result["data_quality"], "PASS")
+        self.assertEqual(result["interval"], "4h")
+        self.assertGreaterEqual(result["common_closed_bars"], 60)
+        self.assertTrue(result["continuity_pass"])
+        self.assertEqual(result["candles"][-1]["source_count"], 3)
+        self.assertTrue(any("api.exchange.coinbase.com" in call.args[0]
+                            for call in fetch.call_args_list))
+        self.assertFalse(result["orders_placed"])
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
