@@ -90,6 +90,14 @@ class ForwardTestingLedgerTests(unittest.TestCase):
             record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
                               as_of=self.stamp(0), source_provenance=[])
 
+    def test_evidence_score_must_be_finite_bounded_points(self):
+        for invalid in (True, float("nan"), float("inf"), -1, 101, "70"):
+            with self.subTest(value=invalid):
+                with self.assertRaisesRegex(ValueError, "evidence_score"):
+                    record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                                      as_of=self.stamp(0), source_provenance={},
+                                      evidence_score=invalid)
+
     def test_rejects_gapped_evaluation_candles(self):
         record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
                           as_of=self.stamp(0), source_provenance={})
