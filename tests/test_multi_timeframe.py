@@ -88,7 +88,7 @@ class MultiTimeframeTests(unittest.TestCase):
 
     def test_unknown_symbol_rejected(self):
         with self.assertRaises(ValueError):
-            multi_timeframe_analysis("ETHUSD", self.loader, self.now)
+            multi_timeframe_analysis("XAGUSD", self.loader, self.now)
 
     def test_stale_candle_rejected(self):
         rows = self.candles(300)
