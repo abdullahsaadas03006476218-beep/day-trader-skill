@@ -32,7 +32,7 @@ class AurixRsiVariantResearchTests(unittest.TestCase):
         snap = {
             "1h": {"close": 95, "ema20": 96, "ema50": 98, "rsi14": 45},
             "4h": {"close": 97, "ema20": 97, "ema50": 99, "rsi14": 48},
-            "15m": {"close": 98, "ema20": 99, "ema50": 97, "rsi14": 50},
+            "15m": {"close": 98, "ema20": 98.5, "ema50": 97, "rsi14": 50},
             "5m": {"close": 96, "ema20": 97, "ema50": 98, "rsi14": 45},
         }
         rows15 = []
