@@ -187,6 +187,20 @@ def evaluate_predictions(symbol, candles):
             side = prediction["side"]
             stop, target = prediction["stop_reference"], prediction["target_reference"]
             horizon = prediction["horizon_bars"]
+            # The signal is timestamped at the prior bar close; the research
+            # entry is the next bar's actual open, not the prior close.
+            actual_entry = future[0]["open"]
+            entry_is_valid = (stop < actual_entry < target) if side == "BUY" else (target < actual_entry < stop)
+            if not entry_is_valid:
+                prediction.update({
+                    "status": "INVALIDATED",
+                    "invalidation_reason": "NEXT_BAR_OPEN_GAPPED_OUTSIDE_ENTRY_LEVELS",
+                    "actual_entry_reference": round(actual_entry, 12),
+                    "invalidated_at": future[0]["time"].isoformat(),
+                })
+                updated += 1
+                continue
+            actual_risk = abs(actual_entry - stop)
             outcome = None
             for index, bar in enumerate(future[:horizon], start=1):
                 if side == "BUY":
@@ -219,9 +233,11 @@ def evaluate_predictions(symbol, candles):
                 continue
             exit_price, reason, exit_time, bars_held = outcome
             direction = 1.0 if side == "BUY" else -1.0
-            pnl_r = direction * (exit_price - prediction["entry_reference"]) / prediction["risk_distance"]
+            pnl_r = direction * (exit_price - actual_entry) / actual_risk
             prediction.update({
                 "status": "CLOSED", "outcome": reason,
+                "actual_entry_reference": round(actual_entry, 12),
+                "actual_risk_distance": round(actual_risk, 12),
                 "exit_time": exit_time.isoformat(), "exit_reference": round(exit_price, 12),
                 "bars_held": bars_held, "r_multiple": round(pnl_r, 8),
                 "positive_outcome": pnl_r > 0,
@@ -251,6 +267,7 @@ def report():
         state = _read(path)
     predictions = state["predictions"]
     closed = [item for item in predictions if item.get("status") == "CLOSED"]
+    invalidated = [item for item in predictions if item.get("status") == "INVALIDATED"]
     wins = [item for item in closed if item.get("r_multiple", 0) > 0]
     losses = [item for item in closed if item.get("r_multiple", 0) < 0]
     total_r = sum(item.get("r_multiple", 0) for item in closed)
@@ -262,6 +279,7 @@ def report():
         positive = sum(1 for item in rows if item.get("r_multiple", 0) > 0)
         by_symbol[symbol] = {
             "closed": len(rows), "open": sum(1 for item in predictions if item.get("symbol") == symbol and item.get("status") == "OPEN"),
+            "invalidated": sum(1 for item in predictions if item.get("symbol") == symbol and item.get("status") == "INVALIDATED"),
             "win_rate_pct": round(100*positive/len(rows), 2) if rows else None,
             "expectancy_r": round(sum(item.get("r_multiple", 0) for item in rows)/len(rows), 6) if rows else None,
         }
@@ -269,7 +287,7 @@ def report():
         "status": "FORWARD_TESTING_ACTIVE" if predictions else "AWAITING_FIRST_QUALIFIED_CANDIDATE",
         "as_of": datetime.now(timezone.utc).isoformat(),
         "total_predictions": len(predictions), "open": sum(1 for item in predictions if item.get("status") == "OPEN"),
-        "closed": len(closed), "wins": len(wins), "losses": len(losses),
+        "closed": len(closed), "invalidated": len(invalidated), "wins": len(wins), "losses": len(losses),
         "win_rate_pct": round(100*len(wins)/len(closed), 2) if closed else None,
         "win_rate_95_ci_pct": _wilson(len(wins), len(closed)),
         "expectancy_r": round(total_r/len(closed), 6) if closed else None,
@@ -277,7 +295,7 @@ def report():
         "sample_size_warning": "Fewer than 30 closed observations; descriptive results only." if len(closed) < 30 else None,
         "by_symbol": by_symbol,
         "methodology": {
-            "entry": "5m latest closed public-reference composite close; timestamp denotes bar close and outcomes begin at the next bar open",
+            "entry": "candidate levels are anchored to the prior 5m close; shadow entry uses the next 5m bar open, and opens outside stop/target bounds are invalidated rather than scored as trades",
             "horizon_bars": HORIZON_BARS, "stop_target": "candidate reference levels as recorded",
             "same_bar_stop_and_target": "STOP_FIRST conservative assumption",
             "costs": "Not included: public spot OHLC cannot model broker CFD spread, commission, financing or slippage.",
