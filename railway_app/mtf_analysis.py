@@ -128,8 +128,13 @@ def _load_timeframe_candles(symbol, interval, loader):
 def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     """Build 4h/1h/15m/5m context and always fail closed on missing evidence."""
     symbol = str(symbol or "").strip().upper()
-    if symbol not in ("BTCUSD", "ETHUSD", "XAUUSD", "XAUUSDT", "EURUSD", "USDJPY", "GBPUSD", "GBPJPY"):
-        raise ValueError("Use BTCUSD, ETHUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD or GBPJPY.")
+    supported_symbols = (
+        "BTCUSD", "ETHUSD", "XAUUSD", "XAUUSDT", "EURUSD", "USDJPY",
+        "GBPUSD", "GBPJPY", "WTI", "BRENT", "NATGAS", "HEATINGOIL",
+        "GASOLINE", "SPX", "NDX", "DJI", "RUT", "DXY",
+    )
+    if symbol not in supported_symbols:
+        raise ValueError("Unsupported symbol. Supported research references: " + ", ".join(supported_symbols) + ".")
     loader = candle_loader or fetch_candles
     now = now or datetime.now(timezone.utc)
     frames, providers, errors = {}, {}, {}
