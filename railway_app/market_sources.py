@@ -196,11 +196,11 @@ def market_intelligence(symbol):
         energy_or_index = symbol in {"WTI", "BRENT", "NATGAS", "HEATINGOIL", "GASOLINE", "SPX", "NDX", "DJI", "RUT", "DXY"}
         return {
             "symbol": symbol,
-            "status": "public_reference_mapping_not_feed_verified",
+            "status": ("public_reference_mapping_not_feed_verified" if energy_or_index else "limited_free_sources"),
             "available_reference": "Yahoo Finance " + reference_symbols[symbol] + " chart reference",
             "instrument_type": ("energy front-month futures or cash-index reference" if energy_or_index else "FX/gold reference"),
             "broker_reference": "Not accessed. This public reference is not a broker quote or contract specification.",
             "execution": "read_only_analysis_no_orders",
             "warning": ("Yahoo energy/index data may be delayed or session-limited; futures rolls, cash-index methodology, contract multipliers, basis and CFD pricing differ. " if energy_or_index else "Yahoo is a public reference, not an Exness executable CFD quote. FX/gold spread, contract size, financing, currency conversion and market sessions can differ. ") + "No broker account or wallet is accessed."
         }
-    raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD or GBPJPY.")
+    raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD, GBPJPY, WTI, BRENT, NATGAS, HEATINGOIL, GASOLINE, SPX, NDX, DJI, RUT or DXY.")
