@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/aurix-live-rsi-research.yml"
+      - "railway_app/aurix_rsi_variant_research.py"
+      - "railway_app/aurix_replay.py"
+      - "railway_app/mtf_analysis.py"
+      - "railway_app/analysis.py"
+      - "tests/test_aurix_rsi_variant_research.py"
   workflow_dispatch:
 concurrency:
   group: aurix-live-rsi-research-main
