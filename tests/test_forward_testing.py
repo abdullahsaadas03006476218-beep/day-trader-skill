@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from railway_app.forward_testing import (
-    record_prediction, evaluate_predictions, report, refresh_due,
+    record_prediction, evaluate_predictions, report, refresh_due, refresh_failed,
 )
 
 
@@ -95,6 +95,14 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         self.assertTrue(refresh_due(first, minimum_interval_seconds=900))
         self.assertFalse(refresh_due(first + timedelta(minutes=10), minimum_interval_seconds=900))
         self.assertTrue(refresh_due(first + timedelta(minutes=16), minimum_interval_seconds=900))
+
+    def test_total_refresh_failure_allows_bounded_retry_without_clearing_ledger(self):
+        first = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+        self.assertTrue(refresh_due(first, minimum_interval_seconds=900))
+        result = refresh_failed(first + timedelta(seconds=30), retry_after_seconds=60)
+        self.assertTrue(result["ledger_preserved"])
+        self.assertFalse(refresh_due(first + timedelta(seconds=89), minimum_interval_seconds=900))
+        self.assertTrue(refresh_due(first + timedelta(seconds=90), minimum_interval_seconds=900))
 
     def test_rejects_invalid_horizon_and_provenance(self):
         with self.assertRaisesRegex(ValueError, "horizon_bars"):
