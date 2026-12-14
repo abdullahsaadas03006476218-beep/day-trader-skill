@@ -79,8 +79,8 @@ class ForwardTestingLedgerTests(unittest.TestCase):
     def test_refresh_is_rate_limited(self):
         first = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
         self.assertTrue(refresh_due(first, minimum_interval_seconds=900))
-        self.assertFalse(refresh_due(first + timedelta(minutes=10), minimum_interval_seconds=600))
-        self.assertTrue(refresh_due(first + timedelta(minutes=16), minimum_interval_seconds=600))
+        self.assertFalse(refresh_due(first + timedelta(minutes=10), minimum_interval_seconds=900))
+        self.assertTrue(refresh_due(first + timedelta(minutes=16), minimum_interval_seconds=900))
 
     def test_rejects_naive_timestamp_and_invalid_levels(self):
         with self.assertRaises(ValueError):
