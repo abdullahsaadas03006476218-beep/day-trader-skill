@@ -1101,8 +1101,12 @@ class Handler(BaseHTTPRequestHandler):
                             "outcomes_updated": evaluated["updated"],
                             "source_count": history_5m.get("source_count"),
                             "timeframe_errors": analysis.get("timeframe_errors", {}),
+                            "timeframe_observations": analysis.get("timeframes", {}),
                             "alignment": analysis.get("alignment", {}),
                             "providers": analysis.get("providers", {}),
+                            "evidence_score": graded.get("evidence_score"),
+                            "evidence": graded.get("evidence", []),
+                            "reasons": graded.get("reasons", []),
                         })
                     except Exception as exc:
                         errors.append({"symbol": symbol, "status": "unavailable", "reason": str(exc)[:180]})
