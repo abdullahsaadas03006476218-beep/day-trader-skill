@@ -27,4 +27,4 @@ jobs:
         run: |
           test -f railway_app/dashboard.html
           grep -q "/full-system-scan" railway_app/dashboard.html
-          grep -q "DISABLED" railway_app/dashboard.html
+          grep -q "Manual trade decisions only" railway_app/dashboard.html
