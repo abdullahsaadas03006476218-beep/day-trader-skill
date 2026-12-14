@@ -9,8 +9,8 @@ import math
 REQUIRED_FRAMES = ("4h", "1h", "15m", "5m")
 # A closed candle can age by one interval before its successor closes.
 # Allow one additional interval for transport/refresh jitter, not three.
-MAX_CANDLE_AGE_SECONDS = {"4h": 4 * 60 * 60 * 2, "1h": 60 * 60 * 2,
-                          "15m": 15 * 60 * 2, "5m": 5 * 60 * 2}
+MAX_CANDLE_AGE_SECONDS = {"4h": 4 * 60 * 60 + 60, "1h": 60 * 60 + 60,
+                          "15m": 15 * 60 + 60, "5m": 5 * 60 + 60}
 
 
 def _parse_time(value):
