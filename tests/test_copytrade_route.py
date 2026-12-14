@@ -71,6 +71,8 @@ class CopyTradeRouteTests(unittest.TestCase):
         self.assertIsNone(result["candidate_direction"])
         self.assertEqual(result["copy_signal_status"], "UNVERIFIED_WAIT")
         self.assertEqual(result["independently_verified_provider_count"], 0)
+        self.assertEqual(result["provider_verification"]["status"], "NO_INDEPENDENTLY_VERIFIED_PROVIDERS")
+        self.assertFalse(result["provider_verification"]["native_platform_adapters_connected"])
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
         self.assertEqual(result["exness_access"], "not_used")
