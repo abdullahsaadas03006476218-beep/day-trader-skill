@@ -52,6 +52,29 @@ class AurixReplayTests(unittest.TestCase):
         self.assertTrue(all(trade["broker_quote_verified"] is False
                             for fold in result["folds"] for trade in fold["trades"]))
 
+    def test_fx_weekend_session_boundaries_use_new_york_dst(self):
+        from railway_app.aurix_replay import _fx_market_open
+        cases = [
+            ("2026-01-09T21:59:00+00:00", True),
+            ("2026-01-09T22:00:00+00:00", False),
+            ("2026-01-11T21:59:00+00:00", False),
+            ("2026-01-11T22:00:00+00:00", True),
+            ("2026-07-10T20:59:00+00:00", True),
+            ("2026-07-10T21:00:00+00:00", False),
+            ("2026-07-12T20:59:00+00:00", False),
+            ("2026-07-12T21:00:00+00:00", True),
+            ("2026-07-13T12:00:00+00:00", True),
+        ]
+        for stamp, expected in cases:
+            with self.subTest(stamp=stamp):
+                self.assertEqual(_fx_market_open(datetime.fromisoformat(stamp)), expected)
+
+    def test_crypto_is_not_subject_to_fx_weekend_session_filter(self):
+        from railway_app.aurix_replay import _is_fx_session_closed
+        saturday = datetime(2026, 7, 11, 12, 0, tzinfo=timezone.utc)
+        self.assertFalse(_is_fx_session_closed("BTCUSD", saturday))
+        self.assertTrue(_is_fx_session_closed("EURUSD", saturday))
+
     def test_missing_timeframe_fails_closed(self):
         now = datetime(2026, 12, 15, 0, 0, tzinfo=timezone.utc)
         frames = self.fixtures(now)

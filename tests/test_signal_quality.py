@@ -97,6 +97,16 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(result["reference_levels"]["stop_loss_reference"], 92.25)
         self.assertEqual(result["reference_levels"]["take_profit_reference"], 86.625)
 
+    def test_quality_failures_distinguish_ema_structure_and_rsi_band(self):
+        for frame in self.frames.values():
+            frame.update({"close": 104, "ema20": 108, "ema50": 105, "rsi14": 75})
+        result = grade_signal_quality(self.payload, self.now)
+        reasons = result["reasons"]
+        self.assertTrue(any("EMA structure failed" in item for item in reasons))
+        self.assertTrue(any("RSI above directional band" in item for item in reasons))
+        self.assertFalse(any("trend or RSI confirmation is weak/overextended" in item
+                             for item in reasons))
+
     def test_score_never_claims_probability(self):
         result = grade_signal_quality(self.payload, self.now,
                                       broker_quote_verified=True,

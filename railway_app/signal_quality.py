@@ -68,14 +68,23 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
             evidence.append("4h context is neutral; no higher-timeframe opposition.")
             continue
         if direction == "bullish":
-            valid = close > ema20 > ema50 and 50 <= rsi <= 70
+            ema_valid = close > ema20 > ema50
+            rsi_low, rsi_high = 50.0, 70.0
         else:
-            valid = close < ema20 < ema50 and 30 <= rsi <= 50
-        if valid:
+            ema_valid = close < ema20 < ema50
+            rsi_low, rsi_high = 30.0, 50.0
+        rsi_valid = rsi_low <= rsi <= rsi_high
+        if not ema_valid:
+            reasons.append(key + " EMA structure failed: expected close/EMA20/EMA50 ordering for " + direction + ".")
+        if rsi < rsi_low:
+            reasons.append(key + " RSI below directional band: " + str(round(rsi, 2)) +
+                           " is below " + str(int(rsi_low)) + " (weak/oversold).")
+        elif rsi > rsi_high:
+            reasons.append(key + " RSI above directional band: " + str(round(rsi, 2)) +
+                           " is above " + str(int(rsi_high)) + " (overextended).")
+        if ema_valid and rsi_valid:
             points += 10
-            evidence.append(key + " trend structure and RSI support the direction.")
-        else:
-            reasons.append(key + " trend or RSI confirmation is weak/overextended.")
+            evidence.append(key + " EMA structure and RSI support the direction.")
 
     if reasons:
         return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence)
