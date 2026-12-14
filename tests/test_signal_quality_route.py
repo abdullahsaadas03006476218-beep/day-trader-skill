@@ -60,11 +60,10 @@ class SignalQualityRouteTests(unittest.TestCase):
             "railway_app.server.ExnessReadOnlyClient.from_env",
             side_effect=AssertionError("Exness must not be accessed"),
         ):
-            with self.assertRaises(HTTPError) as caught:
-                urlopen(url, timeout=3)
-            result = json.loads(caught.exception.read().decode())
-            self.assertEqual(caught.exception.code, 503)
+            result = json.loads(urlopen(url, timeout=3).read().decode())
         self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["quality_status"], "INCOMPLETE_TIMEFRAMES")
+        self.assertTrue(result["timeframe_errors"])
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
 
