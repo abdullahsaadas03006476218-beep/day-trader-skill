@@ -26,6 +26,7 @@ from railway_app.fixed_signal_sensitivity import build_fixed_signal_cost_sensiti
 from railway_app.market_availability import classify_broker_availability
 from railway_app.walk_forward import run_walk_forward
 from railway_app.signal_quality import grade_signal_quality
+from railway_app.forex_intelligence import analyze_forex_opportunity
 from railway_app.copytrade_intel import evaluate_copy_consensus
 from railway_app.myfxbook_readonly import (client_from_env as myfxbook_client_from_env, configuration_status as myfxbook_configuration_status, MyfxbookAPIError)
 from railway_app.ctrader_oauth import (authorization_url as ctrader_authorization_url, issue_state as ctrader_issue_state, consume_state as ctrader_consume_state, exchange_code as ctrader_exchange_code, save_tokens as ctrader_save_tokens, token_status as ctrader_token_status)
@@ -721,6 +722,23 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     "symbol": symbol, "decision": "WAIT",
                     "trade_execution": "disabled", "orders_placed": False,
                     "broker_access": "not_used"})
+            return
+        if parsed.path == "/forex-intelligence":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["EURUSD"])[0].upper()
+            try:
+                result = analyze_forex_opportunity(symbol)
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {"status": "INVALID_INPUT", "symbol": symbol,
+                    "decision": "WAIT", "error": str(exc)[:180],
+                    "trade_execution": "disabled", "orders_placed": False})
+            except Exception:
+                self.respond(503, {"status": "REFERENCE_DATA_UNAVAILABLE",
+                    "symbol": symbol, "decision": "WAIT",
+                    "error": "Forex public-reference analysis unavailable or failed quality checks.",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "exness_access": "not_used"})
             return
         if parsed.path == "/signal-quality":
             q = parse_qs(parsed.query)
