@@ -61,7 +61,7 @@ Provider documentation is a starting point, not evidence that an account has acc
 Copy-trader data is optional corroboration, never an execution instruction. A provider must have authorized official data access and independently verifiable history. Screening should include at least 90 days and 100 closed trades as an initial floor, plus profit factor, drawdown, leverage, concentration, consistency, martingale/grid exposure, and strategy drift. Screenshots, marketing claims, leaderboards, and unauthenticated webhooks do not establish verified performance. Until the source is verified, it cannot contribute to consensus.
 
 ## Railway fit and rollout
-- The public crypto history and research-backtest additions are deployed on the existing analysis service. The scheduled runner and its configuration remain unchanged.
+- The public crypto history, research-backtest, and persistent shadow forward-testing additions are deployed on the analysis service. The scheduled runner now requests a bounded forward-test refresh every 15 minutes; the analysis service stores its own ledger on its existing data volume.
 - The existing 15-minute runner is suitable only for bounded, slower research refreshes; true streaming requires a separately reviewed worker/service design.
 - Keep the parked BTC scanner parked.
 - Add integrations behind explicit feature flags and read-only adapter interfaces. Missing credentials or entitlements must produce a clear DISABLED status, not a fallback to an unrelated broker.
@@ -76,7 +76,7 @@ Copy-trader data is optional corroboration, never an execution instruction. A pr
 - Provider adapters in this roadmap are candidates only. No provider API credentials have been added and no provider is represented as connected.
 - Runtime integration: /market-intelligence/coverage and /market-intelligence/quote are wired into the analysis API. Twelve Data and Finnhub quote adapters are read-only and activate only when their API keys are configured.
 - Provider keys are not configured by this code change. FRED, CFTC, CME, Databento and TradingView are listed as future adapters and are not represented as connected.
-- The runner schedule, variables, and service configuration remain unchanged. The analysis service has deployed the public crypto history and cost-aware research-backtest routes; deployment health checks returned HTTP 200.
+- The runner retains its existing 15-minute schedule and existing volume/configuration. It invokes only the public analysis service's forward-test refresh route; the analysis service persists shadow records on its own data volume. No runner or analysis-service credentials were added.
 
 
 ## Zero-cost public-source stage (deployed, analysis-only)
@@ -90,3 +90,13 @@ The `free_market_intelligence` module adds two explicit public-data paths:
 - `/market-intelligence/free-reference?symbol=USDJPY&asset_class=forex` uses ECB daily reference rates. It always returns `WAIT`; daily reference data is not intraday FX data.
 
 The free-source layer requires no API key and has no paid subscription. It does not claim free live coverage for equities, ETFs, futures, options, or commodities. Those classes remain explicitly unavailable through this adapter until a suitable public source is verified. Public exchange spot prices are not Exness CFD prices. The public-reference, historical-crypto, and free-crypto backtest paths are deployed. Provider availability is still evaluated per request; source failures, insufficient common bars, stale data, or excessive venue dispersion return WAIT/NO TRADE. The historical adapter is not yet a substitute for verified broker CFD prices or independently validated live trading performance.
+
+
+## Forward testing (shadow mode)
+
+- The POST `/forward-test/refresh` route is invoked by the existing scheduled runner every 15 minutes. It quality-gates Binance/Coinbase/Kraken public spot history for BTCUSD and ETHUSD, evaluates the four-timeframe candidate filters, records qualified BUY/SELL candidates as research observations, and updates unresolved outcomes.
+- The GET `/forward-test/report` route returns the persisted ledger summary: open/closed observations, win rate with a Wilson interval, expectancy and profit factor in R, plus per-symbol counts. The raw candidate records retain their source provenance and timestamps.
+- Each observation uses the 5-minute public-reference close, recorded stop/target levels, and a 12-bar maximum horizon. If a single OHLC bar touches both stop and target, the evaluator conservatively assumes the stop was hit first. It does not infer intrabar price order.
+- This is not a broker fill simulation. Public spot prices omit CFD basis, bid/ask spread, commission, financing, slippage and contract-specific sizing. The report therefore describes raw reference-price outcomes, not net tradable performance or predictive accuracy.
+- Candidate evidence points are not probabilities. No 100/100 score or calibrated confidence is claimed. A meaningful strategy assessment requires a sufficient live shadow sample, cost-adjusted broker-aligned data, regime coverage and out-of-sample validation.
+- The API service uses its existing `/data` persistent volume for the ledger; the runner's separate volume remains separate. No Exness or cTrader access is involved, and execution remains disabled.
