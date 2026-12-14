@@ -41,6 +41,20 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(result["candidate_signal"], "WAIT")
         self.assertIsNone(result["reference_levels"])
 
+    def test_timezone_naive_candle_timestamp_fails_closed(self):
+        self.frames["5m"]["as_of"] = "2026-12-13T11:55:00"
+        result = grade_signal_quality(self.payload, self.now)
+        self.assertEqual(result["quality_status"], "QUALITY_FILTER_FAILED")
+        self.assertTrue(any("timestamp" in reason for reason in result["reasons"]))
+        self.assertEqual(result["candidate_signal"], "WAIT")
+
+    def test_future_dated_candle_fails_closed(self):
+        self.frames["5m"]["as_of"] = (self.now + timedelta(minutes=5)).isoformat()
+        result = grade_signal_quality(self.payload, self.now)
+        self.assertEqual(result["quality_status"], "QUALITY_FILTER_FAILED")
+        self.assertTrue(any("future-dated" in reason for reason in result["reasons"]))
+        self.assertEqual(result["candidate_signal"], "WAIT")
+
     def test_bearish_structure_supported(self):
         stamp = (self.now - timedelta(minutes=5)).isoformat()
         for key in self.frames:
