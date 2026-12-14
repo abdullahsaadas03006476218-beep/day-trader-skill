@@ -7,7 +7,28 @@ import time
 from railway_app.risk_gate import broker_readiness_gate, configured_risk_cap_usd
 from datetime import datetime, timezone
 
-YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X", "GBPUSD": "GBPUSD=X", "GBPJPY": "GBPJPY=X"}
+# Public Yahoo symbols are reference instruments only; they are not broker CFDs.
+# Energy futures and cash-index references are deliberately kept distinct.
+YAHOO_SYMBOLS = {
+    "XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X",
+    "GBPUSD": "GBPUSD=X", "GBPJPY": "GBPJPY=X",
+    "WTI": "CL=F", "BRENT": "BZ=F", "NATGAS": "NG=F",
+    "HEATINGOIL": "HO=F", "GASOLINE": "RB=F",
+    "SPX": "^GSPC", "NDX": "^NDX", "DJI": "^DJI",
+    "RUT": "^RUT", "DXY": "DX-Y.NYB",
+}
+YAHOO_INSTRUMENT_TYPES = {
+    "WTI": "NYMEX WTI crude oil front-month futures reference",
+    "BRENT": "ICE Brent crude oil front-month futures reference",
+    "NATGAS": "NYMEX natural gas front-month futures reference",
+    "HEATINGOIL": "NYMEX heating oil front-month futures reference",
+    "GASOLINE": "NYMEX RBOB gasoline front-month futures reference",
+    "SPX": "S&P 500 cash index reference",
+    "NDX": "Nasdaq-100 cash index reference",
+    "DJI": "Dow Jones Industrial Average cash index reference",
+    "RUT": "Russell 2000 cash index reference",
+    "DXY": "US Dollar Index reference",
+}
 BINANCE_INTERVALS = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"}
 PUBLIC_FEED_WARNING = (
     "Public reference data is not an Exness quote. Bid/ask, spread, execution price, "
@@ -134,7 +155,7 @@ def analyze(symbol="XAUUSD", interval="15m"):
         "symbol": symbol, "interval": interval, "provider": provider,
         "instrument_type": ("BTCUSDT spot public reference" if is_btc else
                             "USDT-margined gold perpetual" if symbol == "XAUUSDT" else
-                            "spot gold USD reference"),
+                            YAHOO_INSTRUMENT_TYPES.get(symbol, "spot gold USD reference")),
         "as_of": candles[-1]["time"], "latest_close": round(last, 3),
         "ema20": round(e20, 3), "ema50": round(e50, 3),
         "rsi14": round(rsi, 2), "atr14": round(atr, 3),
@@ -151,5 +172,6 @@ def analyze(symbol="XAUUSD", interval="15m"):
                         "risk_sizing_permitted": False,
                         "note": "No order ticket is generated; broker contract value and all costs must be verified first."},
         "warning": PUBLIC_FEED_WARNING if is_btc else
-            "Yahoo FX/gold reference candles are not Exness executable quotes; weekend closures, spreads, financing, contract sizes and currency conversion can differ. " + PUBLIC_FEED_WARNING
+            ("Yahoo energy/index data is a public futures or cash-index reference, not an Exness CFD quote. Front-month rolls, exchange sessions, contract multipliers, basis, spreads and financing can differ. " if symbol in YAHOO_INSTRUMENT_TYPES else
+             "Yahoo FX/gold reference candles are not Exness executable quotes; weekend closures, spreads, financing, contract sizes and currency conversion can differ. ") + PUBLIC_FEED_WARNING
     }
