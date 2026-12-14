@@ -52,3 +52,27 @@ jobs:
             fi
           done
           test "$failed" -eq 0
+
+  provider-diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe public candle providers without broker access
+        shell: bash
+        run: |
+          set -euo pipefail
+          urls=(
+            'https://fapi.binance.com/fapi/v1/continuousKlines?pair=XAUUSDT&contractType=TRADIFI_PERPETUAL&interval=5m&limit=3'
+            'https://query1.finance.yahoo.com/v8/finance/chart/XAUUSD=X?interval=5m&range=5d'
+            'https://query2.finance.yahoo.com/v8/finance/chart/XAUUSD=X?interval=5m&range=5d'
+            'https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=5m&range=5d'
+            'https://query2.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=5m&range=5d'
+            'https://biquote.io/api/XAUUSD/ohlc?interval=5m&limit=5'
+            'https://biquote.io/api/USDJPY/ohlc?interval=5m&limit=5'
+          )
+          for url in "${urls[@]}"; do
+            file="$(mktemp)"
+            status="$(curl --silent --show-error --max-time 20 --output "$file" --write-out '%{http_code}' "$url" || true)"
+            echo "URL=$url HTTP_STATUS=$status"
+            head -c 700 "$file" || true
+            echo
+          done
