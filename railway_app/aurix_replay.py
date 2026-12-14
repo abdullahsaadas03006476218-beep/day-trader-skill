@@ -183,7 +183,7 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
             "costs_included": False, "broker_quote_verified": False,
         })
         next_signal_index = exit_index + 1
-    return trades, counts
+    return trades, counts, diagnostics
 
 
 def run_aurix_replay(candles_by_timeframe, *, symbol, as_of=None, folds=4,
@@ -217,8 +217,8 @@ def run_aurix_replay(candles_by_timeframe, *, symbol, as_of=None, folds=4,
     fold_results, all_trades = [], []
     for index in range(folds):
         start, end = boundaries[index], boundaries[index + 1]
-        trades, counts = _simulate_fold(frames, five_minute, start, end,
-                                        symbol=symbol, max_hold_bars=max_hold_bars)
+        trades, counts, diagnostics = _simulate_fold(frames, five_minute, start, end,
+                                                     symbol=symbol, max_hold_bars=max_hold_bars)
         all_trades.extend(trades)
         fold_results.append({
             "fold": index + 1, "training_history_bars_available": start,
