@@ -79,3 +79,16 @@ class SkillHealthAuditTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ContinuousWorkerTests(unittest.TestCase):
+
+    def test_worker_waits_only_for_remaining_cycle_interval(self):
+        from railway_app.worker import next_delay
+        self.assertEqual(next_delay(900, 12.5), 887.5)
+
+    def test_worker_never_overlaps_a_slow_cycle(self):
+        from railway_app.worker import next_delay
+        self.assertEqual(next_delay(900, 950), 0.0)
+
+
