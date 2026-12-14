@@ -245,6 +245,22 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch_crypto_history("BTCUSD", "5m", 70, datetime(2026, 12, 14))
 
+    @patch("railway_app.free_crypto_history._get_json")
+    def test_okx_adapter_accepts_only_confirmed_aligned_spot_candles(self, fetch):
+        from railway_app.free_crypto_history import _fetch_okx
+        fetch.return_value = {
+            "code": "0",
+            "data": [
+                [str(self.times[-1] * 1000), "99", "101", "98", "100", "10", "1000", "1000", "1"],
+                [str((self.times[-1] - 300) * 1000), "99", "101", "98", "100", "10", "1000", "1000", "0"],
+            ],
+        }
+        result = _fetch_okx("BTCUSD", "5m", 70)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[self.times[-1]]["close"], 100.0)
+        self.assertIn("instId=BTC-USDT", fetch.call_args.args[0])
+        self.assertIn("bar=5m", fetch.call_args.args[0])
+
 
 if __name__ == "__main__":
     unittest.main()
