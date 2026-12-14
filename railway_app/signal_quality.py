@@ -29,14 +29,20 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
     if not isinstance(frames, dict) or any(key not in frames for key in REQUIRED_FRAMES):
         return _wait("INCOMPLETE_TIMEFRAMES", ["All four closed timeframes are required."], 0)
 
-    biases = [frames[key].get("bias") for key in REQUIRED_FRAMES]
-    if biases[0] not in ("bullish", "bearish") or len(set(biases)) != 1:
-        return _wait("TIMEFRAME_CONFLICT", ["4h, 1h, 15m and 5m must agree directionally."], 0)
+    biases = {key: frames[key].get("bias") for key in REQUIRED_FRAMES}
+    direction = biases["1h"]
+    if direction not in ("bullish", "bearish"):
+        return _wait("TIMEFRAME_CONFLICT", ["1h must establish a bullish or bearish direction."], 0)
+    if biases["4h"] not in (direction, "neutral"):
+        return _wait("TIMEFRAME_CONFLICT", ["4h context opposes the 1h direction."], 0)
+    if biases["15m"] != direction:
+        return _wait("SETUP_NOT_CONFIRMED", ["15m has not confirmed the 1h directional setup."], 0)
+    if biases["5m"] != direction:
+        return _wait("ENTRY_NOT_CONFIRMED", ["5m has not confirmed entry timing."], 0)
 
-    direction = biases[0]
-    points = 0
-    evidence.append("All four timeframes agree: " + direction + ".")
-    points += 30
+    points = 30
+    evidence.append("1h establishes " + direction + " direction; 4h is " + biases["4h"] + ".")
+    evidence.append("15m setup and 5m entry timing confirm the direction.")
 
     for key in REQUIRED_FRAMES:
         frame = frames[key]
@@ -54,6 +60,12 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
                 raise ValueError()
         except (KeyError, TypeError, ValueError):
             reasons.append(key + " indicator values are missing or invalid.")
+            continue
+        if key == "4h" and biases[key] == "neutral":
+            # Neutral higher-timeframe context is acceptable, but an opposing
+            # 4h trend is not. Still validate the candle and indicator payload.
+            points += 5
+            evidence.append("4h context is neutral; no higher-timeframe opposition.")
             continue
         if direction == "bullish":
             valid = close > ema20 > ema50 and 50 <= rsi <= 70
