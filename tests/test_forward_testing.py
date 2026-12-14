@@ -76,6 +76,20 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         self.assertEqual(second["updated"], 1)
         self.assertEqual(report()["closed"], 1)
 
+    def test_report_groups_realized_outcomes_by_evidence_score_without_calling_them_probabilities(self):
+        record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                          as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]},
+                          evidence_score=85)
+        evaluate_predictions("BTCUSD", [{
+            "time": self.stamp(0), "open": 100, "high": 103, "low": 99, "close": 102
+        }])
+        result = report()
+        self.assertEqual(result["evidence_score_outcomes"]["80-100"]["closed"], 1)
+        self.assertEqual(result["evidence_score_outcomes"]["80-100"]["win_rate_pct"], 100.0)
+        self.assertEqual(result["evidence_score_outcomes"]["80-100"]["expectancy_r"], 1.5)
+        self.assertIn("not calibrated probabilities", result["evidence_score_interpretation"])
+        self.assertIsNone(result["evidence_score_outcomes"]["0-39"]["win_rate_pct"])
+
     def test_refresh_is_rate_limited(self):
         first = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
         self.assertTrue(refresh_due(first, minimum_interval_seconds=900))

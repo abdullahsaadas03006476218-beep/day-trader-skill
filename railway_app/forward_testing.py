@@ -283,6 +283,22 @@ def report():
             "win_rate_pct": round(100*positive/len(rows), 2) if rows else None,
             "expectancy_r": round(sum(item.get("r_multiple", 0) for item in rows)/len(rows), 6) if rows else None,
         }
+    # Evidence points are not probabilities. This grouped outcome audit measures
+    # whether higher evidence scores actually correspond to better realized
+    # shadow outcomes; it does not convert scores into confidence percentages.
+    evidence_bands = ((0, 39), (40, 59), (60, 79), (80, 100))
+    evidence_score_outcomes = {}
+    for lower, upper in evidence_bands:
+        rows = [item for item in closed
+                if isinstance(item.get("evidence_score"), (int, float))
+                and lower <= float(item["evidence_score"]) <= upper]
+        label = f"{lower}-{upper}"
+        evidence_score_outcomes[label] = {
+            "closed": len(rows),
+            "mean_evidence_points": round(sum(float(item["evidence_score"]) for item in rows) / len(rows), 2) if rows else None,
+            "win_rate_pct": round(100 * sum(1 for item in rows if item.get("r_multiple", 0) > 0) / len(rows), 2) if rows else None,
+            "expectancy_r": round(sum(item.get("r_multiple", 0) for item in rows) / len(rows), 6) if rows else None,
+        }
     return {
         "status": "FORWARD_TESTING_ACTIVE" if predictions else "AWAITING_FIRST_QUALIFIED_CANDIDATE",
         "as_of": datetime.now(timezone.utc).isoformat(),
@@ -294,6 +310,8 @@ def report():
         "profit_factor_r": round(gross_win/gross_loss, 4) if gross_loss else (None if not gross_win else "infinite"),
         "sample_size_warning": "Fewer than 30 closed observations; descriptive results only." if len(closed) < 30 else None,
         "by_symbol": by_symbol,
+        "evidence_score_outcomes": evidence_score_outcomes,
+        "evidence_score_interpretation": "Evidence points are not calibrated probabilities. Compare realized outcomes by score band; do not display them as win probability.",
         "methodology": {
             "entry": "candidate levels are anchored to the prior 5m close; shadow entry uses the next 5m bar open, and opens outside stop/target bounds are invalidated rather than scored as trades",
             "horizon_bars": HORIZON_BARS, "stop_target": "candidate reference levels as recorded",
