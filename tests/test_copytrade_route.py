@@ -45,6 +45,8 @@ class CopyTradeRouteTests(unittest.TestCase):
         result = json.loads(urlopen(self.base_url + "/copytrade/status", timeout=3).read().decode())
         self.assertEqual(result["status"], "signal_only")
         self.assertEqual(result["native_platform_connectors"], [])
+        self.assertEqual(result["provider_verification"]["status"], "NO_INDEPENDENTLY_VERIFIED_PROVIDERS")
+        self.assertFalse(result["provider_verification"]["native_platform_adapters_connected"])
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertEqual(result["exness_access"], "not_used")
 
