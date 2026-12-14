@@ -5,7 +5,7 @@ This module has no broker or execution dependencies and always returns WAIT.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import math
 from statistics import median
 
@@ -39,25 +39,28 @@ def assess_research_confluence(candles, forecast, now=None):
 
     normalized = []
     previous = None
-    for row in candles:
-        if not isinstance(row, dict):
-            raise ValueError("Each candle must be an object.")
-        stamp = _stamp(row.get("time"))
-        values = {key: _finite(row.get(key), key) for key in ("open", "high", "low", "close")}
-        if min(values.values()) <= 0:
-            raise ValueError("OHLC values must be positive.")
-        if values["high"] < max(values["open"], values["close"], values["low"]):
-            raise ValueError("Candle high bound is invalid.")
-        if values["low"] > min(values["open"], values["close"]):
-            raise ValueError("Candle low bound is invalid.")
-        if int(stamp.timestamp()) % 300:
-            raise ValueError("Candle timestamps must align to 5m boundaries.")
-        if previous is not None and stamp <= previous:
-            raise ValueError("Candles must be strictly chronological.")
-        if stamp + __import__("datetime").timedelta(minutes=5) > (now or datetime.now(timezone.utc)):
-            raise ValueError("The final candle is not confirmed closed.")
-        previous = stamp
-        normalized.append({**values, "time": stamp})
+    try:
+        for row in candles:
+            if not isinstance(row, dict):
+                raise ValueError("Each candle must be an object.")
+            stamp = _stamp(row.get("time"))
+            values = {key: _finite(row.get(key), key) for key in ("open", "high", "low", "close")}
+            if min(values.values()) <= 0:
+                raise ValueError("OHLC values must be positive.")
+            if values["high"] < max(values["open"], values["close"], values["low"]):
+                raise ValueError("Candle high bound is invalid.")
+            if values["low"] > min(values["open"], values["close"]):
+                raise ValueError("Candle low bound is invalid.")
+            if int(stamp.timestamp()) % 300:
+                raise ValueError("Candle timestamps must align to 5m boundaries.")
+            if previous is not None and stamp <= previous:
+                raise ValueError("Candles must be strictly chronological.")
+            if stamp + timedelta(minutes=5) > (now or datetime.now(timezone.utc)):
+                raise ValueError("The final candle is not confirmed closed.")
+            previous = stamp
+            normalized.append({**values, "time": stamp})
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        return _wait("INVALID_INPUT", [str(exc)[:180]])
 
     closes = [row["close"] for row in normalized]
     last = closes[-1]
