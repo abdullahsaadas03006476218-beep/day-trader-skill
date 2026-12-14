@@ -1,6 +1,8 @@
 FROM python:3.11-slim
 WORKDIR /app
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch \
     && pip install --no-cache-dir -r requirements.txt \
     && git clone --depth 1 https://github.com/shiyu-coder/Kronos.git /opt/Kronos
 COPY app.py /app/app.py
