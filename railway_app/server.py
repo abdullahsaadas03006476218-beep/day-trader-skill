@@ -491,7 +491,14 @@ class Handler(BaseHTTPRequestHandler):
                     def public_crypto_loader(requested_symbol, interval):
                         history = fetch_crypto_history(requested_symbol, interval, 200)
                         if history.get("data_quality") != "PASS":
-                            raise RuntimeError("Cross-venue public history failed quality checks.")
+                            raise RuntimeError(
+                                "Cross-venue public history failed quality checks: "
+                                + "bars=" + str(history.get("common_closed_bars"))
+                                + ", sources=" + str(history.get("source_count"))
+                                + ", gaps_discarded=" + str(history.get("missing_interval_count"))
+                                + ", latest_age_seconds=" + str(history.get("latest_bar_age_seconds"))
+                                + ", dispersion_pct=" + str(history.get("max_close_dispersion_pct"))
+                            )
                         return history["candles"], "Binance/Coinbase/Kraken aligned public spot reference"
                     analysis = multi_timeframe_analysis(symbol, candle_loader=public_crypto_loader)
                 else:
@@ -1043,7 +1050,14 @@ class Handler(BaseHTTPRequestHandler):
                         def public_crypto_loader(requested_symbol, interval):
                             history = fetch_crypto_history(requested_symbol, interval, 200)
                             if history.get("data_quality") != "PASS":
-                                raise RuntimeError("Cross-venue history quality gate failed for " + interval)
+                                raise RuntimeError(
+                                    "Cross-venue history quality gate failed for " + interval
+                                    + ": bars=" + str(history.get("common_closed_bars"))
+                                    + ", sources=" + str(history.get("source_count"))
+                                    + ", gaps_discarded=" + str(history.get("missing_interval_count"))
+                                    + ", latest_age_seconds=" + str(history.get("latest_bar_age_seconds"))
+                                    + ", dispersion_pct=" + str(history.get("max_close_dispersion_pct"))
+                                )
                             return history["candles"], "Binance/Coinbase/Kraken aligned public spot reference"
                         analysis = multi_timeframe_analysis(symbol, candle_loader=public_crypto_loader)
                         graded = grade_signal_quality(
