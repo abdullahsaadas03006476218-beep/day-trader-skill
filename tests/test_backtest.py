@@ -177,6 +177,22 @@ class BacktestTests(unittest.TestCase):
                 self.assertLessEqual(trade["planned_loss_usd"], 0.50)
 
 
+    def test_jpy_planned_risk_uses_entry_quote_not_future_conversion_low(self):
+        rows = self.candles()
+        quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2,
+                   "bid_low": 100.0, "ask_high": 151.0} for row in rows]
+        result = run_backtest(
+            rows, **dict(self.params(), symbol="USDJPY"),
+            historical_usdjpy_quotes=quotes)
+        quote_by_time = {quote["time"]: quote for quote in quotes}
+        trades = result["trades"]["train"] + result["trades"]["out_of_sample"]
+        self.assertTrue(trades)
+        for trade in trades:
+            entry_bid = quote_by_time[trade["entry_time"]]["bid"]
+            expected = trade["price_risk_quote"] / entry_bid + trade["costs_usd"]
+            self.assertAlmostEqual(trade["planned_loss_usd"], expected, places=6)
+            self.assertEqual(trade["planned_risk_conversion_rate"], entry_bid)
+
     def test_jpy_intrabar_conversion_uses_conservative_candle_extremes(self):
         rows = self.candles()
         quotes = [{"time": row["time"], "bid": 150.0, "ask": 150.2,
