@@ -125,5 +125,55 @@ class PublicCryptoMtfTests(unittest.TestCase):
             self.assertEqual(result["execution"], "read_only_analysis_no_orders")
 
 
+    def test_completed_final_candle_is_retained_without_dropping_it(self):
+        from railway_app.mtf_analysis import _timeframe_snapshot
+        now = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+        candles = []
+        for index in range(60):
+            close = 1.10 + index * 0.0001
+            candles.append({
+                "time": (now - timedelta(minutes=5 * (60-index))).isoformat(),
+                "open": close - 0.00005, "high": close + 0.0001,
+                "low": close - 0.0001, "close": close,
+            })
+        result = _timeframe_snapshot(candles, 300, now)
+        self.assertEqual(result["closed_candles"], 60)
+        self.assertEqual(result["as_of"], now.isoformat())
+        self.assertEqual(result["close"], round(candles[-1]["close"], 5))
+
+    def test_unfinished_final_candle_is_filtered_by_its_timestamp(self):
+        from railway_app.mtf_analysis import _timeframe_snapshot
+        now = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+        candles = []
+        for index in range(60):
+            close = 1.10 + index * 0.0001
+            candles.append({
+                "time": (now - timedelta(minutes=5 * (60-index))).isoformat(),
+                "open": close - 0.00005, "high": close + 0.0001,
+                "low": close - 0.0001, "close": close,
+            })
+        forming = dict(candles[-1])
+        forming["time"] = now.isoformat()
+        forming["close"] += 0.01
+        candles.append(forming)
+        result = _timeframe_snapshot(candles, 300, now)
+        self.assertEqual(result["closed_candles"], 60)
+        self.assertEqual(result["close"], round(candles[-2]["close"], 5))
+
+    def test_stale_completed_candles_still_fail_closed(self):
+        from railway_app.mtf_analysis import _timeframe_snapshot
+        now = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+        candles = []
+        for index in range(60):
+            close = 1.10 + index * 0.0001
+            candles.append({
+                "time": (now - timedelta(minutes=5 * (61-index))).isoformat(),
+                "open": close - 0.00005, "high": close + 0.0001,
+                "low": close - 0.0001, "close": close,
+            })
+        with self.assertRaisesRegex(ValueError, "Latest closed candle is stale"):
+            _timeframe_snapshot(candles, 300, now)
+
+
 if __name__ == "__main__":
     unittest.main()
