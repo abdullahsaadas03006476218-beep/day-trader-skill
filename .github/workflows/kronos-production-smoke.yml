@@ -66,6 +66,8 @@ jobs:
             'https://query2.finance.yahoo.com/v8/finance/chart/XAUUSD=X?interval=5m&range=5d'
             'https://query1.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=5m&range=5d'
             'https://query2.finance.yahoo.com/v8/finance/chart/USDJPY=X?interval=5m&range=5d'
+            'https://biquote.io/api/XAUUSDT/ohlc?interval=5m&limit=5'
+            'https://biquote.io/api/XAUUSDT/ohlc?interval=1h&limit=5'
             'https://biquote.io/api/XAUUSD/ohlc?interval=5m&limit=5'
             'https://biquote.io/api/USDJPY/ohlc?interval=5m&limit=5'
           )
