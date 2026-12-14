@@ -7,7 +7,7 @@ import time
 from railway_app.risk_gate import broker_readiness_gate, configured_risk_cap_usd
 from datetime import datetime, timezone
 
-YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X", "GBPJPY": "GBPJPY=X"}
+YAHOO_SYMBOLS = {"XAUUSD": "XAUUSD=X", "EURUSD": "EURUSD=X", "USDJPY": "USDJPY=X", "GBPUSD": "GBPUSD=X", "GBPJPY": "GBPJPY=X"}
 BINANCE_INTERVALS = {"1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M"}
 PUBLIC_FEED_WARNING = (
     "Public reference data is not an Exness quote. Bid/ask, spread, execution price, "
@@ -94,7 +94,7 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
             })
         provider = "Binance USD-M Futures TRADIFI_PERPETUAL continuous klines"
     else:
-        raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, EURUSD, USDJPY, GBPJPY or XAUUSDT.")
+        raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD or GBPJPY.")
     if len(candles) < 55:
         raise RuntimeError("Insufficient candle history from the selected market-data provider.")
     return candles, provider
