@@ -1182,12 +1182,25 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urlparse(self.path)
         if parsed.path == "/copytrade/myfxbook/test":
+            stage = "read_content_length"
             try:
-                length = int(self.headers.get("Content-Length", "0"))
+                raw_length = self.headers.get("Content-Length")
+                if raw_length is None or not raw_length.isdigit():
+                    raise ValueError("content_length_missing_or_invalid")
+                length = int(raw_length)
                 if length <= 0 or length > 8192:
-                    raise ValueError("invalid_form_size")
-                form = parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True)
-                supplied_token = form.get("token", [""])[0]
+                    raise ValueError("form_size_out_of_range")
+                stage = "read_form_body"
+                raw_body = self.rfile.read(length)
+                if len(raw_body) != length:
+                    raise ValueError("incomplete_form_body")
+                stage = "decode_form_body"
+                decoded_body = raw_body.decode("utf-8")
+                stage = "parse_form_fields"
+                form = parse_qs(decoded_body, keep_blank_values=True)
+                if "token" not in form or not form["token"][0]:
+                    raise ValueError("token_field_missing")
+                supplied_token = form["token"][0]
                 expected_token = os.environ.get("COPYTRADE_WEBHOOK_TOKEN", "")
                 if not expected_token or not hmac.compare_digest(supplied_token, expected_token):
                     status_code = 401 if expected_token else 503
@@ -1211,10 +1224,14 @@ class Handler(BaseHTTPRequestHandler):
                         status_code = 503
                         heading = "MYFXBOOK_UNAVAILABLE"
                         detail = "Diagnostic: " + type(exc).__name__
-            except Exception:
+            except Exception as exc:
                 status_code = 400
                 heading = "REQUEST_INVALID"
-                detail = "The diagnostic form could not be processed."
+                safe_reason = str(exc) if isinstance(exc, ValueError) and str(exc) in {
+                    "content_length_missing_or_invalid", "form_size_out_of_range",
+                    "incomplete_form_body", "token_field_missing"
+                } else type(exc).__name__
+                detail = "Form processing failed at " + stage + " (" + safe_reason + ")."
             page = ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
                     "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                     "<meta name='referrer' content='no-referrer'><title>Myfxbook test result</title>"
