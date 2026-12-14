@@ -70,6 +70,35 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         self.assertEqual(result["common_closed_bars"], 39)
 
     @patch("railway_app.free_crypto_history._get_json")
+    def test_older_gap_discards_prefix_and_keeps_recent_contiguous_window(self, fetch):
+        self.times = [
+            int(self.now.timestamp()) - 300 * (150 - index)
+            for index in range(150)
+        ]
+        missing = self.times[30]
+        def fake(url):
+            payload = self.fake_get(url)
+            if "api.binance.com" in url:
+                return [row for row in payload if int(row[0]) // 1000 != missing]
+            if "api.exchange.coinbase.com" in url:
+                return [row for row in payload if int(row[0]) != missing]
+            if "api.kraken.com" in url:
+                payload["result"]["XXBTZUSD"] = [
+                    row for row in payload["result"]["XXBTZUSD"] if int(float(row[0])) != missing
+                ]
+                return payload
+            raise AssertionError(url)
+        fetch.side_effect = fake
+        result = fetch_crypto_history("BTCUSD", "5m", 150 if 150 <= 300 else 200, self.now)
+        self.assertEqual(result["decision"], "REFERENCE_ONLY")
+        self.assertEqual(result["data_quality"], "PASS")
+        self.assertTrue(result["continuity_pass"])
+        self.assertEqual(result["missing_interval_count"], 1)
+        self.assertEqual(result["discarded_before_latest_contiguous_run"], 30)
+        self.assertEqual(result["common_closed_bars"], 119)
+        self.assertEqual(len(result["candles"]), 119)
+
+    @patch("railway_app.free_crypto_history._get_json")
     def test_single_venue_fails_closed(self, fetch):
         def fake(url):
             if "api.binance.com" in url:
