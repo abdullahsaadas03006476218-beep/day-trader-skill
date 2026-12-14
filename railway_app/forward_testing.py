@@ -160,6 +160,11 @@ def evaluate_predictions(symbol, candles):
             future = [bar for bar in normalized if bar["time"] > entry_time]
             if not future:
                 continue
+            # A bounded recent-history fetch may no longer contain the first
+            # post-entry candle for an older OPEN observation. Never relabel a
+            # later candle as horizon bar 1; wait for a complete window instead.
+            if (future[0]["time"] - entry_time).total_seconds() != 300:
+                continue
             side = prediction["side"]
             stop, target = prediction["stop_reference"], prediction["target_reference"]
             horizon = prediction["horizon_bars"]
