@@ -41,6 +41,16 @@ class CopyTradeRouteTests(unittest.TestCase):
                             "take_profit": 102})
         return {"providers": providers, "signals": signals}
 
+    def test_myfxbook_browser_diagnostic_page_does_not_embed_credentials(self):
+        response = urlopen(self.base_url + "/copytrade/myfxbook/test", timeout=3)
+        page = response.read().decode()
+        self.assertEqual(response.status, 200)
+        self.assertIn("type=" + chr(34) + "password", page)
+        self.assertIn("Authorization", page)
+        self.assertIn("credentials:'same-origin'", page)
+        self.assertIn("no-store", response.headers.get("Cache-Control"))
+        self.assertNotIn("COPYTRADE_WEBHOOK_TOKEN", page.split("<script>")[0])
+
     def test_status_is_signal_only_and_has_no_live_connectors(self):
         result = json.loads(urlopen(self.base_url + "/copytrade/status", timeout=3).read().decode())
         self.assertEqual(result["status"], "signal_only")
