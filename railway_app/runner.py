@@ -343,6 +343,70 @@ def refresh_forward_testing(timeout=180):
         }
 
 
+
+def build_skill_health(results, conditions):
+    """Return an honest per-skill runtime/readiness audit; smoke checks are separate."""
+    names = {
+        "trader-scanner": "Scanner", "trader-news": "News",
+        "trader-entry": "Entry", "trader-exit": "Exit",
+        "trader-timemachine": "Time Machine", "trader-risk": "Risk",
+        "trader-budget": "Budget", "trader-broker": "Broker",
+        "trader-alerts": "Alerts", "trader-analyst": "Analyst",
+        "trader-pelosi": "Pelosi",
+    }
+    gates = {
+        "trader-scanner": (True, "scheduled market scanner"),
+        "trader-news": (conditions["has_watchlist"], "scanner watchlist has no symbols"),
+        "trader-entry": (conditions["has_watchlist"], "scanner watchlist has no symbols"),
+        "trader-exit": (conditions["has_entry"], "waiting for a human-created entry plan"),
+        "trader-timemachine": (conditions["has_plan"], "waiting for a human-created trade plan"),
+        "trader-risk": (conditions["has_plan"] and conditions["has_config"] and conditions["has_orders"],
+                        "requires plan.json, user-approved config.json and orders.json"),
+        "trader-budget": (conditions["has_plan"] and conditions["has_config"],
+                          "requires plan.json and user-approved config.json"),
+        "trader-broker": (conditions["has_plan"] and conditions["has_config"] and conditions["has_orders"],
+                          "display-only ticket requires plan, approved config and orders"),
+        "trader-alerts": (conditions["alerts_enabled"], "no user-defined alert rules"),
+        "trader-analyst": (conditions["analyst_configured"], "requires SEC_USER_AGENT and TRADER_TICKERS"),
+        "trader-pelosi": (True, "daily public-disclosure index job"),
+    }
+    audit = []
+    for key, name in names.items():
+        runs = [r for r in results if r.get("skill") == key
+                and (r.get("command") or [])[-1:] != ["--help"]]
+        smoke = [r for r in results if r.get("skill") == key
+                 and (r.get("command") or [])[-1:] == ["--help"]]
+        latest = runs[-1] if runs else None
+        if latest:
+            state = {
+                "success": "running_ok", "no_signal": "running_no_signal",
+                "skipped_outside_session": "scheduled_idle",
+                "source_unavailable": "source_unavailable",
+                "timeout": "timeout", "failed": "failed",
+            }.get(latest.get("status"), "unknown")
+            reason = latest.get("stderr") or latest.get("stdout") or ""
+        elif not gates[key][0]:
+            state, reason = "waiting_for_input", gates[key][1]
+        elif smoke:
+            state, reason = "smoke_test_only", "CLI loaded; no live workflow result in this cycle"
+        else:
+            state, reason = "not_run", gates[key][1]
+        audit.append({
+            "skill": name, "module": key, "runtime_status": state,
+            "last_runtime_status": latest.get("status") if latest else None,
+            "last_runtime_at": latest.get("finished_at") if latest else None,
+            "smoke_status": smoke[-1].get("status") if smoke else "not_run",
+            "reason": str(reason)[:500],
+        })
+    return {
+        "as_of": datetime.now(timezone.utc).isoformat(),
+        "skills": audit,
+        "counts": {state: sum(1 for item in audit if item["runtime_status"] == state)
+                   for state in sorted({item["runtime_status"] for item in audit})},
+        "execution": "analysis_only_no_broker_orders",
+    }
+
+
 def main():
     config_status = ensure_user_risk_config()
     print("trader risk config: " + config_status, flush=True)
@@ -485,6 +549,26 @@ def main():
     )
     write_json(DATA / "unified-market-scan.json", unified)
     publish_result = publish_unified_scan(unified)
+    health_conditions = {
+        "has_watchlist": bool(tickers),
+        "has_entry": entry_file.exists(),
+        "has_plan": plan_file.exists(),
+        "has_config": config_file.exists(),
+        "has_orders": (DATA / "orders.json").exists(),
+        "alerts_enabled": bool(alert_rules.get("rules")),
+        "analyst_configured": bool(sec_ua and analyst_tickers),
+    }
+    skill_health = build_skill_health(results, health_conditions)
+    health_path = STATE / "skill-health.json"
+    previous_health = read_json(health_path, {"history": []})
+    history = previous_health.get("history", []) if isinstance(previous_health, dict) else []
+    history.append(skill_health)
+    write_json(health_path, {"latest": skill_health, "history": history[-100:]})
+    print(json.dumps({
+        "skill": "skill-health-audit", "status": "success",
+        "path": str(health_path), "counts": skill_health["counts"],
+        "execution": "disabled",
+    }), flush=True)
     print(json.dumps({
         "skill": "unified-market-scan",
         "status": "success",
