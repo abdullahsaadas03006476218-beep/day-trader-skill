@@ -108,8 +108,9 @@ class BacktestTests(unittest.TestCase):
 
     def test_non_crypto_backtest_does_not_assume_continuous_sessions(self):
         rows = self.candles()
-        rows[120]["time"] = (datetime.fromisoformat(rows[119]["time"]) +
-                             timedelta(hours=48)).isoformat()
+        for index in range(120, len(rows)):
+            rows[index]["time"] = (datetime.fromisoformat(rows[index]["time"]) +
+                                   timedelta(hours=48)).isoformat()
         result = run_backtest(rows, **dict(self.params(), symbol="EURUSD"))
         self.assertEqual(result["symbol"], "EURUSD")
 
