@@ -49,6 +49,33 @@ class BacktestTests(unittest.TestCase):
                 + diagnostic["sell_signals"]
             )
 
+    def test_stop_gap_reports_realized_loss_beyond_planned_risk_cap(self):
+        rows = []
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        for i in range(240):
+            close = 100.0 + i * 0.1
+            rows.append({"time": (start + timedelta(minutes=15*i)).isoformat(),
+                         "open": close, "high": close + 0.2,
+                         "low": close - 0.2, "close": close})
+        # A completed bullish signal enters on the next bar; a later opening
+        # gap through the stop produces a realized loss above the $0.50 cap.
+        rows[52] = dict(rows[52], open=90.0, high=91.0, low=89.0, close=90.0)
+        result = run_backtest(
+            rows, **dict(self.params(), lots=0.1, contract_size=1.0),
+            stop_atr=1.5, target_r=2.0, max_hold_bars=3,
+        )
+        trades = result["trades"]["train"] + result["trades"]["out_of_sample"]
+        breached = [trade for trade in trades if trade["risk_cap_breached"]]
+        self.assertTrue(breached)
+        self.assertGreater(breached[0]["realized_loss_usd"], 0.50)
+        self.assertTrue(any(
+            segment["realized_risk_cap_breaches"] > 0
+            for segment in (result["signal_diagnostics"]["train"],
+                            result["signal_diagnostics"]["out_of_sample"])
+        ))
+        self.assertIn("Planned-loss eligibility cap only",
+                      result["assumptions"]["risk_cap_semantics"])
+
     def test_win_rate_interval_is_reported_with_small_sample_warning(self):
         result = run_backtest(self.candles(), **self.params())
         for segment in ("train", "out_of_sample"):
