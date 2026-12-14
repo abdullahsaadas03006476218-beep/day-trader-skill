@@ -172,10 +172,39 @@ class Handler(BaseHTTPRequestHandler):
 <meta name="referrer" content="no-referrer"><title>Myfxbook read-only connection test</title>
 <style>body{font:16px system-ui;max-width:560px;margin:40px auto;padding:0 18px;color:#18212b}input,button{font:inherit;padding:12px;width:100%;box-sizing:border-box;margin:8px 0}button{cursor:pointer}</style></head>
 <body><h2>Myfxbook connection test</h2><p>Enter your Railway COPYTRADE_WEBHOOK_TOKEN. The form sends it in an HTTPS POST body to this same service. It is not placed in the URL or browser storage.</p>
-<form method="post" action="/copytrade/myfxbook/test" autocomplete="off">
-<label for="token">Private webhook token</label><input id="token" name="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-<button type="submit">Test read-only Myfxbook login</button>
-</form><p>Trading remains disabled. Exness is not used.</p></body></html>"""
+<form id="diagnostic-form" autocomplete="off">
+<label for="token">Private webhook token</label><input id="token" name="token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" required>
+<button id="submit-button" type="submit">Test read-only Myfxbook login</button>
+<p id="result" role="status" aria-live="polite"></p>
+</form><p>Trading remains disabled. Exness is not used.</p>
+<script>
+document.getElementById("diagnostic-form").addEventListener("submit", async function(event) {
+  event.preventDefault();
+  const input = document.getElementById("token");
+  const button = document.getElementById("submit-button");
+  const result = document.getElementById("result");
+  button.disabled = true;
+  result.textContent = "Testing read-only connection…";
+  try {
+    const body = new URLSearchParams();
+    body.set("token", input.value);
+    const response = await fetch("/copytrade/myfxbook/test", {
+      method: "POST",
+      headers: {"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
+      body: body.toString(),
+      cache: "no-store",
+      credentials: "same-origin"
+    });
+    const html = await response.text();
+    document.open();
+    document.write(html);
+    document.close();
+  } catch (error) {
+    result.textContent = "Request could not reach the diagnostic service. Please retry.";
+    button.disabled = false;
+  }
+});
+</script></body></html>"""
             body = page.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -184,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(body)
             return
