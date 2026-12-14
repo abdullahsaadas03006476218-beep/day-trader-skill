@@ -23,11 +23,13 @@ PAIRS = {
         "binance": "BTCUSDT",
         "coinbase": "BTC-USD",
         "kraken": "XBTUSD",
+        "okx": "BTC-USDT",
     },
     "ETHUSD": {
         "binance": "ETHUSDT",
         "coinbase": "ETH-USD",
         "kraken": "ETHUSD",
+        "okx": "ETH-USDT",
     },
 }
 INTERVALS = {
@@ -134,6 +136,33 @@ def _fetch_kraken(symbol, interval_minutes):
             "low": item[3], "close": item[4],
         })
     return _validate_rows(rows, "Kraken spot", INTERVALS_BY_KRAKEN_MINUTES[interval_minutes])
+
+
+def _fetch_okx(symbol, interval, limit):
+    """Fetch unauthenticated OKX spot candles; return normalized UTC OHLC."""
+    instrument = PAIRS[symbol]["okx"]
+    bar = {"1m": "1m", "5m": "5m", "15m": "15m",
+           "1h": "1H", "4h": "4H", "1d": "1Dutc"}[interval]
+    base_url = __import__("os").environ.get("OKX_API_BASE_URL", "https://www.okx.com").rstrip("/")
+    url = base_url + "/api/v5/market/candles?" + urllib.parse.urlencode({
+        "instId": instrument, "bar": bar, "limit": min(limit, 300),
+    })
+    payload = _get_json(url)
+    if not isinstance(payload, dict) or str(payload.get("code")) != "0":
+        raise RuntimeError("OKX returned an unsuccessful market-data response.")
+    rows = []
+    for item in payload.get("data") or []:
+        if not isinstance(item, list) or len(item) < 9:
+            raise ValueError("OKX returned a malformed candle.")
+        # OKX fields: ts, open, high, low, close, volume..., confirm.
+        # Only confirmed (closed) candles are admitted.
+        if str(item[8]) != "1":
+            continue
+        rows.append({
+            "time": int(item[0]) // 1000, "open": item[1],
+            "high": item[2], "low": item[3], "close": item[4],
+        })
+    return _validate_rows(rows, "OKX spot", INTERVALS[interval][0])
 
 
 def _aggregate_four_hour_from_hourly(symbol, limit, now):
@@ -261,6 +290,7 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         ("binance", lambda: _fetch_binance(symbol, binance_interval, limit)),
         ("kraken", lambda: _fetch_kraken(symbol, kraken_interval)),
     ]
+    fetchers.append(("okx", lambda: _fetch_okx(symbol, interval, limit)))
     if coinbase_granularity is not None:
         fetchers.append(("coinbase", lambda: _fetch_coinbase(
             symbol, seconds, coinbase_granularity, limit, now)))
