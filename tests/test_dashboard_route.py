@@ -29,6 +29,10 @@ class DashboardRouteTests(unittest.TestCase):
         self.assertIn("/forward-test/report", page)
         self.assertIn("DISABLED", page)
         self.assertIn("Scan now", page)
+        self.assertIn("RSI & bearish pullback research", page)
+        self.assertIn("/aurix-rsi-variant-research", page)
+        self.assertIn("Wilder RSI", page)
+        self.assertIn("BEARISH_PULLBACK", page)
 
     def test_dashboard_has_no_order_submission_action(self):
         with urlopen(self.url, timeout=5) as response:
