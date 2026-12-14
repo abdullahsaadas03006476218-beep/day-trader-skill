@@ -70,7 +70,7 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         ])
         self.assertEqual(first["updated"], 0)
         second = evaluate_predictions("ETHUSD", [
-            {"time": self.stamp(5), "open": 100, "high": 101, "low": 99, "close": 99.5},
+            {"time": self.stamp(0), "open": 100, "high": 101, "low": 99, "close": 99.5},
             {"time": self.stamp(5), "open": 99.5, "high": 100, "low": 98, "close": 98.5},
         ])
         self.assertEqual(second["updated"], 1)
