@@ -22,30 +22,50 @@ jobs:
           failed=0
           for symbol in XAUUSDT XAUUSD BTCUSD EURUSD GBPUSD USDJPY; do
             body_file="$(mktemp)"
-            status="$(curl --silent --show-error --max-time 300 \
-              --output "$body_file" --write-out '%{http_code}' \
-              "https://day-trader-analysis-production.up.railway.app/kronos-forecast?symbol=$symbol")"
-            echo "=== $symbol HTTP_STATUS=$status ==="
-            cat "$body_file"
-            if ! python - "$body_file" "$status" "$symbol" <<'PY'
+            passed=0
+            for attempt in $(seq 1 12); do
+              status="$(curl --silent --show-error --connect-timeout 5 --max-time 30 \
+                --output "$body_file" --write-out '%{http_code}' \
+                "https://day-trader-analysis-production.up.railway.app/kronos-forecast?symbol=$symbol" || true)"
+              if python - "$body_file" "$status" "$symbol" <<'PY'
           import json, math, sys
-          with open(sys.argv[1], encoding="utf-8") as f:
-              result = json.load(f)
-          status, symbol = int(sys.argv[2]), sys.argv[3]
-          assert status == 200, f"HTTP {status}: {result}"
-          assert result.get("status") == "FORECAST_ONLY", result
-          assert result.get("model") == "Kronos-mini", result
-          assert result.get("symbol") == symbol, result
-          assert result.get("decision") == "WAIT", result
-          assert result.get("trade_execution") == "disabled", result
-          assert result.get("orders_placed") is False, result
-          assert result.get("broker_access") == "not_used", result
-          value = result.get("forecast_return_pct")
-          assert isinstance(value, (int, float)) and math.isfinite(value), result
-          print(f"PASS: {symbol} real Kronos-mini inference; forecast_return_pct={value:.6f}")
+          try:
+              with open(sys.argv[1], encoding="utf-8") as f:
+                  result = json.load(f)
+              status, symbol = int(sys.argv[2]), sys.argv[3]
+              value = result.get("forecast_return_pct")
+              valid = (
+                  status == 200
+                  and result.get("status") == "FORECAST_ONLY"
+                  and result.get("model") == "Kronos-mini"
+                  and result.get("symbol") == symbol
+                  and result.get("decision") == "WAIT"
+                  and result.get("trade_execution") == "disabled"
+                  and result.get("orders_placed") is False
+                  and result.get("broker_access") == "not_used"
+                  and isinstance(value, (int, float))
+                  and math.isfinite(value)
+              )
+          except (OSError, ValueError, TypeError):
+              valid = False
+              value = None
+          if valid:
+              print(f"PASS: {symbol} real Kronos-mini inference; forecast_return_pct={value:.6f}")
+              sys.exit(0)
+          sys.exit(1)
           PY
-            then
-              echo "FAIL: $symbol"
+              then
+                passed=1
+                break
+              fi
+              if [ "$attempt" -lt 12 ]; then
+                echo "WAIT: $symbol endpoint not ready on attempt $attempt/12 (HTTP $status); retrying in 10s."
+                sleep 10
+              fi
+            done
+            if [ "$passed" -ne 1 ]; then
+              echo "FAIL: $symbol did not return a valid analysis-only forecast."
+              cat "$body_file"
               failed=1
             fi
           done
