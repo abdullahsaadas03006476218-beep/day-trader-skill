@@ -30,7 +30,7 @@ from railway_app.copytrade_intel import evaluate_copy_consensus
 from railway_app.myfxbook_readonly import (client_from_env as myfxbook_client_from_env, configuration_status as myfxbook_configuration_status, MyfxbookAPIError)
 from railway_app.ctrader_oauth import (authorization_url as ctrader_authorization_url, issue_state as ctrader_issue_state, consume_state as ctrader_consume_state, exchange_code as ctrader_exchange_code, save_tokens as ctrader_save_tokens, token_status as ctrader_token_status)
 from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_allowlist
-from railway_app.forward_testing import (record_prediction, evaluate_predictions, report as forward_test_report, refresh_due as forward_refresh_due)
+from railway_app.forward_testing import (record_prediction, evaluate_predictions, report as forward_test_report, refresh_due as forward_refresh_due, refresh_failed as forward_refresh_failed)
 from railway_app.kronos_client import request_kronos_forecast
 from railway_app.research_confluence import assess_research_confluence
 
@@ -1434,6 +1434,10 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                         })
                     except Exception as exc:
                         errors.append({"symbol": symbol, "status": "unavailable", "reason": str(exc)[:180]})
+                if not results and errors:
+                    # A total upstream outage should not impose the full 15-minute
+                    # success cooldown; permit a bounded retry after 60 seconds.
+                    forward_refresh_failed()
                 self.respond(200, {
                     "status": "REFRESH_COMPLETE" if results else "REFRESH_UNAVAILABLE",
                     "symbols": results, "source_errors": errors,
