@@ -19,6 +19,25 @@ class PublicCryptoMtfTests(unittest.TestCase):
             })
         return candles, "cross-venue public spot composite"
 
+    def test_future_dated_closed_candle_fails_timeframe_quality(self):
+        def future_loader(symbol, interval):
+            candles, provider = self.loader(symbol, interval)
+            if interval == "5m":
+                for candle in candles:
+                    candle["time"] = (
+                        datetime.fromisoformat(candle["time"]) + timedelta(minutes=10)
+                    ).isoformat()
+            return candles, provider
+        with patch("railway_app.mtf_analysis.broker_readiness_gate",
+                   return_value={"status": "NO TRADE"}):
+            result = multi_timeframe_analysis(
+                "ETHUSD", candle_loader=future_loader,
+                now=datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+            )
+        self.assertNotIn("5m", result["timeframes"])
+        self.assertIn("5m", result["timeframe_errors"])
+        self.assertIn("future-dated", result["timeframe_errors"]["5m"])
+
     def test_eth_uses_native_quality_gated_public_four_timeframe_loader(self):
         calls = []
         def loader(symbol, interval):
