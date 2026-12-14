@@ -1,0 +1,65 @@
+name: Historical research backtests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/historical-backtests.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  public-reference-backtests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for the merged dashboard deployment
+        env:
+          BASE: https://day-trader-analysis-production.up.railway.app
+        run: |
+          for i in $(seq 1 36); do
+            code=$(curl -sS --max-time 15 -o /tmp/dashboard.html -w '%{http_code}' "$BASE/dashboard" || true)
+            if [ "$code" = "200" ] && grep -q "AURIX / MARKET INTELLIGENCE" /tmp/dashboard.html; then
+              echo "Dashboard deployment is live."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Dashboard deployment was not verified in the wait window."
+          exit 1
+      - name: Run public-reference historical backtests
+        env:
+          BASE: https://day-trader-analysis-production.up.railway.app
+        run: |
+          mkdir -p backtest-results
+          run_case() {
+            name="$1"; shift
+            code=$(curl -sS --max-time 180 -o "backtest-results/$name.json" -w '%{http_code}' "$BASE/backtest?$*" || true)
+            echo "$name HTTP $code"
+            printf '%s\n' "$code" > "backtest-results/$name.http"
+          }
+          # Public multi-venue crypto history. Cost inputs are explicit research assumptions,
+          # not verified broker fees or live execution costs.
+          run_case btcusd_1h "source=free_crypto&symbol=BTCUSD&interval=1h&limit=1000&lots=0.01&contract_size=1&spread_cost_usd=0.10&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
+          run_case ethusd_1h "source=free_crypto&symbol=ETHUSD&interval=1h&limit=1000&lots=0.01&contract_size=1&spread_cost_usd=0.10&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
+          # Public reference-feed FX scenarios. These are illustrative sizing/cost assumptions,
+          # not broker-verified contract specifications.
+          run_case eurusd_1h "source=reference&symbol=EURUSD&interval=1h&lots=0.01&contract_size=100000&spread_cost_usd=0.20&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
+          run_case gbpusd_1h "source=reference&symbol=GBPUSD&interval=1h&lots=0.01&contract_size=100000&spread_cost_usd=0.20&commission_cost_usd=0&slippage_reserve_usd=0.10&financing_reserve_usd=0"
+          {
+            echo "## Historical backtest HTTP status"
+            for f in backtest-results/*.http; do echo "- $(basename "$f" .http): $(cat "$f")"; done
+            echo
+            echo "Raw JSON results are attached as the workflow artifact."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload backtest reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurix-historical-backtest-results
+          path: backtest-results/
+          if-no-files-found: warn
+          retention-days: 30
