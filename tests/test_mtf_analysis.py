@@ -167,7 +167,7 @@ class PublicCryptoMtfTests(unittest.TestCase):
         for index in range(60):
             close = 1.10 + index * 0.0001
             candles.append({
-                "time": (now - timedelta(minutes=5 * (61-index))).isoformat(),
+                "time": (now - timedelta(minutes=5 * (62-index))).isoformat(),
                 "open": close - 0.00005, "high": close + 0.0001,
                 "low": close - 0.0001, "close": close,
             })
