@@ -8,11 +8,14 @@ command is ever invoked. The broker skill is display-only.
 import json
 import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import sys
 import urllib.error
 import urllib.request
+from urllib.parse import urlencode
 from datetime import datetime, timezone
 from pathlib import Path
+from railway_app.unified_scan import build_unified_market_scan, CORE_MARKETS, EXTENDED_PUBLIC_MARKETS
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "trader"  # Railway volume mount
@@ -169,6 +172,65 @@ def once_per(key, period, now, markers):
         return False
     markers[key] = marker
     return True
+
+
+def once_per_minutes(key, minutes, now, markers):
+    """Rate-limit a scan using UTC epoch buckets; safe across runner restarts."""
+    bucket = int(now.timestamp() // (int(minutes) * 60))
+    if markers.get(key) == bucket:
+        return False
+    markers[key] = bucket
+    return True
+
+
+def _fetch_public_signal(base, symbol, timeout=60):
+    """Fetch one public-only signal-quality result; never call a broker route."""
+    url = base.rstrip("/") + "/signal-quality?" + urlencode({"symbol": symbol})
+    request = urllib.request.Request(
+        url, headers={"Accept": "application/json", "User-Agent": "day-trader-unified-scan/1.0"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("analysis response was not a JSON object")
+        payload["symbol"] = symbol
+        payload["scan_transport"] = "public_only_signal_quality"
+        return payload
+    except Exception as exc:
+        return {
+            "symbol": symbol, "quality_status": "SOURCE_UNAVAILABLE",
+            "reasons": [str(exc)[:180]], "scan_transport": "public_only_signal_quality",
+            "signal": "WAIT", "trade_execution": "disabled", "orders_placed": False,
+        }
+
+
+def refresh_core_market_scans(timeout=60):
+    """Refresh core + explicitly supported extended symbols in parallel."""
+    base = os.environ.get(
+        "ANALYSIS_API_URL", "http://day-trader-analysis.railway.internal:8080"
+    ).rstrip("/")
+    symbols = CORE_MARKETS + EXTENDED_PUBLIC_MARKETS
+    results = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = {pool.submit(_fetch_public_signal, base, symbol, timeout): symbol
+                   for symbol in symbols}
+        for future in as_completed(futures):
+            symbol = futures[future]
+            try:
+                results[symbol] = future.result()
+            except Exception as exc:
+                results[symbol] = {
+                    "symbol": symbol, "quality_status": "SOURCE_UNAVAILABLE",
+                    "reasons": [str(exc)[:180]], "signal": "WAIT",
+                }
+    return {
+        "as_of": datetime.now(timezone.utc).isoformat(),
+        "symbols": list(symbols),
+        "results": [results[symbol] for symbol in symbols],
+        "execution": "disabled",
+        "exness_access": "not_used",
+    }
 
 
 def ensure_user_risk_config():
@@ -371,6 +433,30 @@ def main():
     # Forward-test only; this calls the public-reference analysis service and cannot trade.
     results.append(refresh_forward_testing())
 
+    # One combined research view: six core markets + validated extended public
+    # symbols + the existing bounded US-equity scanner watchlist. Refresh every
+    # 15 minutes; the report itself is rebuilt each runner cycle.
+    core_state_path = STATE / "core-market-scans.json"
+    if once_per_minutes("unified_core_market_scan", 15, now, markers):
+        core_state = refresh_core_market_scans()
+        write_json(core_state_path, core_state)
+    else:
+        core_state = read_json(core_state_path, {"results": [], "as_of": None})
+    unified = build_unified_market_scan(
+        core_state.get("results", []), watchlist, results,
+        as_of=datetime.now(timezone.utc).isoformat(),
+    )
+    write_json(DATA / "unified-market-scan.json", unified)
+    print(json.dumps({
+        "skill": "unified-market-scan",
+        "status": "success",
+        "core_markets": len(unified["market_lanes"]["core_markets"]),
+        "extended_markets": len(unified["market_lanes"]["extended_public_markets"]),
+        "us_equity_matches": unified["market_lanes"]["us_equity_scanner"]["hit_count"],
+        "execution": "disabled",
+        "exness_access": "not_used",
+    }), flush=True)
+
     write_json(MARKERS, markers)
     counts = {}
     for r in results:
@@ -386,6 +472,12 @@ def main():
             "symbols": forward_result.get("symbols", []),
             "source_errors": forward_result.get("source_errors", []),
         } if forward_result else {"status": "not_run"}),
+        "unified_market_scan": {
+            "path": str(DATA / "unified-market-scan.json"),
+            "core_markets": len(unified["market_lanes"]["core_markets"]),
+            "extended_markets": len(unified["market_lanes"]["extended_public_markets"]),
+            "us_equity_matches": unified["market_lanes"]["us_equity_scanner"]["hit_count"],
+        },
         "execution": "disabled_no_broker_orders"
     }
     print(json.dumps(summary), flush=True)
