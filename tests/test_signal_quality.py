@@ -16,6 +16,7 @@ class SignalQualityTests(unittest.TestCase):
 
     def test_aligned_fresh_setup_is_candidate_but_still_waits_without_broker_proof(self):
         result = grade_signal_quality(self.payload, self.now)
+        self.assertEqual(result["candidate_signal"], "BUY")
         self.assertEqual(result["signal"], "WAIT")
         self.assertEqual(result["quality_status"], "BROKER_VERIFICATION_REQUIRED")
         self.assertEqual(result["evidence_score"], 70)
@@ -30,7 +31,8 @@ class SignalQualityTests(unittest.TestCase):
     def test_conflicting_timeframe_fails_closed(self):
         self.frames["5m"]["bias"] = "bearish"
         result = grade_signal_quality(self.payload, self.now)
-        self.assertEqual(result["quality_status"], "TIMEFRAME_CONFLICT")
+        self.assertEqual(result["quality_status"], "ENTRY_NOT_CONFIRMED")
+        self.assertEqual(result["candidate_signal"], "WAIT")
         self.assertEqual(result["signal"], "WAIT")
 
     def test_stale_candle_fails_closed(self):
