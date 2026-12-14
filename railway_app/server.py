@@ -30,6 +30,7 @@ from railway_app.copytrade_intel import evaluate_copy_consensus
 from railway_app.ctrader_oauth import (authorization_url as ctrader_authorization_url, issue_state as ctrader_issue_state, consume_state as ctrader_consume_state, exchange_code as ctrader_exchange_code, save_tokens as ctrader_save_tokens, token_status as ctrader_token_status)
 from railway_app.telegram_signal_bot import start_configured_bot, parse_chat_allowlist
 from railway_app.forward_testing import (record_prediction, evaluate_predictions, report as forward_test_report, refresh_due as forward_refresh_due)
+from railway_app.kronos_client import request_kronos_forecast
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -79,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
                                "market_adapters":{"BTCUSD":"Binance, Coinbase, Kraken public spot + Binance public futures context",
                                                   "XAUUSDT":"Binance USD-M TradFi perpetual public reference",
                                                   "XAUUSD":"Yahoo Finance public reference", "EURUSD":"Yahoo Finance public reference", "USDJPY":"Yahoo Finance public reference", "GBPUSD":"Yahoo Finance public reference", "GBPJPY":"Yahoo Finance public reference"},
-                               "analysis_endpoints":{"/signal-quality":"public-only 4h/1h/15m/5m candidate analysis; broker not accessed", "/analyze":"single timeframe","/multi-timeframe":"broker-backed route; do not use for public-only analysis","/backtest":"historical cost-aware research with chronological holdout","/forward-test/report":"persisted shadow-prediction outcomes, never broker fills","/forward-test/refresh":"rate-limited public-reference shadow testing refresh","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
+                               "analysis_endpoints":{"/kronos-forecast":"optional isolated Kronos-mini 12x5m numeric research forecast; disabled unless KRONOS_SERVICE_URL is configured", "/signal-quality":"public-only 4h/1h/15m/5m candidate analysis; broker not accessed", "/analyze":"single timeframe","/multi-timeframe":"broker-backed route; do not use for public-only analysis","/backtest":"historical cost-aware research with chronological holdout","/forward-test/report":"persisted shadow-prediction outcomes, never broker fills","/forward-test/refresh":"rate-limited public-reference shadow testing refresh","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "market_intelligence":"/market-intelligence/coverage",
                                "provider_quote":"/market-intelligence/quote?symbol=SYMBOL&asset_class=CLASS",
                                "trade_execution":"disabled",
@@ -499,6 +500,61 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/forward-test/report":
             self.respond(200, forward_test_report())
+            return
+        if parsed.path == "/kronos-forecast":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSD"])[0].upper()
+            if symbol not in ("XAUUSDT", "XAUUSD", "BTCUSD", "EURUSD", "GBPUSD", "USDJPY"):
+                self.respond(400, {"status": "INVALID_INPUT", "symbol": symbol,
+                    "error": "Use XAUUSDT, XAUUSD, BTCUSD, EURUSD, GBPUSD or USDJPY.",
+                    "decision": "WAIT", "trade_execution": "disabled", "orders_placed": False})
+                return
+            if not os.environ.get("KRONOS_SERVICE_URL", "").strip():
+                self.respond(200, {
+                    "status": "NOT_CONFIGURED", "symbol": symbol, "model": "Kronos-mini",
+                    "integration": "optional_isolated_research_sidecar",
+                    "forecast_used_for_signal": False, "decision": "WAIT",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "next_step": "Deploy the separate kronos_service and set KRONOS_SERVICE_URL to its private Railway URL."
+                })
+                return
+            try:
+                if symbol == "BTCUSD":
+                    history = fetch_crypto_history(symbol, "5m", 200)
+                    if history.get("data_quality") != "PASS":
+                        raise RuntimeError("Independent cross-venue BTC 5m reference history failed its quality gate.")
+                    candles = history["candles"]
+                    provider = _public_crypto_provider_label(history)
+                else:
+                    candles, provider = fetch_candles(symbol, "5m")
+                    now = datetime.now(timezone.utc)
+                    closed = []
+                    for candle in candles:
+                        stamp = datetime.fromisoformat(str(candle["time"]).replace("Z", "+00:00"))
+                        if stamp.tzinfo is None or stamp.utcoffset() is None:
+                            raise ValueError("Public candle timestamps must be timezone-aware.")
+                        if stamp.astimezone(timezone.utc).timestamp() + 300 <= now.timestamp():
+                            closed.append(candle)
+                    candles = closed
+                if len(candles) < 55:
+                    raise RuntimeError("Fewer than 55 confirmed closed 5m public-reference candles are available.")
+                result = request_kronos_forecast(symbol, candles, interval="5m")
+                result.update({
+                    "symbol": symbol, "provider": provider,
+                    "analysis_only": True, "broker_access": "not_used",
+                    "warning": "Kronos output is a model projection, not a calibrated probability, BUY/SELL signal, Exness quote, or trade approval."
+                })
+                status_code = 200 if result.get("status") == "FORECAST_ONLY" else 503
+                self.respond(status_code, result)
+            except ValueError as exc:
+                self.respond(400, {"status": "INVALID_INPUT", "symbol": symbol,
+                    "error": str(exc)[:180], "decision": "WAIT",
+                    "trade_execution": "disabled", "orders_placed": False})
+            except Exception:
+                self.respond(503, {"status": "REFERENCE_OR_MODEL_UNAVAILABLE",
+                    "symbol": symbol, "decision": "WAIT",
+                    "trade_execution": "disabled", "orders_placed": False,
+                    "broker_access": "not_used"})
             return
         if parsed.path == "/signal-quality":
             q = parse_qs(parsed.query)
