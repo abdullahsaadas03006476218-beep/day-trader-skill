@@ -50,11 +50,35 @@ class MyfxbookReadOnlyClient:
         if not isinstance(payload, dict):
             raise MyfxbookAPIError(method, "invalid_response")
         if payload.get("error") is not False:
-            message = str(payload.get("message", "")).lower()
-            if "invalid" in message and ("password" in message or "email" in message or "login" in message):
+            # Classify only the API's error category; never persist or expose its
+            # raw message because upstream text can contain account details.
+            message = str(payload.get("message", "")).strip().lower()
+            if any(term in message for term in (
+                "invalid password", "invalid email", "invalid login",
+                "wrong password", "wrong email", "wrong credentials",
+                "incorrect password", "incorrect email", "email or password",
+                "password or email", "wrong username", "incorrect username",
+            )):
                 reason = "credentials_rejected"
             elif "session" in message:
                 reason = "session_rejected"
+            elif any(term in message for term in (
+                "captcha", "two factor", "two-factor", "2fa",
+                "verify your account", "verification required",
+                "login manually", "log in manually", "physical login",
+            )):
+                reason = "manual_login_required"
+            elif any(term in message for term in (
+                "too many", "rate limit", "temporarily blocked",
+                "try again later",
+            )):
+                reason = "rate_limited"
+            elif any(term in message for term in (
+                "required field", "missing parameter", "parameter missing",
+            )):
+                reason = "request_fields_rejected"
+            elif "disabled" in message or "not enabled" in message:
+                reason = "api_access_disabled"
             else:
                 reason = "api_rejected"
             raise MyfxbookAPIError(method, reason)
