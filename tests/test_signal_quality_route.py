@@ -7,7 +7,7 @@ from urllib.request import urlopen
 from urllib.error import HTTPError
 from unittest.mock import patch
 
-from railway_app.server import Handler
+from railway_app.server import Handler, _public_crypto_provider_label
 
 
 class SignalQualityRouteTests(unittest.TestCase):
@@ -23,6 +23,16 @@ class SignalQualityRouteTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
+
+    def test_public_provider_label_exposes_hourly_4h_fallback(self):
+        native = _public_crypto_provider_label({"data_quality": "PASS"})
+        fallback = _public_crypto_provider_label({
+            "data_quality": "PASS",
+            "fallback_method": "four_consecutive_closed_cross_venue_1h_bars",
+        })
+        self.assertIn("public spot reference", native)
+        self.assertIn("4h aggregated from four consecutive closed cross-venue 1h bars", fallback)
+        self.assertIn("native 4h failed quality gate", fallback)
 
     def aligned_analysis(self):
         stamp = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
