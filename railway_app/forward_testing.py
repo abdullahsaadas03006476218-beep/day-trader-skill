@@ -101,6 +101,8 @@ def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provena
     if not isinstance(source_provenance, dict):
         raise ValueError("source_provenance must be a structured object.")
     stamp = _stamp(as_of)
+    if stamp.second != 0 or stamp.microsecond != 0 or stamp.minute % 5 != 0:
+        raise ValueError("Forward-test entry timestamps must align to a 5-minute candle boundary.")
     risk = abs(entry - stop)
     identity = "|".join((symbol, side, stamp.isoformat(), format(entry, ".12g")))
     prediction_id = hashlib.sha256(identity.encode()).hexdigest()[:24]
@@ -166,10 +168,19 @@ def evaluate_predictions(symbol, candles):
             outcome = None
             for index, bar in enumerate(future[:horizon], start=1):
                 if side == "BUY":
+                    stop_gap, target_gap = bar["open"] <= stop, bar["open"] >= target
                     stop_hit, target_hit = bar["low"] <= stop, bar["high"] >= target
                 else:
+                    stop_gap, target_gap = bar["open"] >= stop, bar["open"] <= target
                     stop_hit, target_hit = bar["high"] >= stop, bar["low"] <= target
-                if stop_hit and target_hit:
+                # A stop crossed at the opening print cannot be filled at the
+                # better stop level; record the adverse open to avoid optimistic
+                # OHLC backfill. Targets remain capped at the target reference.
+                if stop_gap:
+                    exit_price, reason = bar["open"], "STOP_GAP_ADVERSE_OPEN"
+                elif target_gap:
+                    exit_price, reason = target, "TARGET_GAP_CAPPED_AT_TARGET"
+                elif stop_hit and target_hit:
                     exit_price, reason = stop, "STOP_AND_TARGET_SAME_BAR_STOP_ASSUMED"
                 elif stop_hit:
                     exit_price, reason = stop, "STOP"
