@@ -201,14 +201,24 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
     latest_open = datetime.fromisoformat(candles[-1]["time"]) if candles else None
     latest_age = (now - (latest_open + timedelta(seconds=seconds))).total_seconds() if latest_open else None
     source_count = len(observations)
-    # Crypto trades continuously. Missing intervals must not be silently treated
-    # as adjacent bars by indicators or forward-test holding-period calculations.
-    gap_count = sum(
-        1 for index in range(1, len(candles))
+    # Crypto trades continuously. Keep only the newest uninterrupted run:
+    # older gaps must never be bridged, but one stale gap far back in the bounded
+    # lookback should not invalidate a newer, fully continuous analysis window.
+    gap_indices = [
+        index for index in range(1, len(candles))
         if (datetime.fromisoformat(candles[index]["time"]) -
             datetime.fromisoformat(candles[index - 1]["time"])).total_seconds() != seconds
+    ]
+    gap_count = len(gap_indices)
+    discarded_before_latest_contiguous_run = gap_indices[-1] if gap_indices else 0
+    if gap_indices:
+        candles = candles[discarded_before_latest_contiguous_run:]
+        dispersions = dispersions[discarded_before_latest_contiguous_run:]
+    continuity_pass = bool(candles) and all(
+        (datetime.fromisoformat(candles[index]["time"]) -
+         datetime.fromisoformat(candles[index - 1]["time"])).total_seconds() == seconds
+        for index in range(1, len(candles))
     )
-    continuity_pass = bool(candles) and gap_count == 0
     dispersion_pass = bool(dispersions) and max(dispersions) <= MAX_CLOSE_DISPERSION_PCT
     freshness_pass = latest_age is not None and 0 <= latest_age <= seconds * 3
     quality_pass = (
@@ -234,6 +244,7 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         "common_closed_bars": len(candles),
         "continuity_pass": continuity_pass,
         "missing_interval_count": gap_count,
+        "discarded_before_latest_contiguous_run": discarded_before_latest_contiguous_run,
         "latest_bar_open": candles[-1]["time"] if candles else None,
         "latest_bar_age_seconds": round(latest_age, 3) if latest_age is not None else None,
         "max_close_dispersion_pct": round(max(dispersions), 6) if dispersions else None,
