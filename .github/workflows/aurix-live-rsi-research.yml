@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/aurix-live-rsi-research.yml"
   workflow_dispatch:
+concurrency:
+  group: aurix-live-rsi-research-main
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -20,16 +23,35 @@ jobs:
           echo "RESEARCH_WORKFLOW_COMMIT=$GITHUB_SHA"
           echo "RESEARCH_STARTED_AT=$(date -u +%FT%TZ)"
           mkdir -p research-results
-          failed=0
-          for symbol in EURUSD GBPUSD USDJPY GBPJPY BTCUSD ETHUSD XAUUSD XAUUSDT; do
-            echo "===== $symbol ====="
+          fetch_market() {
+            symbol="$1"
             url="https://day-trader-analysis-production.up.railway.app/aurix-rsi-variant-research?symbol=$symbol&folds=4"
-            if ! curl --silent --show-error --fail-with-body --location --max-time 240 "$url" -o "research-results/$symbol.json"; then
-              echo "FETCH_FAILED $symbol"
-              printf '{"status":"LIVE_ENDPOINT_REQUEST_FAILED","symbol":"%s"}\n' "$symbol" > "research-results/$symbol-error.json"
-              failed=$((failed+1))
+            tmp="research-results/$symbol.json.tmp"
+            echo "FETCH_START $symbol $(date -u +%FT%TZ)"
+            if curl --silent --show-error --fail-with-body --location \
+              --connect-timeout 15 --max-time 180 --retry 1 --retry-all-errors --retry-delay 3 \
+              --write-out "HTTP_STATUS %{http_code} TOTAL_SECONDS %{time_total} BYTES %{size_download}\\n" \
+              "$url" -o "$tmp" 2>"research-results/$symbol-curl.log"; then
+              mv "$tmp" "research-results/$symbol.json"
+              echo "FETCH_COMPLETE $symbol $(date -u +%FT%TZ)"
+            else
+              rc=$?
+              rm -f "$tmp"
+              echo "FETCH_FAILED $symbol CURL_EXIT $rc $(date -u +%FT%TZ)"
+              cat "research-results/$symbol-curl.log"
+              printf '{"status":"LIVE_ENDPOINT_REQUEST_FAILED","symbol":"%s","curl_exit":%s}\\n' "$symbol" "$rc" > "research-results/$symbol-error.json"
+            fi
+          }
+          active=0
+          for symbol in EURUSD GBPUSD USDJPY GBPJPY BTCUSD ETHUSD XAUUSD XAUUSDT; do
+            fetch_market "$symbol" &
+            active=$((active+1))
+            if [ "$active" -ge 2 ]; then
+              wait -n
+              active=$((active-1))
             fi
           done
+          wait
           python - <<'PY'
           import json
           from pathlib import Path
@@ -39,7 +61,11 @@ jobs:
           for path in sorted(Path("research-results").glob("*.json")):
               if path.name.endswith("-error.json"):
                   continue
-              data = json.loads(path.read_text())
+              try:
+                  data = json.loads(path.read_text())
+              except Exception as exc:
+                  print("INVALID_JSON", path.name, repr(exc))
+                  continue
               symbol = data.get("symbol", path.stem)
               variants = data.get("variants", {})
               missing = [v for v in required if v not in variants]
