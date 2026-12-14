@@ -1,3 +1,4 @@
+# Runs the deployed research-only comparison and preserves the raw JSON artifact.
 name: AURIX live RSI research
 on:
   push:
