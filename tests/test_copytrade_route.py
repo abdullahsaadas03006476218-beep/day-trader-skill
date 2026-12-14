@@ -5,6 +5,7 @@ import unittest
 from datetime import datetime, timezone
 from http.server import HTTPServer
 from urllib.error import HTTPError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from unittest.mock import patch
 
@@ -77,9 +78,10 @@ class CopyTradeRouteTests(unittest.TestCase):
         )
         with patch.dict(os.environ, {"COPYTRADE_WEBHOOK_TOKEN": "test-secret"}), \
              patch("railway_app.server.myfxbook_client_from_env") as client:
-            response = urlopen(request, timeout=3)
-            page = response.read().decode()
-        self.assertEqual(response.status, 401)
+            with self.assertRaises(HTTPError) as error:
+                urlopen(request, timeout=3)
+            page = error.exception.read().decode()
+        self.assertEqual(error.exception.code, 401)
         self.assertIn("TOKEN_REJECTED", page)
         client.assert_not_called()
 
