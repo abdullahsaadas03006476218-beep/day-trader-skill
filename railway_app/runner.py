@@ -15,6 +15,11 @@ import urllib.request
 from urllib.parse import urlencode
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Support both `python -m railway_app.runner` and the container's script-path invocation.
+_REPO_ROOT = str(Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 from railway_app.unified_scan import build_unified_market_scan, CORE_MARKETS, EXTENDED_PUBLIC_MARKETS
 
 ROOT = Path(__file__).resolve().parents[1]
