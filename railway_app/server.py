@@ -233,8 +233,11 @@ async function runMyfxbookTest(){
                 self.respond(503, {"status": "NOT_CONFIGURED", "error": str(exc)[:160],
                     "trade_execution": "disabled", "orders_placed": False,
                     "exness_access": "not_used", "credentials_exposed": False})
-            except Exception:
+            except Exception as exc:
+                # Expose only the exception class, never credential values or raw request data.
                 self.respond(503, {"status": "MYFXBOOK_UNAVAILABLE",
+                    "error": "MYFXBOOK_API_ERROR",
+                    "diagnostic": type(exc).__name__,
                     "trade_execution": "disabled", "orders_placed": False,
                     "exness_access": "not_used", "credentials_exposed": False})
             return
