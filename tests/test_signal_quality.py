@@ -42,18 +42,31 @@ class SignalQualityTests(unittest.TestCase):
         self.assertIsNone(result["reference_levels"])
 
 
-    def test_5m_candle_older_than_two_intervals_fails_closed(self):
-        self.frames["5m"]["as_of"] = (self.now - timedelta(minutes=10, seconds=1)).isoformat()
+    def test_5m_candle_older_than_one_interval_plus_allowance_fails_closed(self):
+        self.frames["5m"]["as_of"] = (self.now - timedelta(minutes=6, seconds=1)).isoformat()
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["quality_status"], "QUALITY_FILTER_FAILED")
         self.assertTrue(any("stale" in reason for reason in result["reasons"]))
         self.assertEqual(result["signal"], "WAIT")
 
-    def test_5m_candle_at_two_interval_boundary_is_fresh(self):
-        self.frames["5m"]["as_of"] = (self.now - timedelta(minutes=10)).isoformat()
+    def test_5m_candle_at_one_interval_plus_allowance_boundary_is_fresh(self):
+        self.frames["5m"]["as_of"] = (self.now - timedelta(minutes=6)).isoformat()
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["quality_status"], "BROKER_VERIFICATION_REQUIRED")
         self.assertEqual(result["signal"], "WAIT")
+
+    def test_each_timeframe_rejects_data_older_than_its_interval_plus_allowance(self):
+        intervals = {"4h": 4 * 60, "1h": 60, "15m": 15, "5m": 5}
+        for frame, minutes in intervals.items():
+            with self.subTest(frame=frame):
+                self.setUp()
+                self.frames[frame]["as_of"] = (
+                    self.now - timedelta(minutes=minutes, seconds=61)
+                ).isoformat()
+                result = grade_signal_quality(self.payload, self.now)
+                self.assertEqual(result["quality_status"], "QUALITY_FILTER_FAILED")
+                self.assertTrue(any(frame + " candle is stale" in reason
+                                    for reason in result["reasons"]))
 
     def test_timezone_naive_candle_timestamp_fails_closed(self):
         self.frames["5m"]["as_of"] = "2026-12-13T11:55:00"
