@@ -41,6 +41,20 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(result["candidate_signal"], "WAIT")
         self.assertIsNone(result["reference_levels"])
 
+
+    def test_5m_candle_older_than_two_intervals_fails_closed(self):
+        self.frames["5m"]["as_of"] = (self.now - timedelta(minutes=10, seconds=1)).isoformat()
+        result = grade_signal_quality(self.payload, self.now)
+        self.assertEqual(result["quality_status"], "QUALITY_FILTER_FAILED")
+        self.assertTrue(any("stale" in reason for reason in result["reasons"]))
+        self.assertEqual(result["signal"], "WAIT")
+
+    def test_5m_candle_at_two_interval_boundary_is_fresh(self):
+        self.frames["5m"]["as_of"] = (self.now - timedelta(minutes=10)).isoformat()
+        result = grade_signal_quality(self.payload, self.now)
+        self.assertEqual(result["quality_status"], "BROKER_VERIFICATION_REQUIRED")
+        self.assertEqual(result["signal"], "WAIT")
+
     def test_timezone_naive_candle_timestamp_fails_closed(self):
         self.frames["5m"]["as_of"] = "2026-12-13T11:55:00"
         result = grade_signal_quality(self.payload, self.now)
