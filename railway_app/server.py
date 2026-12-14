@@ -94,6 +94,15 @@ def _run_myfxbook_readonly_diagnostic():
             "exness_access": "not_used",
         })
 
+    # Emit only allowlisted diagnostic fields; never log API messages, credentials, or sessions.
+    print("MYFXBOOK_READONLY_DIAGNOSTIC " + json.dumps({
+        "status": MYFXBOOK_DIAGNOSTIC_STATUS.get("status"),
+        "stage": MYFXBOOK_DIAGNOSTIC_STATUS.get("stage"),
+        "reason": MYFXBOOK_DIAGNOSTIC_STATUS.get("reason"),
+        "error_type": MYFXBOOK_DIAGNOSTIC_STATUS.get("error_type"),
+        "checked_at": MYFXBOOK_DIAGNOSTIC_STATUS.get("checked_at"),
+    }, sort_keys=True), flush=True)
+
 
 
 def _public_crypto_provider_label(history):
