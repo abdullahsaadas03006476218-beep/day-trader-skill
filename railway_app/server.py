@@ -1,7 +1,7 @@
 """Read-only Railway analysis API. Broker execution is intentionally absent."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
-import json, os, hmac
+import json, os, hmac, threading
 from pathlib import Path
 from datetime import datetime, timezone
 from railway_app.analysis import analyze, fetch_candles
@@ -37,6 +37,64 @@ from railway_app.research_confluence import assess_research_confluence
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
           "trader-risk","trader-budget","trader-broker","trader-alerts","trader-analyst","trader-pelosi"]
+
+MYFXBOOK_DIAGNOSTIC_STATUS = {
+    "status": "CHECKING",
+    "trade_execution": "disabled",
+    "orders_placed": False,
+    "exness_access": "not_used",
+}
+
+
+def _run_myfxbook_readonly_diagnostic():
+    """Run one read-only credential/API check at process start; publish only safe status."""
+    checked_at = datetime.now(timezone.utc).isoformat()
+    try:
+        snapshot = myfxbook_client_from_env().snapshot()
+        MYFXBOOK_DIAGNOSTIC_STATUS.clear()
+        MYFXBOOK_DIAGNOSTIC_STATUS.update({
+            "status": "LOGIN_SUCCESS",
+            "checked_at": checked_at,
+            "own_account_count": len(snapshot.get("own_accounts", [])),
+            "watched_account_summary_count": len(snapshot.get("watched_accounts", [])),
+            "third_party_provider_verification": "NOT_ESTABLISHED",
+            "trade_execution": "disabled",
+            "orders_placed": False,
+            "exness_access": "not_used",
+        })
+    except MyfxbookAPIError as exc:
+        MYFXBOOK_DIAGNOSTIC_STATUS.clear()
+        MYFXBOOK_DIAGNOSTIC_STATUS.update({
+            "status": "MYFXBOOK_UNAVAILABLE",
+            "checked_at": checked_at,
+            "stage": exc.stage,
+            "reason": exc.reason,
+            "http_status": exc.http_status,
+            "trade_execution": "disabled",
+            "orders_placed": False,
+            "exness_access": "not_used",
+        })
+    except ValueError:
+        MYFXBOOK_DIAGNOSTIC_STATUS.clear()
+        MYFXBOOK_DIAGNOSTIC_STATUS.update({
+            "status": "NOT_CONFIGURED",
+            "checked_at": checked_at,
+            "trade_execution": "disabled",
+            "orders_placed": False,
+            "exness_access": "not_used",
+        })
+    except Exception as exc:
+        MYFXBOOK_DIAGNOSTIC_STATUS.clear()
+        MYFXBOOK_DIAGNOSTIC_STATUS.update({
+            "status": "DIAGNOSTIC_ERROR",
+            "checked_at": checked_at,
+            "error_type": type(exc).__name__,
+            "trade_execution": "disabled",
+            "orders_placed": False,
+            "exness_access": "not_used",
+        })
+
+
 
 def _public_crypto_provider_label(history):
     """Expose whether 4h history used the explicitly quality-gated hourly fallback."""
@@ -165,6 +223,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/copytrade/myfxbook/status":
             self.respond(200, myfxbook_configuration_status())
+            return
+        if parsed.path == "/copytrade/myfxbook/diagnostic-status":
+            self.respond(200, dict(MYFXBOOK_DIAGNOSTIC_STATUS))
             return
         if parsed.path == "/copytrade/myfxbook/test":
             page = """<!doctype html>
@@ -1427,4 +1488,6 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
 
 if __name__ == "__main__":
     start_configured_bot()
+    threading.Thread(target=_run_myfxbook_readonly_diagnostic, daemon=True,
+                     name="myfxbook-readonly-diagnostic").start()
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT","8080"))), Handler).serve_forever()
