@@ -325,6 +325,25 @@ def report():
     }
 
 
+
+def refresh_failed(now=None, retry_after_seconds=60, minimum_interval_seconds=900):
+    """Shorten the cooldown after a wholly unavailable refresh; never erase ledger data."""
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware.")
+    if (isinstance(retry_after_seconds, bool) or not isinstance(retry_after_seconds, int)
+            or not 1 <= retry_after_seconds < minimum_interval_seconds):
+        raise ValueError("retry_after_seconds must be positive and shorter than the refresh interval.")
+    with _locked_state() as path:
+        state = _read(path)
+        state["last_refresh"] = (
+            now.astimezone(timezone.utc)
+            - timedelta(seconds=minimum_interval_seconds - retry_after_seconds)
+        ).isoformat()
+        _write(path, state)
+    return {"retry_after_seconds": retry_after_seconds, "ledger_preserved": True}
+
+
 def refresh_due(now=None, minimum_interval_seconds=900):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
