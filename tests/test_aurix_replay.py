@@ -34,6 +34,15 @@ class AurixReplayTests(unittest.TestCase):
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
         self.assertIn("0.1", result["aggregate_oos_cost_sensitivity"])
+        self.assertIn("rejection_diagnostics", result)
+        self.assertEqual(
+            sum(result["rejection_diagnostics"]["quality_status_counts"].values()),
+            result["oos_bars_considered"] - result["data_quality_rejections"],
+        )
+        self.assertEqual(
+            sum(result["rejection_diagnostics"]["bias_combinations"].values()),
+            result["oos_bars_considered"] - result["data_quality_rejections"],
+        )
         self.assertTrue(all(fold["oos_bars"] >= 10 for fold in result["folds"]))
         self.assertTrue(all(trade["broker_quote_verified"] is False
                             for fold in result["folds"] for trade in fold["trades"]))
