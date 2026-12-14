@@ -167,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, myfxbook_configuration_status())
             return
         if parsed.path == "/copytrade/myfxbook/test":
-            page = b"""<!doctype html>
+            page = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Myfxbook read-only connection test</title>
 <style>body{font:16px system-ui;max-width:560px;margin:40px auto;padding:0 18px;color:#18212b}input,button{font:inherit;padding:12px;width:100%;box-sizing:border-box;margin:8px 0}button{cursor:pointer}pre{white-space:pre-wrap;background:#f3f5f7;padding:14px;border-radius:8px}</style></head>
@@ -181,7 +181,7 @@ try{const response=await fetch('/copytrade/myfxbook/snapshot',{method:'GET',head
 if(response.ok){result.textContent='LOGIN_SUCCESS\nStatus: '+String(data.status||'CONNECTED_READ_ONLY')+'\nYour accounts returned: '+(Array.isArray(data.own_accounts)?data.own_accounts.length:0)+'\nWatched-account summaries: '+(Array.isArray(data.watched_accounts)?data.watched_accounts.length:0)+'\nIndependently verified third-party providers: '+(data.independently_verified_third_party_provider_count??0)+'\nTrading: disabled | Exness: not used';}
 else{result.textContent=(response.status===401?'TOKEN_REJECTED':(data.error||'CONNECTION_FAILED'))+'\nHTTP '+response.status+'\nTrading: disabled | Exness: not used';}
 }catch(_){result.textContent='REQUEST_FAILED\nCould not reach the service.';}finally{button.disabled=false;token.value='';}});
-</script></body></html>"""
+</script></body></html>""".encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(page)))
