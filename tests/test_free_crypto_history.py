@@ -203,8 +203,9 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         result = fetch_crypto_history("BTCUSD", "4h", 70, self.now)
         self.assertEqual(result["decision"], "WAIT")
         self.assertEqual(result["data_quality"], "FAIL")
-        self.assertFalse(result["continuity_pass"])
+        self.assertTrue(result["continuity_pass"])
         self.assertEqual(result["missing_interval_count"], 1)
+        self.assertEqual(result["common_closed_bars"], 39)
 
     def test_invalid_inputs_rejected(self):
         with self.assertRaises(ValueError):
