@@ -39,6 +39,25 @@ def _normalize_frames(candles_by_timeframe, as_of):
     return normalized
 
 
+def _bump(counter, key):
+    counter[key] = counter.get(key, 0) + 1
+
+
+def _merge_diagnostics(fold_results):
+    merged = {
+        "quality_status_counts": {},
+        "rejection_reason_counts": {},
+        "bias_combinations": {},
+        "data_quality_errors": {},
+    }
+    for fold in fold_results:
+        diagnostics = fold["diagnostics"]
+        for category in merged:
+            for key, value in diagnostics[category].items():
+                merged[category][key] = merged[category].get(key, 0) + value
+    return merged
+
+
 def _stats(trades, cost_r):
     net = [item["gross_r"] - cost_r for item in trades]
     wins, losses = [v for v in net if v > 0], [v for v in net if v < 0]
@@ -64,6 +83,12 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
     counts = {"bars_considered": 0, "wait_or_no_candidate": 0,
               "data_quality_rejections": 0, "qualified_candidates": 0,
               "entries_skipped_at_fold_end": 0, "bars_skipped_while_position_open": 0}
+    diagnostics = {
+        "quality_status_counts": {},
+        "rejection_reason_counts": {},
+        "bias_combinations": {},
+        "data_quality_errors": {},
+    }
     next_signal_index = start
     crypto = symbol in ("BTCUSD", "ETHUSD")
     for signal_index in range(start, end - 1):
@@ -85,17 +110,32 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
         if errors or len(snapshot) != 4:
             counts["data_quality_rejections"] += 1
             counts["wait_or_no_candidate"] += 1
+            if errors:
+                for interval, message in errors.items():
+                    _bump(diagnostics["data_quality_errors"], interval + ": " + message)
+            else:
+                _bump(diagnostics["data_quality_errors"], "unknown: incomplete_snapshot")
             continue
+        bias_key = "|".join(interval + "=" + snapshot[interval]["bias"]
+                            for interval, _ in TIMEFRAMES)
+        _bump(diagnostics["bias_combinations"], bias_key)
         quality = grade_signal_quality(
             {"timeframes": snapshot}, now=decision_time,
             broker_quote_verified=False, contract_spec_verified=False)
         # Candidate only when every technical rule passes. Broker verification
         # deliberately remains false; no execution eligibility is implied.
-        if quality.get("quality_status") != "BROKER_VERIFICATION_REQUIRED":
+        quality_status = str(quality.get("quality_status") or "UNKNOWN")
+        _bump(diagnostics["quality_status_counts"], quality_status)
+        for reason in quality.get("reasons") or []:
+            _bump(diagnostics["rejection_reason_counts"], str(reason))
+        if quality_status != "BROKER_VERIFICATION_REQUIRED":
+            if not quality.get("reasons"):
+                _bump(diagnostics["rejection_reason_counts"], quality_status)
             counts["wait_or_no_candidate"] += 1
             continue
         side, levels = quality.get("candidate_signal"), quality.get("reference_levels") or {}
         if side not in ("BUY", "SELL") or not levels:
+            _bump(diagnostics["rejection_reason_counts"], "Candidate missing valid side or reference levels.")
             counts["wait_or_no_candidate"] += 1
             continue
         counts["qualified_candidates"] += 1
@@ -186,6 +226,7 @@ def run_aurix_replay(candles_by_timeframe, *, symbol, as_of=None, folds=4,
             "oos_end": five_minute[end - 1]["time"], "counts": counts,
             "gross_oos": _stats(trades, 0.0),
             "cost_sensitivity": {str(cost): _stats(trades, cost) for cost in COST_SENSITIVITY_R},
+            "diagnostics": diagnostics,
             "trades": trades,
         })
     sensitivity = {str(cost): _stats(all_trades, cost) for cost in COST_SENSITIVITY_R}
@@ -201,6 +242,7 @@ def run_aurix_replay(candles_by_timeframe, *, symbol, as_of=None, folds=4,
         "data_quality_rejections": sum(x["counts"]["data_quality_rejections"] for x in fold_results),
         "qualified_candidates": sum(x["counts"]["qualified_candidates"] for x in fold_results),
         "closed_oos_trades": len(all_trades), "folds": fold_results,
+        "rejection_diagnostics": _merge_diagnostics(fold_results),
         "aggregate_oos_gross": _stats(all_trades, 0.0),
         "aggregate_oos_cost_sensitivity": sensitivity,
         "sample_status": "INSUFFICIENT_FOR_EDGE_CLAIM" if len(all_trades) < 100 else "INITIAL_RESEARCH_SAMPLE_ONLY",
