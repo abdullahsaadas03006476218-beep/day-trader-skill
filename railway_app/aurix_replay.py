@@ -78,6 +78,39 @@ def _stats(trades, cost_r):
     }
 
 
+def _coverage_audit(frames, five_minute, start, end):
+    """Describe timeframe coverage over the OOS window without filling missing bars."""
+    oos_start = _parse_time(five_minute[start]["time"])
+    oos_end = _parse_time(five_minute[end - 1]["time"]) + timedelta(minutes=5)
+    result = {}
+    for interval, seconds in TIMEFRAMES:
+        rows = frames[interval]
+        stamps = [_parse_time(row["time"]) for row in rows]
+        gaps = [
+            (stamps[i] - stamps[i - 1]).total_seconds()
+            for i in range(1, len(stamps))
+            if (stamps[i] - stamps[i - 1]).total_seconds() > seconds
+        ]
+        in_window = [
+            stamp for stamp in stamps
+            if stamp + timedelta(seconds=seconds) > oos_start and stamp < oos_end
+        ]
+        latest_close = stamps[-1] + timedelta(seconds=seconds)
+        result[interval] = {
+            "interval_seconds": seconds,
+            "first_open": stamps[0].isoformat(),
+            "last_open": stamps[-1].isoformat(),
+            "last_close": latest_close.isoformat(),
+            "candles_overlapping_oos_window": len(in_window),
+            "oos_window_start": oos_start.isoformat(),
+            "oos_window_end": oos_end.isoformat(),
+            "largest_gap_seconds": int(max(gaps)) if gaps else 0,
+            "gaps_longer_than_one_interval": len(gaps),
+            "gap_classification": "observed_gap_not_assumed_market_outage",
+        }
+    return result
+
+
 def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
     trades = []
     counts = {"bars_considered": 0, "wait_or_no_candidate": 0,
@@ -230,6 +263,7 @@ def run_aurix_replay(candles_by_timeframe, *, symbol, as_of=None, folds=4,
             "trades": trades,
         })
     sensitivity = {str(cost): _stats(all_trades, cost) for cost in COST_SENSITIVITY_R}
+    coverage_audit = _coverage_audit(frames, five_minute, first_test, len(five_minute))
     return {
         "status": "AURIX_EXACT_RULE_REPLAY_COMPLETE",
         "strategy_version": STRATEGY_VERSION,
@@ -237,6 +271,7 @@ def run_aurix_replay(candles_by_timeframe, *, symbol, as_of=None, folds=4,
         "method": "fixed_strategy_chronological_expanding_history_oos_folds_no_parameter_optimization",
         "symbol": symbol, "source_data": "public_reference_ohlc_mid_only",
         "data_candles": {key: len(value) for key, value in frames.items()},
+        "timeframe_coverage_audit": coverage_audit,
         "oos_bars_considered": sum(x["counts"]["bars_considered"] for x in fold_results),
         "wait_or_no_candidate_bars": sum(x["counts"]["wait_or_no_candidate"] for x in fold_results),
         "data_quality_rejections": sum(x["counts"]["data_quality_rejections"] for x in fold_results),
