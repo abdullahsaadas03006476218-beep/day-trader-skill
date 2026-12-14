@@ -39,6 +39,42 @@ def _normalize_frames(candles_by_timeframe, as_of):
     return normalized
 
 
+def _coverage_diagnostics(frames):
+    """Describe timeframe coverage without filling gaps or changing signal rules."""
+    summaries = {}
+    first_closes, last_closes = [], []
+    for interval, seconds in TIMEFRAMES:
+        rows = frames[interval]
+        stamps = [_parse_time(row["time"]) for row in rows]
+        closes = [stamp + timedelta(seconds=seconds) for stamp in stamps]
+        gaps = [
+            int((stamps[index] - stamps[index - 1]).total_seconds())
+            for index in range(1, len(stamps))
+            if (stamps[index] - stamps[index - 1]).total_seconds() > seconds * 1.5
+        ]
+        summaries[interval] = {
+            "candles": len(rows),
+            "interval_seconds": seconds,
+            "first_open": stamps[0].isoformat(),
+            "last_open": stamps[-1].isoformat(),
+            "last_close": closes[-1].isoformat(),
+            "largest_gap_seconds": max(gaps, default=0),
+            "gaps_over_1_5_intervals": len(gaps),
+        }
+        first_closes.append(closes[0])
+        last_closes.append(closes[-1])
+    overlap_start = max(first_closes)
+    overlap_end = min(last_closes)
+    return {
+        "timeframes": summaries,
+        "common_history_start": overlap_start.isoformat(),
+        "common_latest_closed_at": overlap_end.isoformat(),
+        "common_history_overlap_seconds": max(0, int((overlap_end - overlap_start).total_seconds())),
+        "coverage_overlaps": overlap_end >= overlap_start,
+        "gap_policy": "Gaps are reported, never synthesized; FX weekend/session closures may create legitimate gaps.",
+    }
+
+
 def _bump(counter, key):
     counter[key] = counter.get(key, 0) + 1
 
@@ -237,6 +273,7 @@ def run_aurix_replay(candles_by_timeframe, *, symbol, as_of=None, folds=4,
         "method": "fixed_strategy_chronological_expanding_history_oos_folds_no_parameter_optimization",
         "symbol": symbol, "source_data": "public_reference_ohlc_mid_only",
         "data_candles": {key: len(value) for key, value in frames.items()},
+        "coverage_diagnostics": _coverage_diagnostics(frames),
         "oos_bars_considered": sum(x["counts"]["bars_considered"] for x in fold_results),
         "wait_or_no_candidate_bars": sum(x["counts"]["wait_or_no_candidate"] for x in fold_results),
         "data_quality_rejections": sum(x["counts"]["data_quality_rejections"] for x in fold_results),
