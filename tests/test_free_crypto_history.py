@@ -261,6 +261,18 @@ class FreeCryptoHistoryTests(unittest.TestCase):
         self.assertIn("instId=BTC-USDT", fetch.call_args.args[0])
         self.assertIn("bar=5m", fetch.call_args.args[0])
 
+    @patch("railway_app.free_crypto_history._get_json")
+    def test_okx_daily_bars_use_utc_boundary(self, fetch):
+        from railway_app.free_crypto_history import _fetch_okx
+        stamp = (self.times[-1] // 86400) * 86400
+        fetch.return_value = {
+            "code": "0",
+            "data": [[str(stamp * 1000), "99", "101", "98", "100", "10", "1000", "1000", "1"]],
+        }
+        result = _fetch_okx("BTCUSD", "1d", 70)
+        self.assertIn("bar=1Dutc", fetch.call_args.args[0])
+        self.assertEqual(list(result), [stamp])
+
 
 if __name__ == "__main__":
     unittest.main()
