@@ -1,0 +1,57 @@
+name: AURIX live RSI research
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/aurix-live-rsi-research.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run-live-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch production EURUSD comparison
+        shell: bash
+        run: |
+          mkdir -p research-results
+          URL="https://day-trader-analysis-production.up.railway.app/aurix-rsi-variant-research?symbol=EURUSD&folds=4"
+          if ! curl --silent --show-error --fail-with-body --location --max-time 180 "$URL" -o research-results/eurusd.json; then
+            printf '{"status":"LIVE_ENDPOINT_REQUEST_FAILED","symbol":"EURUSD"}\n' > research-results/eurusd-error.json
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("research-results/eurusd.json")
+          data = json.loads(p.read_text())
+          required = {"CUTLER_BASELINE", "WILDER_RSI", "BEARISH_PULLBACK"}
+          variants = data.get("variants", {})
+          missing = sorted(required - set(variants))
+          print("status:", data.get("status"))
+          print("symbol:", data.get("symbol"))
+          print("production_rules_changed:", data.get("production_rules_changed"))
+          for name in sorted(required):
+              row = variants.get(name, {})
+              metrics = row.get("aggregate_cost_sensitivity", {}).get("0.1", {})
+              print(name, {
+                  "closed_oos_trades": row.get("closed_oos_trades"),
+                  "win_rate_pct": metrics.get("win_rate_pct"),
+                  "expectancy_net_r": metrics.get("expectancy_net_r"),
+                  "profit_factor": metrics.get("profit_factor"),
+                  "sample_status": row.get("sample_status"),
+              })
+          if data.get("status") != "AURIX_RSI_VARIANT_RESEARCH_COMPLETE" or missing:
+              raise SystemExit("Research response incomplete; missing variants: " + str(missing))
+          if data.get("production_rules_changed") is not False:
+              raise SystemExit("Safety check failed: production rules must remain unchanged.")
+          PY
+      - name: Save research output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurix-live-rsi-research
+          path: research-results/
+          if-no-files-found: warn
+          retention-days: 14
