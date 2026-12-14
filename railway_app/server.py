@@ -8,6 +8,7 @@ from railway_app.analysis import analyze, fetch_candles
 from railway_app.mtf_analysis import multi_timeframe_analysis
 from railway_app.market_sources import market_intelligence
 from railway_app.universal_market_data import coverage_report, read_quote
+from railway_app.market_universe import discover_instruments
 from railway_app.free_market_intelligence import free_source_coverage, read_free_reference
 from railway_app.free_crypto_history import fetch_crypto_history
 from railway_app.risk_gate import configured_risk_cap_usd
@@ -152,12 +153,26 @@ class Handler(BaseHTTPRequestHandler):
                                                   "XAUUSD":"Yahoo Finance public reference", "EURUSD":"Yahoo Finance public reference", "USDJPY":"Yahoo Finance public reference", "GBPUSD":"Yahoo Finance public reference", "GBPJPY":"Yahoo Finance public reference"},
                                "analysis_endpoints":{"/forex-intelligence":"public-only 4h/1h/15m/5m forex trend/momentum candidate analysis; BUY_WATCH/SELL_WATCH/WAIT only; no broker access", "/kronos-forecast":"optional isolated Kronos-mini 12x5m numeric research forecast; disabled unless KRONOS_SERVICE_URL is configured", "/signal-quality":"public-only 4h/1h/15m/5m candidate analysis; broker not accessed", "/analyze":"single timeframe","/multi-timeframe":"broker-backed route; do not use for public-only analysis","/backtest":"historical cost-aware research with chronological holdout","/forward-test/report":"persisted shadow-prediction outcomes, never broker fills","/forward-test/refresh":"rate-limited public-reference shadow testing refresh","/multi-market-risk-report":"five-market broker-minimum-volume risk feasibility research","/cost-audit":"cost-inclusive arithmetic; always fail-closed without broker verification"},
                                "market_intelligence":"/market-intelligence/coverage",
+                               "instrument_discovery":"/market-intelligence/universe",
                                "provider_quote":"/market-intelligence/quote?symbol=SYMBOL&asset_class=CLASS",
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
             return
         if parsed.path == "/market-intelligence/coverage":
             self.respond(200, coverage_report())
+            return
+        if parsed.path == "/market-intelligence/universe":
+            q = parse_qs(parsed.query)
+            asset_class = q.get("asset_class", [""])[0] or None
+            query = q.get("q", [""])[0] or None
+            raw_limit = q.get("limit", ["100"])[0]
+            try:
+                result = discover_instruments(asset_class=asset_class, query=query, limit=raw_limit)
+                code = 200 if result.get("status") in ("OK", "EMPTY") else 503
+                self.respond(code, result)
+            except ValueError as exc:
+                self.respond(400, {"error": str(exc), "decision": "WAIT",
+                                   "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path == "/market-intelligence/free-sources":
             self.respond(200, free_source_coverage())

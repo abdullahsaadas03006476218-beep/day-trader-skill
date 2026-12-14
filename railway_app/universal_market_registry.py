@@ -26,6 +26,10 @@ PROVIDER_CANDIDATES: dict[str, dict[str, Any]] = {
     "fred_alfred": {"role": "macro_and_rates_reference", "asset_classes": ["rates_bonds", "forex", "equities", "commodities"], "status": "not_connected"},
     "cftc_cot": {"role": "public_positioning_reports", "asset_classes": ["futures", "commodities", "forex"], "status": "not_connected"},
     "tradingview_webhooks": {"role": "user_authorized_alert_ingestion", "asset_classes": list(ASSET_CLASSES), "status": "not_connected"},
+    "biquote_catalog": {"role": "dynamic_instrument_discovery_only", "asset_classes": ["forex", "equities", "crypto", "indices", "commodities"], "status": "catalogue_adapter_added"},
+    "trading_economics": {"role": "macro_calendar_news_and_indicators_candidate", "asset_classes": ["forex", "equities", "commodities", "indices", "rates_bonds"], "status": "not_connected"},
+    "itick": {"role": "multi_asset_quotes_bars_depth_and_news_candidate", "asset_classes": ["equities", "forex", "indices", "crypto", "futures", "etfs"], "status": "not_connected"},
+    "siftingio": {"role": "cross_market_data_and_us_fundamentals_candidate", "asset_classes": ["equities", "forex", "crypto", "commodities"], "status": "not_connected"},
 }
 
 ANALYSIS_ONLY_POLICY = {
