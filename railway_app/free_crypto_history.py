@@ -142,7 +142,7 @@ def _fetch_okx(symbol, interval, limit):
     """Fetch unauthenticated OKX spot candles; return normalized UTC OHLC."""
     instrument = PAIRS[symbol]["okx"]
     bar = {"1m": "1m", "5m": "5m", "15m": "15m",
-           "1h": "1H", "4h": "4H", "1d": "1D"}[interval]
+           "1h": "1H", "4h": "4H", "1d": "1Dutc"}[interval]
     base_url = __import__("os").environ.get("OKX_API_BASE_URL", "https://www.okx.com").rstrip("/")
     url = base_url + "/api/v5/market/candles?" + urllib.parse.urlencode({
         "instId": instrument, "bar": bar, "limit": min(limit, 300),
