@@ -9,6 +9,8 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -208,6 +210,39 @@ def ensure_user_risk_config():
     return "created_from_user_approved_limits"
 
 
+
+def refresh_forward_testing(timeout=180):
+    """Ask the analysis service to update its persistent public-reference shadow ledger."""
+    base = os.environ.get(
+        "ANALYSIS_API_URL",
+        "https://day-trader-analysis-production.up.railway.app"
+    ).rstrip("/")
+    request = urllib.request.Request(
+        base + "/forward-test/refresh", data=b"", method="POST",
+        headers={"Content-Type": "application/json", "User-Agent": "day-trader-shadow-runner/1.0"}
+    )
+    started = datetime.now(timezone.utc).isoformat()
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+            status = "success" if response.status == 200 and payload.get("status") in (
+                "REFRESH_COMPLETE", "REFRESH_COOLDOWN"
+            ) else "source_unavailable"
+            return {
+                "skill": "forward-testing", "status": status,
+                "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
+                "report": payload.get("report", {}),
+                "source_errors": payload.get("source_errors", []),
+                "execution": "disabled",
+            }
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+        return {
+            "skill": "forward-testing", "status": "source_unavailable",
+            "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
+            "diagnostic": str(exc)[:180], "execution": "disabled",
+        }
+
+
 def main():
     config_status = ensure_user_risk_config()
     print("trader risk config: " + config_status, flush=True)
@@ -331,6 +366,9 @@ def main():
                 "trader/config.json needs user-approved risk settings",
                 flush=True
             )
+
+    # Forward-test only; this calls the public-reference analysis service and cannot trade.
+    results.append(refresh_forward_testing())
 
     write_json(MARKERS, markers)
     counts = {}
