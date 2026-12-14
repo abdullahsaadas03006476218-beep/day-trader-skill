@@ -35,6 +35,9 @@ class AurixReplayTests(unittest.TestCase):
         self.assertFalse(result["orders_placed"])
         self.assertIn("0.1", result["aggregate_oos_cost_sensitivity"])
         self.assertIn("rejection_diagnostics", result)
+        self.assertIn("coverage_diagnostics", result)
+        self.assertTrue(result["coverage_diagnostics"]["coverage_overlaps"])
+        self.assertEqual(set(result["coverage_diagnostics"]["timeframes"]), {"4h", "1h", "15m", "5m"})
         self.assertEqual(
             sum(result["rejection_diagnostics"]["quality_status_counts"].values()),
             result["oos_bars_considered"] - result["data_quality_rejections"],
