@@ -546,7 +546,14 @@ class Handler(BaseHTTPRequestHandler):
                     "warning": "Kronos output is a model projection, not a calibrated probability, BUY/SELL signal, Exness quote, or trade approval."
                 })
                 if result.get("status") == "FORECAST_ONLY":
-                    result["research_intelligence"] = assess_research_confluence(candles, result)
+                    research = assess_research_confluence(candles, result)
+                    result["research_intelligence"] = research
+                    result["decision"] = research.get("decision", "NO_VALID_SETUP")
+                    result["signal_status"] = research.get("signal_status", "NO_VALID_SETUP")
+                    result["trade_plan"] = research.get("trade_plan")
+                    result["analysis_only"] = True
+                    result["trade_execution"] = "disabled"
+                    result["orders_placed"] = False
                 status_code = 200 if result.get("status") == "FORECAST_ONLY" else 503
                 self.respond(status_code, result)
             except ValueError as exc:
