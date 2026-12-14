@@ -82,6 +82,23 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         self.assertFalse(refresh_due(first + timedelta(minutes=10), minimum_interval_seconds=900))
         self.assertTrue(refresh_due(first + timedelta(minutes=16), minimum_interval_seconds=900))
 
+    def test_rejects_invalid_horizon_and_provenance(self):
+        with self.assertRaisesRegex(ValueError, "horizon_bars"):
+            record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                              as_of=self.stamp(0), source_provenance={}, horizon_bars=0)
+        with self.assertRaisesRegex(ValueError, "source_provenance"):
+            record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                              as_of=self.stamp(0), source_provenance=[])
+
+    def test_rejects_gapped_evaluation_candles(self):
+        record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                          as_of=self.stamp(0), source_provenance={})
+        with self.assertRaisesRegex(ValueError, "consecutive"):
+            evaluate_predictions("BTCUSD", [
+                {"time": self.stamp(5), "open": 100, "high": 101, "low": 99, "close": 100},
+                {"time": self.stamp(15), "open": 100, "high": 101, "low": 99, "close": 100},
+            ])
+
     def test_rejects_naive_timestamp_and_invalid_levels(self):
         with self.assertRaises(ValueError):
             record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),

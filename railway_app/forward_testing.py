@@ -96,6 +96,10 @@ def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provena
         raise ValueError("BUY levels must satisfy stop < entry < target.")
     if side == "SELL" and not target < entry < stop:
         raise ValueError("SELL levels must satisfy target < entry < stop.")
+    if isinstance(horizon_bars, bool) or not isinstance(horizon_bars, int) or not 1 <= horizon_bars <= 1000:
+        raise ValueError("horizon_bars must be an integer from 1 to 1000.")
+    if not isinstance(source_provenance, dict):
+        raise ValueError("source_provenance must be a structured object.")
     stamp = _stamp(as_of)
     risk = abs(entry - stop)
     identity = "|".join((symbol, side, stamp.isoformat(), format(entry, ".12g")))
@@ -138,8 +142,11 @@ def evaluate_predictions(symbol, candles):
             raise ValueError("Candle high bound is invalid.")
         if values["low"] > min(values["open"], values["close"], values["high"]):
             raise ValueError("Candle low bound is invalid.")
-        if previous is not None and stamp <= previous:
-            raise ValueError("Evaluation candles must be strictly chronological.")
+        if previous is not None:
+            if stamp <= previous:
+                raise ValueError("Evaluation candles must be strictly chronological.")
+            if (stamp - previous).total_seconds() != 300:
+                raise ValueError("5m evaluation candles must be consecutive; missing intervals invalidate the holding horizon.")
         previous = stamp
         normalized.append({"time": stamp, **values})
 
