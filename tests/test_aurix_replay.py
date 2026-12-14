@@ -35,6 +35,11 @@ class AurixReplayTests(unittest.TestCase):
         self.assertFalse(result["orders_placed"])
         self.assertIn("0.1", result["aggregate_oos_cost_sensitivity"])
         self.assertIn("rejection_diagnostics", result)
+        self.assertEqual(set(result["timeframe_coverage_audit"]), {"4h", "1h", "15m", "5m"})
+        for interval, audit in result["timeframe_coverage_audit"].items():
+            self.assertGreater(audit["candles_overlapping_oos_window"], 0, interval)
+            self.assertGreaterEqual(audit["largest_gap_seconds"], 0)
+            self.assertEqual(audit["gap_classification"], "observed_gap_not_assumed_market_outage")
         self.assertEqual(
             sum(result["rejection_diagnostics"]["quality_status_counts"].values()),
             result["oos_bars_considered"] - result["data_quality_rejections"],
