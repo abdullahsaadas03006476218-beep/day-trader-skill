@@ -59,10 +59,9 @@ class PublicCryptoMtfTests(unittest.TestCase):
         def session_gap_loader(symbol, interval):
             candles, provider = self.loader(symbol, interval)
             if interval == "15m":
-                for candle in candles[81:]:
-                    candle["time"] = (
-                        datetime.fromisoformat(candle["time"]) + timedelta(hours=12)
-                    ).isoformat()
+                # Simulate a market-session closure: the feed omits 12 hours
+                # of bars but remains chronological and current at its tail.
+                candles = candles[:81] + candles[129:]
             return candles, provider
         with patch("railway_app.mtf_analysis.broker_readiness_gate",
                    return_value={"status": "NO TRADE"}):
