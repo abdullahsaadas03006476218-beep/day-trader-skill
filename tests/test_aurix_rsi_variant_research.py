@@ -7,16 +7,16 @@ from railway_app.aurix_rsi_variant_research import (
 
 
 class AurixRsiVariantResearchTests(unittest.TestCase):
-    def fixtures(self, now):
+    def fixtures(self, now, bars=200):
         result = {}
         seconds_by_frame = {"4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
         for frame, seconds in seconds_by_frame.items():
             rows, close = [], 100.0
             changes = (0.20, -0.15, 0.20, -0.15, 0.10)
-            for index in range(200):
+            for index in range(bars):
                 if index:
                     close += changes[(index - 1) % len(changes)]
-                stamp = now - timedelta(seconds=seconds * (200 - index))
+                stamp = now - timedelta(seconds=seconds * (bars - index))
                 rows.append({
                     "time": stamp.isoformat(), "open": close - 0.01,
                     "high": close + 0.08, "low": close - 0.08, "close": close,
@@ -67,6 +67,18 @@ class AurixRsiVariantResearchTests(unittest.TestCase):
             )
             self.assertIn("0.1", result["variants"][variant]["aggregate_cost_sensitivity"])
 
+    def test_indexed_research_handles_extended_history(self):
+        now = datetime(2026, 12, 15, 0, 0, tzinfo=timezone.utc)
+        result = run_aurix_rsi_variant_research(
+            self.fixtures(now, bars=1200), symbol="EURUSD", as_of=now, folds=4
+        )
+        self.assertEqual(result["status"], "AURIX_RSI_VARIANT_RESEARCH_COMPLETE")
+        for variant in VARIANTS:
+            self.assertEqual(len(result["variants"][variant]["folds"]), 4)
+            self.assertEqual(
+                result["variants"][variant]["folds"][0]["oos_bars"],
+                result["comparison_controls"]["fold_boundaries"][0]["oos_bars"],
+            )
     def test_bad_fold_parameters_rejected(self):
         now = datetime(2026, 12, 15, 0, 0, tzinfo=timezone.utc)
         with self.assertRaisesRegex(ValueError, "folds"):
