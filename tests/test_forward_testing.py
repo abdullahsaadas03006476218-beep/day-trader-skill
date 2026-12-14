@@ -99,6 +99,17 @@ class ForwardTestingLedgerTests(unittest.TestCase):
                 {"time": self.stamp(15), "open": 100, "high": 101, "low": 99, "close": 100},
             ])
 
+    def test_does_not_shift_old_prediction_horizon_when_first_future_bar_is_missing(self):
+        record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                          as_of=self.stamp(0), source_provenance={})
+        result = evaluate_predictions("BTCUSD", [
+            {"time": self.stamp(10), "open": 100, "high": 104, "low": 97, "close": 101},
+            {"time": self.stamp(15), "open": 101, "high": 104, "low": 99, "close": 103},
+        ])
+        self.assertEqual(result["updated"], 0)
+        self.assertEqual(report()["open"], 1)
+        self.assertEqual(report()["closed"], 0)
+
     def test_rejects_naive_timestamp_and_invalid_levels(self):
         with self.assertRaises(ValueError):
             record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
