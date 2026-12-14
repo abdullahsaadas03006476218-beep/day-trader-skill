@@ -36,7 +36,8 @@ class SignalQualityRouteTests(unittest.TestCase):
 
     def test_route_returns_public_levels_and_never_touches_exness(self):
         url = self.base_url + "/signal-quality?symbol=BTCUSD"
-        with patch("railway_app.server.multi_timeframe_analysis", return_value=self.aligned_analysis()), patch(
+        with patch("railway_app.server.fetch_crypto_history", return_value={"data_quality": "PASS", "candles": [], "source_count": 3}), patch(
+            "railway_app.server.multi_timeframe_analysis", return_value=self.aligned_analysis()), patch(
             "railway_app.server.ExnessReadOnlyClient.from_env",
             side_effect=AssertionError("Exness must not be accessed"),
         ), patch("railway_app.server.read_market_snapshot",
@@ -54,16 +55,15 @@ class SignalQualityRouteTests(unittest.TestCase):
 
     def test_missing_public_data_returns_wait_without_broker_access(self):
         url = self.base_url + "/signal-quality?symbol=BTCUSD"
-        with patch("railway_app.server.multi_timeframe_analysis",
+        with patch("railway_app.server.fetch_crypto_history",
                    side_effect=RuntimeError("public feed unavailable")), patch(
             "railway_app.server.ExnessReadOnlyClient.from_env",
             side_effect=AssertionError("Exness must not be accessed"),
         ):
-            with self.assertRaises(HTTPError) as caught:
-                urlopen(url, timeout=3)
-            result = json.loads(caught.exception.read().decode())
-            self.assertEqual(caught.exception.code, 503)
+            result = json.loads(urlopen(url, timeout=3).read().decode())
         self.assertEqual(result["signal"], "WAIT")
+        self.assertEqual(result["quality_status"], "INCOMPLETE_TIMEFRAMES")
+        self.assertTrue(result["timeframe_errors"])
         self.assertEqual(result["trade_execution"], "disabled")
         self.assertFalse(result["orders_placed"])
 

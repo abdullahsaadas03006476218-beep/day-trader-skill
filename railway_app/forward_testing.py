@@ -1,0 +1,265 @@
+"""Persistent, analysis-only forward testing for public-reference candidates.
+
+Predictions are shadow records, never broker orders. Outcomes use subsequent
+closed OHLC bars; if stop and target are both touched in one bar, stop wins.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import fcntl
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import tempfile
+import threading
+
+_DEFAULT_STATE = "/data/forward-testing/state.json"
+_THREAD_LOCK = threading.RLock()
+HORIZON_BARS = 12
+
+
+def _state_path():
+    return Path(os.environ.get("FORWARD_TEST_STATE_PATH", _DEFAULT_STATE))
+
+
+@contextmanager
+def _locked_state():
+    path = _state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_suffix(path.suffix + ".lock")
+    with _THREAD_LOCK:
+        with lock_path.open("a+") as lock_file:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield path
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def _read(path):
+    if not path.exists():
+        return {"schema_version": 1, "predictions": [], "last_refresh": None}
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise RuntimeError("Forward-test state is unreadable; refusing to overwrite it.")
+    if not isinstance(state, dict) or state.get("schema_version") != 1 or not isinstance(state.get("predictions"), list):
+        raise RuntimeError("Forward-test state schema is invalid; refusing to overwrite it.")
+    return state
+
+
+def _write(path, state):
+    fd, temporary = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(state, handle, separators=(",", ":"), sort_keys=True)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _stamp(value):
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("Forward-test timestamps must include an explicit timezone.")
+    return parsed.astimezone(timezone.utc)
+
+
+def _finite_positive(value, label):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(label + " must be numeric.")
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(label + " must be finite and positive.")
+    return number
+
+
+def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provenance,
+                      evidence_score=None, horizon_bars=HORIZON_BARS):
+    symbol = str(symbol or "").strip().upper()
+    side = str(candidate_signal or "").strip().upper()
+    if not symbol or len(symbol) > 24 or side not in ("BUY", "SELL"):
+        raise ValueError("A symbol and BUY/SELL candidate are required.")
+    if not isinstance(levels, dict):
+        raise ValueError("Indicative reference levels are required.")
+    entry = _finite_positive(levels.get("entry_reference"), "entry_reference")
+    stop = _finite_positive(levels.get("stop_loss_reference"), "stop_loss_reference")
+    target = _finite_positive(levels.get("take_profit_reference"), "take_profit_reference")
+    if side == "BUY" and not stop < entry < target:
+        raise ValueError("BUY levels must satisfy stop < entry < target.")
+    if side == "SELL" and not target < entry < stop:
+        raise ValueError("SELL levels must satisfy target < entry < stop.")
+    stamp = _stamp(as_of)
+    risk = abs(entry - stop)
+    identity = "|".join((symbol, side, stamp.isoformat(), format(entry, ".12g")))
+    prediction_id = hashlib.sha256(identity.encode()).hexdigest()[:24]
+    prediction = {
+        "id": prediction_id, "symbol": symbol, "side": side,
+        "interval": "5m", "entry_time": stamp.isoformat(),
+        "entry_reference": entry, "stop_reference": stop,
+        "target_reference": target, "risk_distance": risk,
+        "risk_reward": round(abs(target - entry) / risk, 6),
+        "horizon_bars": int(horizon_bars),
+        "evidence_score": evidence_score if isinstance(evidence_score, (int, float)) else None,
+        "source_provenance": source_provenance,
+        "status": "OPEN", "outcome": None,
+        "recorded_at": datetime.now(timezone.utc).isoformat(),
+        "execution": "NONE_RESEARCH_ONLY",
+    }
+    with _locked_state() as path:
+        state = _read(path)
+        existing = {item.get("id") for item in state["predictions"]}
+        if prediction_id in existing:
+            return {"recorded": False, "duplicate": True, "prediction_id": prediction_id}
+        if len(state["predictions"]) >= 10000:
+            raise RuntimeError("Forward-test ledger reached its 10,000-record safety limit.")
+        state["predictions"].append(prediction)
+        _write(path, state)
+    return {"recorded": True, "duplicate": False, "prediction_id": prediction_id}
+
+
+def evaluate_predictions(symbol, candles):
+    symbol = str(symbol or "").strip().upper()
+    if not isinstance(candles, list) or not candles:
+        raise ValueError("Closed public-reference candles are required.")
+    normalized = []
+    previous = None
+    for candle in candles:
+        stamp = _stamp(candle["time"])
+        values = {key: _finite_positive(candle[key], key) for key in ("open", "high", "low", "close")}
+        if values["high"] < max(values["open"], values["close"], values["low"]):
+            raise ValueError("Candle high bound is invalid.")
+        if values["low"] > min(values["open"], values["close"], values["high"]):
+            raise ValueError("Candle low bound is invalid.")
+        if previous is not None and stamp <= previous:
+            raise ValueError("Evaluation candles must be strictly chronological.")
+        previous = stamp
+        normalized.append({"time": stamp, **values})
+
+    updated = 0
+    with _locked_state() as path:
+        state = _read(path)
+        for prediction in state["predictions"]:
+            if prediction.get("symbol") != symbol or prediction.get("status") != "OPEN":
+                continue
+            entry_time = _stamp(prediction["entry_time"])
+            future = [bar for bar in normalized if bar["time"] > entry_time]
+            if not future:
+                continue
+            side = prediction["side"]
+            stop, target = prediction["stop_reference"], prediction["target_reference"]
+            horizon = prediction["horizon_bars"]
+            outcome = None
+            for index, bar in enumerate(future[:horizon], start=1):
+                if side == "BUY":
+                    stop_hit, target_hit = bar["low"] <= stop, bar["high"] >= target
+                else:
+                    stop_hit, target_hit = bar["high"] >= stop, bar["low"] <= target
+                if stop_hit and target_hit:
+                    exit_price, reason = stop, "STOP_AND_TARGET_SAME_BAR_STOP_ASSUMED"
+                elif stop_hit:
+                    exit_price, reason = stop, "STOP"
+                elif target_hit:
+                    exit_price, reason = target, "TARGET"
+                else:
+                    continue
+                outcome = (exit_price, reason, bar["time"], index)
+                break
+            if outcome is None and len(future) >= horizon:
+                bar = future[horizon - 1]
+                outcome = (bar["close"], "TIME_EXIT", bar["time"], horizon)
+            if outcome is None:
+                continue
+            exit_price, reason, exit_time, bars_held = outcome
+            direction = 1.0 if side == "BUY" else -1.0
+            pnl_r = direction * (exit_price - prediction["entry_reference"]) / prediction["risk_distance"]
+            prediction.update({
+                "status": "CLOSED", "outcome": reason,
+                "exit_time": exit_time.isoformat(), "exit_reference": round(exit_price, 12),
+                "bars_held": bars_held, "r_multiple": round(pnl_r, 8),
+                "positive_outcome": pnl_r > 0,
+                "same_bar_ambiguity_policy": "STOP_FIRST",
+            })
+            updated += 1
+        if updated:
+            _write(path, state)
+    return {"updated": updated, "symbol": symbol}
+
+
+def _wilson(wins, count):
+    if count <= 0:
+        return None
+    z = 1.959963984540054
+    p = wins / count
+    den = 1 + z*z/count
+    center = (p + z*z/(2*count)) / den
+    margin = z * math.sqrt(p*(1-p)/count + z*z/(4*count*count)) / den
+    return {"lower_pct": round(max(0, center-margin)*100, 2),
+            "upper_pct": round(min(1, center+margin)*100, 2),
+            "method": "95% Wilson interval; assumes independent outcomes"}
+
+
+def report():
+    with _locked_state() as path:
+        state = _read(path)
+    predictions = state["predictions"]
+    closed = [item for item in predictions if item.get("status") == "CLOSED"]
+    wins = [item for item in closed if item.get("r_multiple", 0) > 0]
+    losses = [item for item in closed if item.get("r_multiple", 0) < 0]
+    total_r = sum(item.get("r_multiple", 0) for item in closed)
+    gross_win = sum(item.get("r_multiple", 0) for item in wins)
+    gross_loss = abs(sum(item.get("r_multiple", 0) for item in losses))
+    by_symbol = {}
+    for symbol in sorted({item.get("symbol") for item in predictions}):
+        rows = [item for item in closed if item.get("symbol") == symbol]
+        positive = sum(1 for item in rows if item.get("r_multiple", 0) > 0)
+        by_symbol[symbol] = {
+            "closed": len(rows), "open": sum(1 for item in predictions if item.get("symbol") == symbol and item.get("status") == "OPEN"),
+            "win_rate_pct": round(100*positive/len(rows), 2) if rows else None,
+            "expectancy_r": round(sum(item.get("r_multiple", 0) for item in rows)/len(rows), 6) if rows else None,
+        }
+    return {
+        "status": "FORWARD_TESTING_ACTIVE" if predictions else "AWAITING_FIRST_QUALIFIED_CANDIDATE",
+        "as_of": datetime.now(timezone.utc).isoformat(),
+        "total_predictions": len(predictions), "open": sum(1 for item in predictions if item.get("status") == "OPEN"),
+        "closed": len(closed), "wins": len(wins), "losses": len(losses),
+        "win_rate_pct": round(100*len(wins)/len(closed), 2) if closed else None,
+        "win_rate_95_ci_pct": _wilson(len(wins), len(closed)),
+        "expectancy_r": round(total_r/len(closed), 6) if closed else None,
+        "profit_factor_r": round(gross_win/gross_loss, 4) if gross_loss else (None if not gross_win else "infinite"),
+        "sample_size_warning": "Fewer than 30 closed observations; descriptive results only." if len(closed) < 30 else None,
+        "by_symbol": by_symbol,
+        "methodology": {
+            "entry": "5m latest closed public-reference composite close at candidate timestamp",
+            "horizon_bars": HORIZON_BARS, "stop_target": "candidate reference levels as recorded",
+            "same_bar_stop_and_target": "STOP_FIRST conservative assumption",
+            "costs": "Not included: public spot OHLC cannot model broker CFD spread, commission, financing or slippage.",
+            "not_a_probability": True,
+        },
+        "data_source": "Binance/Coinbase/Kraken public spot reference composite; quality gated",
+        "analysis_only": True, "trade_execution": "disabled", "orders_placed": False,
+        "exness_access": "not_used",
+    }
+
+
+def refresh_due(now=None, minimum_interval_seconds=600):
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware.")
+    with _locked_state() as path:
+        state = _read(path)
+        previous = state.get("last_refresh")
+        if previous:
+            elapsed = (now.astimezone(timezone.utc) - _stamp(previous)).total_seconds()
+            if elapsed < minimum_interval_seconds:
+                return False
+        state["last_refresh"] = now.astimezone(timezone.utc).isoformat()
+        _write(path, state)
+        return True
