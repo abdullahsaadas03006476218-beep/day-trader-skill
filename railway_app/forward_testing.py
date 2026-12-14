@@ -89,13 +89,18 @@ def _finite_positive(value, label):
 
 
 def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provenance,
-                      evidence_score=None, horizon_bars=HORIZON_BARS):
+                      evidence_score=None, horizon_bars=HORIZON_BARS,
+                      strategy_version=DEFAULT_STRATEGY_VERSION):
     symbol = str(symbol or "").strip().upper()
     side = str(candidate_signal or "").strip().upper()
     if not symbol or len(symbol) > 24 or side not in ("BUY", "SELL"):
         raise ValueError("A symbol and BUY/SELL candidate are required.")
     if not isinstance(levels, dict):
         raise ValueError("Indicative reference levels are required.")
+    strategy_version = str(strategy_version or "").strip().upper()
+    if (not strategy_version or len(strategy_version) > 64 or
+            not strategy_version.replace("_", "").replace("-", "").replace(".", "").isalnum()):
+        raise ValueError("strategy_version must be a non-empty version label of at most 64 safe characters.")
     entry = _finite_positive(levels.get("entry_reference"), "entry_reference")
     stop = _finite_positive(levels.get("stop_loss_reference"), "stop_loss_reference")
     target = _finite_positive(levels.get("take_profit_reference"), "take_profit_reference")
@@ -117,10 +122,10 @@ def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provena
     if stamp.second != 0 or stamp.microsecond != 0 or stamp.minute % 5 != 0:
         raise ValueError("Forward-test entry timestamps must align to a 5-minute candle boundary.")
     risk = abs(entry - stop)
-    identity = "|".join((symbol, side, stamp.isoformat(), format(entry, ".12g")))
+    identity = "|".join((strategy_version, symbol, side, stamp.isoformat(), format(entry, ".12g")))
     prediction_id = hashlib.sha256(identity.encode()).hexdigest()[:24]
     prediction = {
-        "id": prediction_id, "symbol": symbol, "side": side,
+        "id": prediction_id, "strategy_version": strategy_version, "symbol": symbol, "side": side,
         "interval": "5m", "entry_time": stamp.isoformat(),
         "entry_time_semantics": "NEXT_BAR_OPEN_AT_CLOSE",
         "entry_reference": entry, "stop_reference": stop,
