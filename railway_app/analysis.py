@@ -1,11 +1,12 @@
 """Read-only technical analysis using public reference feeds; never routes orders."""
 import json
+import math
 import urllib.parse
 import urllib.request
 import urllib.error
 import time
 from railway_app.risk_gate import broker_readiness_gate, configured_risk_cap_usd
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 # Public Yahoo symbols are reference instruments only; they are not broker CFDs.
 # Energy futures and cash-index references are deliberately kept distinct.
@@ -35,6 +36,61 @@ PUBLIC_FEED_WARNING = (
     "commission and slippage may differ. Do not use this price as an executable entry. "
     "Analysis only; manual execution only; no broker orders are sent."
 )
+
+
+def _fetch_biquote_candles(symbol, interval, req_headers):
+    """Fetch validated closed public-reference bars from BiQuote as a fallback."""
+    if interval != "5m":
+        raise RuntimeError("BiQuote fallback is currently enabled only for 5m Kronos input.")
+    params = urllib.parse.urlencode({"interval": interval, "limit": 288})
+    url = "https://biquote.io/api/" + urllib.parse.quote(symbol) + "/ohlc?" + params
+    req = urllib.request.Request(url, headers=req_headers)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise RuntimeError("BiQuote public-reference feed unavailable: " +
+                           str(getattr(exc, "reason", exc))[:120]) from exc
+    if not isinstance(payload, dict) or str(payload.get("symbol", "")).upper() != symbol:
+        raise RuntimeError("BiQuote returned a mismatched symbol.")
+    if payload.get("interval") != interval or not isinstance(payload.get("bars"), list):
+        raise RuntimeError("BiQuote returned an invalid candle payload.")
+    normalized = []
+    for bar in payload["bars"]:
+        if not isinstance(bar, dict) or bar.get("isOpen") is not False:
+            continue
+        try:
+            stamp = datetime.fromisoformat(str(bar["openTime"]).replace("Z", "+00:00"))
+            if stamp.tzinfo is None or stamp.utcoffset() is None:
+                raise ValueError("timezone missing")
+            stamp = stamp.astimezone(timezone.utc)
+            if int(stamp.timestamp()) % 300 != 0:
+                raise ValueError("timestamp is not aligned to a 5m boundary")
+            values = {key: float(bar[key]) for key in ("open", "high", "low", "close")}
+            if any(not math.isfinite(value) or value <= 0 for value in values.values()):
+                raise ValueError("non-finite or non-positive OHLC")
+            if values["high"] < max(values["open"], values["close"], values["low"]):
+                raise ValueError("invalid candle high")
+            if values["low"] > min(values["open"], values["close"]):
+                raise ValueError("invalid candle low")
+            volume = float(bar.get("volume") or 0)
+            if not math.isfinite(volume) or volume < 0:
+                raise ValueError("invalid candle volume")
+            if volume == 0:
+                volume = max(0.0, float(bar.get("tickVolume") or 0))
+            normalized.append({"time": stamp.isoformat(), **values, "volume": volume})
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError("BiQuote candle failed validation: " + str(exc)[:100]) from exc
+    normalized.sort(key=lambda candle: candle["time"])
+    if len(normalized) < 55:
+        raise RuntimeError("BiQuote returned fewer than 55 confirmed closed 5m candles.")
+    times = [datetime.fromisoformat(candle["time"]) for candle in normalized]
+    if any(times[index] <= times[index - 1] for index in range(1, len(times))):
+        raise RuntimeError("BiQuote candles are duplicated or not strictly chronological.")
+    age_seconds = (datetime.now(timezone.utc) - (times[-1] + timedelta(minutes=5))).total_seconds()
+    if age_seconds < -60 or age_seconds > 15 * 60:
+        raise RuntimeError("BiQuote latest closed 5m candle is stale.")
+    return normalized, "BiQuote public-reference mid-price OHLC (mixed Yahoo bootstrap/MT5 tick aggregation; not broker verified)"
 
 def fetch_candles(symbol="XAUUSD", interval="15m"):
     if interval not in BINANCE_INTERVALS:
@@ -88,7 +144,11 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
             if payload is not None:
                 break
         if payload is None:
-            raise RuntimeError("Yahoo chart feed unavailable: " + last_error)
+            try:
+                return _fetch_biquote_candles(symbol, interval, req_headers)
+            except RuntimeError as fallback_exc:
+                raise RuntimeError("Yahoo chart feed unavailable (" + last_error +
+                                   "); BiQuote fallback unavailable (" + str(fallback_exc)[:120] + ")") from fallback_exc
         result = payload["chart"]["result"][0]
         quote = result["indicators"]["quote"][0]
         for i, stamp in enumerate(result.get("timestamp", [])):
@@ -99,24 +159,40 @@ def fetch_candles(symbol="XAUUSD", interval="15m"):
                                 "low": float(vals[2]), "close": float(vals[3])})
         provider = "Yahoo Finance chart feed (" + symbol + " public reference)"
     elif symbol == "XAUUSDT":
-        params = urllib.parse.urlencode({
-            "pair": "XAUUSDT", "contractType": "TRADIFI_PERPETUAL",
-            "interval": interval, "limit": 200
-        })
-        url = "https://fapi.binance.com/fapi/v1/continuousKlines?" + params
-        req = urllib.request.Request(url, headers=req_headers)
-        with urllib.request.urlopen(req, timeout=15) as response:
-            rows = json.loads(response.read().decode())
-        for row in rows:
-            candles.append({
-                "time": datetime.fromtimestamp(int(row[0]) / 1000, timezone.utc).isoformat(),
-                "open": float(row[1]), "high": float(row[2]),
-                "low": float(row[3]), "close": float(row[4]), "volume": float(row[5])
+        try:
+            params = urllib.parse.urlencode({
+                "pair": "XAUUSDT", "contractType": "TRADIFI_PERPETUAL",
+                "interval": interval, "limit": 200
             })
-        provider = "Binance USD-M Futures TRADIFI_PERPETUAL continuous klines"
+            url = "https://fapi.binance.com/fapi/v1/continuousKlines?" + params
+            req = urllib.request.Request(url, headers=req_headers)
+            with urllib.request.urlopen(req, timeout=15) as response:
+                rows = json.loads(response.read().decode())
+            for row in rows:
+                candles.append({
+                    "time": datetime.fromtimestamp(int(row[0]) / 1000, timezone.utc).isoformat(),
+                    "open": float(row[1]), "high": float(row[2]),
+                    "low": float(row[3]), "close": float(row[4]), "volume": float(row[5])
+                })
+            provider = "Binance USD-M Futures TRADIFI_PERPETUAL continuous klines"
+            if len(candles) < 55:
+                raise RuntimeError("Insufficient Binance XAUUSDT candle history.")
+        except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as primary_exc:
+            try:
+                return _fetch_biquote_candles(symbol, interval, req_headers)
+            except RuntimeError as fallback_exc:
+                raise RuntimeError("Binance XAUUSDT reference unavailable (" +
+                                   str(primary_exc)[:100] + "); BiQuote fallback unavailable (" +
+                                   str(fallback_exc)[:120] + ")") from fallback_exc
     else:
         raise ValueError("Unsupported symbol. Use BTCUSD, XAUUSD, XAUUSDT, EURUSD, USDJPY, GBPUSD or GBPJPY.")
     if len(candles) < 55:
+        if symbol in YAHOO_SYMBOLS and interval == "5m":
+            try:
+                return _fetch_biquote_candles(symbol, interval, req_headers)
+            except RuntimeError as fallback_exc:
+                raise RuntimeError("Insufficient Yahoo candle history; BiQuote fallback unavailable (" +
+                                   str(fallback_exc)[:120] + ")") from fallback_exc
         raise RuntimeError("Insufficient candle history from the selected market-data provider.")
     return candles, provider
 
