@@ -32,6 +32,7 @@ class SignalQualityTests(unittest.TestCase):
         self.frames["5m"]["bias"] = "bearish"
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["quality_status"], "ENTRY_NOT_CONFIRMED")
+        self.assertEqual(result["candidate_signal"], "WAIT")
         self.assertEqual(result["signal"], "WAIT")
 
     def test_stale_candle_fails_closed(self):
