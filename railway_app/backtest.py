@@ -148,7 +148,9 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         "risk_limit_rejections": 0,
         "eligible_entries": 0,
         "executed_trades": 0,
-        "risk_limit_bypassed_for_research": 0
+        "risk_limit_bypassed_for_research": 0,
+        "realized_risk_cap_breaches": 0,
+        "maximum_realized_loss_usd": 0.0
     }
     equity = 0.0
     rejected_planned_losses = []
@@ -247,6 +249,13 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         else:
             gross, conversion_rate, conversion_side = gross_quote, None, None
         net = gross - costs
+        realized_loss = max(0.0, -net)
+        risk_cap_breached = realized_loss > max_loss_usd
+        if risk_cap_breached:
+            diagnostics["realized_risk_cap_breaches"] += 1
+        diagnostics["maximum_realized_loss_usd"] = max(
+            diagnostics["maximum_realized_loss_usd"], realized_loss
+        )
         equity += net
         equity_curve.append(equity)
         trades.append({
@@ -258,6 +267,8 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             "price_risk_quote": round(price_risk, 6),
             "price_risk_usd": round(price_risk_usd, 6),
             "costs_usd": round(costs, 6), "planned_loss_usd": round(planned_loss, 6),
+            "realized_loss_usd": round(realized_loss, 6),
+            "risk_cap_breached": risk_cap_breached,
             "gross_pnl_quote": round(gross_quote, 6),
             "gross_pnl_usd": round(gross, 6), "net_pnl_usd": round(net, 6),
             "pnl_conversion_rate": conversion_rate, "pnl_conversion_side": conversion_side
@@ -458,6 +469,7 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
                                    "slippage_reserve": slippage_reserve_usd,
                                    "financing_reserve": financing_reserve_usd},
             "max_planned_loss_usd": max_loss_usd,
+            "risk_cap_semantics": "Planned-loss eligibility cap only; realized losses can exceed it after stop gaps, costs beyond reserves, or time exits. See realized_risk_cap_breaches in each segment.",
             "research_only_ignore_risk_limit": research_only_ignore_risk_limit,
             "hard_ceiling_usd": HARD_RISK_CAP_USD,
             "stop": str(stop_atr) + " ATR", "target": str(target_r) + "R",
@@ -476,6 +488,7 @@ def run_backtest(candles, *, symbol, interval, lots, contract_size,
             "definitions": {
                 "eligible_entries": "Signals that passed ATR and planned-loss checks; equals executed_trades in this simulator.",
                 "risk_limit_rejections": "Valid directional signals rejected because planned loss exceeded the configured cap.",
+                "realized_risk_cap_breaches": "Completed hypothetical trades whose realized net loss exceeded the planned-loss cap; stop gaps and time exits can cause breaches.",
                 "bars_skipped_while_position_open": "Bars not evaluated for a new signal while a simulated position was open."
             }
         },
