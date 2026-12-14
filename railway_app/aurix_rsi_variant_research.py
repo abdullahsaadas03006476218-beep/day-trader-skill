@@ -67,10 +67,9 @@ def _pullback_bearish(snapshot, available):
         # 1h establishes bearish structure; 4h may be bearish or non-opposing.
         h1_ok = h1["close"] < h1["ema20"] < h1["ema50"] and h1["rsi14"] <= 60
         h4_opposes = h4["close"] > h4["ema20"] > h4["ema50"]
-        # 15m pulls back through EMA20 from below, rejects it, and holds above EMA50.
+        # 15m pulls back to EMA20 from below and closes back under it within a bearish EMA stack.
         m15_ok = (
             m15["ema20"] < m15["ema50"]
-            and close15 > m15["ema50"]
             and high15 >= m15["ema20"]
             and close15 < m15["ema20"]
             and prior_close_15 >= ema20_prev
