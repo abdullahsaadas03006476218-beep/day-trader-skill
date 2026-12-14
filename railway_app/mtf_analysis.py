@@ -23,7 +23,7 @@ def _parse_time(value):
     return parsed.astimezone(timezone.utc)
 
 
-def _timeframe_snapshot(candles, interval_seconds, now):
+def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False):
     if not isinstance(candles, list) or len(candles) < 60:
         raise ValueError("At least 60 candles are required per timeframe.")
     # Exclude the newest candle because it may still be forming.
@@ -48,6 +48,11 @@ def _timeframe_snapshot(candles, interval_seconds, now):
         closes.append(c)
     if any(stamps[i] <= stamps[i - 1] for i in range(1, len(stamps))):
         raise ValueError("Candle timestamps must be strictly chronological.")
+    if require_continuity and any(
+        (stamps[i] - stamps[i - 1]).total_seconds() != interval_seconds
+        for i in range(1, len(stamps))
+    ):
+        raise ValueError("Continuous crypto timeframe contains missing or irregular candle intervals.")
     stamp = stamps[-1]
     age = (now - stamp).total_seconds()
     if age < -60 or age > interval_seconds * 3:
@@ -127,7 +132,10 @@ def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     for interval, seconds in TIMEFRAMES:
         try:
             candles, provider = _load_timeframe_candles(symbol, interval, loader)
-            frames[interval] = _timeframe_snapshot(candles, seconds, now)
+            frames[interval] = _timeframe_snapshot(
+                candles, seconds, now,
+                require_continuity=symbol in ("BTCUSD", "ETHUSD")
+            )
             providers[interval] = provider
         except Exception as exc:
             errors[interval] = str(exc)[:180]

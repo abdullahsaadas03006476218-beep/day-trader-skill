@@ -38,6 +38,40 @@ class PublicCryptoMtfTests(unittest.TestCase):
         self.assertIn("5m", result["timeframe_errors"])
         self.assertIn("future-dated", result["timeframe_errors"]["5m"])
 
+    def test_crypto_missing_interval_fails_that_timeframe_closed(self):
+        def gapped_loader(symbol, interval):
+            candles, provider = self.loader(symbol, interval)
+            if interval == "15m":
+                candles = candles[:80] + candles[81:]
+            return candles, provider
+        with patch("railway_app.mtf_analysis.broker_readiness_gate",
+                   return_value={"status": "NO TRADE"}):
+            result = multi_timeframe_analysis(
+                "BTCUSD", candle_loader=gapped_loader,
+                now=datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+            )
+        self.assertNotIn("15m", result["timeframes"])
+        self.assertIn("15m", result["timeframe_errors"])
+        self.assertIn("missing or irregular", result["timeframe_errors"]["15m"])
+        self.assertEqual(result["setup"], "none")
+
+    def test_non_crypto_session_gaps_are_not_mistaken_for_missing_crypto_bars(self):
+        def session_gap_loader(symbol, interval):
+            candles, provider = self.loader(symbol, interval)
+            if interval == "15m":
+                # Simulate a market-session closure: the feed omits 12 hours
+                # of bars but remains chronological and current at its tail.
+                candles = candles[:81] + candles[129:]
+            return candles, provider
+        with patch("railway_app.mtf_analysis.broker_readiness_gate",
+                   return_value={"status": "NO TRADE"}):
+            result = multi_timeframe_analysis(
+                "EURUSD", candle_loader=session_gap_loader,
+                now=datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+            )
+        self.assertIn("15m", result["timeframes"])
+        self.assertNotIn("15m", result["timeframe_errors"])
+
     def test_eth_uses_native_quality_gated_public_four_timeframe_loader(self):
         calls = []
         def loader(symbol, interval):
