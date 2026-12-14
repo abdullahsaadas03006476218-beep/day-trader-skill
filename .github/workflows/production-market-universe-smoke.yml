@@ -1,0 +1,46 @@
+name: Production market universe smoke check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/30 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  production-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check production health
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 \
+            "https://day-trader-analysis-production.up.railway.app/health" \
+            -o /tmp/health.json
+          python -c "import json; d=json.load(open('/tmp/health.json')); assert d.get('ok') is True; assert d.get('trade_execution') == 'disabled'"
+
+      - name: Check live market-universe route
+        run: |
+          code=$(curl --silent --show-error --retry 2 --retry-delay 3 \
+            -o /tmp/universe.json -w '%{http_code}' \
+            "https://day-trader-analysis-production.up.railway.app/market-intelligence/universe?limit=5")
+          echo "Market-universe HTTP status: $code"
+          python - "$code" <<'PY'
+          import json, sys
+          code = int(sys.argv[1])
+          with open("/tmp/universe.json", encoding="utf-8") as f:
+              data = json.load(f)
+          assert code in (200, 503), f"Unexpected HTTP status: {code}"
+          assert data.get("status") in ("OK", "EMPTY", "UNAVAILABLE"), data
+          assert data.get("trade_execution") == "disabled", data
+          assert data.get("orders_placed") is False, data
+          if data["status"] == "UNAVAILABLE":
+              assert code == 503, data
+              print("Route is reachable; upstream catalogue is unavailable. Fail-closed WAIT behavior confirmed.")
+          else:
+              assert code == 200, data
+              assert data.get("count", 0) <= 5, data
+              print(f"Route passed with {data.get('count')} catalogue instruments.")
+          PY
