@@ -100,3 +100,4 @@ The free-source layer requires no API key and has no paid subscription. It does 
 - This is not a broker fill simulation. Public spot prices omit CFD basis, bid/ask spread, commission, financing, slippage and contract-specific sizing. The report therefore describes raw reference-price outcomes, not net tradable performance or predictive accuracy.
 - Candidate evidence points are not probabilities. No 100/100 score or calibrated confidence is claimed. A meaningful strategy assessment requires a sufficient live shadow sample, cost-adjusted broker-aligned data, regime coverage and out-of-sample validation.
 - The API service uses its existing `/data` persistent volume for the ledger; the runner's separate volume remains separate. No Exness or cTrader access is involved, and execution remains disabled.
+
