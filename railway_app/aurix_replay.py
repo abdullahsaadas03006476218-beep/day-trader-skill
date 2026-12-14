@@ -77,7 +77,12 @@ def _merge_diagnostics(fold_results):
         diagnostics = fold["diagnostics"]
         for category in merged:
             for key, value in diagnostics[category].items():
-                merged[category][key] = merged[category].get(key, 0) + value
+                if isinstance(value, dict):
+                    target = merged[category].setdefault(key, {})
+                    for sub_key, sub_value in value.items():
+                        target[sub_key] = target.get(sub_key, 0) + sub_value
+                else:
+                    merged[category][key] = merged[category].get(key, 0) + value
     return merged
 
 
