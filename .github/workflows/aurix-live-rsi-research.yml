@@ -1,7 +1,7 @@
 name: AURIX live RSI research
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
     paths:
       - ".github/workflows/aurix-live-rsi-research.yml"
   workflow_dispatch:
