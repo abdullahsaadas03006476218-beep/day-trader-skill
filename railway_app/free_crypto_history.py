@@ -330,7 +330,7 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         source_count >= 2 and len(candles) >= MIN_BARS
         and continuity_pass and dispersion_pass and freshness_pass
     )
-    return {
+    result = {
         "symbol": symbol,
         "asset_class": "crypto",
         "instrument_type": "independent spot-exchange OHLC reference composite",
@@ -369,3 +369,32 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         "orders_placed": False,
         "exness_access": "not_used",
     }
+
+    # Native 4h endpoints can temporarily diverge in availability. If they do,
+    # use only four consecutive, already-closed 1h composites that independently
+    # passed the same multi-venue quality gate. Never relax source or continuity
+    # requirements to manufacture a 4h candle.
+    if interval == "4h" and result["data_quality"] != "PASS":
+        fallback = _aggregate_four_hour_from_hourly(symbol, limit, now)
+        if fallback.get("data_quality") == "PASS":
+            fallback["fallback_method"] = "four_consecutive_closed_cross_venue_1h_bars"
+            fallback["native_4h_fallback"] = {
+                "data_quality": result["data_quality"],
+                "source_count": result["source_count"],
+                "source_errors": result["source_errors"],
+            }
+            fallback["source_errors"] = [
+                *fallback.get("source_errors", []),
+                {
+                    "venue": "native_4h",
+                    "status": "fallback_used",
+                    "error": "Native 4h history failed quality checks; validated hourly composites were used.",
+                },
+            ]
+            fallback["limitations"].append(
+                "Native 4h history failed its quality gate; 4h bars were rebuilt from four consecutive closed 1h cross-venue composites."
+            )
+            return fallback
+        result["hourly_fallback_data_quality"] = fallback.get("data_quality", "FAIL")
+        result["hourly_fallback_source_errors"] = fallback.get("source_errors", [])
+    return result

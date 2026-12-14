@@ -197,6 +197,34 @@ class FreeCryptoHistoryTests(unittest.TestCase):
                          {"binance", "kraken"})
         self.assertFalse(result["orders_placed"])
 
+
+    @patch("railway_app.free_crypto_history._get_json")
+    def test_four_hour_history_falls_back_to_valid_hourly_cross_venue_composites(self, fetch):
+        hourly = self._hourly_fake()
+
+        def fake(url):
+            if "api.binance.com" in url and "interval=4h" in url:
+                return [[stamp * 1000, "99", "101", "98", "100", "10"]
+                        for stamp in [
+                            int(self.now.timestamp()) - 14400 * (70 - index)
+                            for index in range(70)
+                        ]]
+            if "api.kraken.com" in url and "interval=240" in url:
+                raise RuntimeError("native Kraken 4h temporarily unavailable")
+            return hourly(url)
+
+        fetch.side_effect = fake
+        result = fetch_crypto_history("BTCUSD", "4h", 70, self.now)
+        self.assertEqual(result["data_quality"], "PASS")
+        self.assertEqual(result["decision"], "REFERENCE_ONLY")
+        self.assertEqual(result["fallback_method"],
+                         "four_consecutive_closed_cross_venue_1h_bars")
+        self.assertEqual(result["native_4h_fallback"]["source_count"], 1)
+        self.assertEqual(result["candles"][-1]["source_count"], 3)
+        self.assertTrue(result["continuity_pass"])
+        self.assertFalse(result["orders_placed"])
+        self.assertEqual(result["exness_access"], "not_used")
+
     @patch("railway_app.free_crypto_history._get_json")
     def test_four_hour_history_fails_closed_on_native_venue_gap(self, fetch):
         fetch.side_effect = self._four_hour_fake(gap_index=30)
