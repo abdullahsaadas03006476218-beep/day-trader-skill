@@ -23,23 +23,35 @@ def _parse_time(value):
     return parsed.astimezone(timezone.utc)
 
 
-def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False,
-                        last_candle_is_closed=False):
+def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False):
     if not isinstance(candles, list) or len(candles) < 60:
         raise ValueError("At least 60 candles are required per timeframe.")
-    # Some providers already filter out unfinished bars. Do not drop their
-    # latest completed bar a second time.
-    closed = candles if last_candle_is_closed else candles[:-1]
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("Analysis clock must include an explicit timezone.")
+    now = now.astimezone(timezone.utc)
+
+    # Provider APIs commonly include the currently-forming bar, but some
+    # return only completed bars. Determine closure from each bar's own
+    # open-time + interval instead of blindly discarding the final row.
+    closed, stamps = [], []
+    for candle in candles:
+        try:
+            stamp = _parse_time(candle["time"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Every candle needs a timezone-aware timestamp.") from exc
+        if stamp > now + timedelta(seconds=60):
+            raise ValueError("Candle timestamp is future-dated: " + stamp.isoformat())
+        if stamp + timedelta(seconds=interval_seconds) <= now:
+            closed.append(candle)
+            stamps.append(stamp)
     if len(closed) < 55:
-        raise ValueError("Insufficient closed candle history.")
-    last = closed[-1]
-    stamps, opens, closes, highs, lows = [], [], [], [], []
+        raise ValueError("Insufficient closed candle history after excluding unfinished bars.")
+    opens, closes, highs, lows = [], [], [], []
     for candle in closed:
         try:
-            stamps.append(_parse_time(candle["time"]))
             o, h, l, c = (float(candle[key]) for key in ("open", "high", "low", "close"))
         except (KeyError, TypeError, ValueError) as exc:
-            raise ValueError("Every closed candle needs timezone-aware time and valid OHLC values.") from exc
+            raise ValueError("Every closed candle needs valid OHLC values.") from exc
         if not all(math.isfinite(value) and value > 0 for value in (o, h, l, c)):
             raise ValueError("Candle OHLC prices must be finite and positive.")
         if h < max(o, c, l) or l > min(o, c):
@@ -63,7 +75,12 @@ def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False
     # several missing bars pass as current market context.
     max_closed_bar_age = interval_seconds + 60
     if age < -60 or age > max_closed_bar_age:
-        raise ValueError("Latest closed candle is stale, future-dated or has an invalid timestamp.")
+        raise ValueError(
+            "Latest closed candle is stale: latest_open=" + stamp.isoformat()
+            + ", latest_close=" + bar_close_time.isoformat()
+            + ", age_seconds=" + str(round(age))
+            + ", max_age_seconds=" + str(max_closed_bar_age)
+        )
     last_close = closes[-1]
     ema20 = _ema(closes[-20:], 20)
     ema50 = _ema(closes[-50:], 50)
@@ -145,12 +162,11 @@ def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
     for interval, seconds in TIMEFRAMES:
         try:
             candles, provider = _load_timeframe_candles(symbol, interval, loader)
+            providers[interval] = provider
             frames[interval] = _timeframe_snapshot(
                 candles, seconds, now,
-                require_continuity=symbol in ("BTCUSD", "ETHUSD"),
-                last_candle_is_closed=getattr(loader, "returns_closed_candles", False)
+                require_continuity=symbol in ("BTCUSD", "ETHUSD")
             )
-            providers[interval] = provider
         except Exception as exc:
             errors[interval] = str(exc)[:180]
     biases = [frames[key]["bias"] for key, _ in TIMEFRAMES if key in frames]
