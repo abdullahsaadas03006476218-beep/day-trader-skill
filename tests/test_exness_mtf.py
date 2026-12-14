@@ -47,9 +47,6 @@ class ExnessMultiTimeframeLoaderTests(unittest.TestCase):
 
     def test_custom_exness_loader_uses_native_h4_for_gold(self):
         calls = []
-        rows = [{
-            "time": row["time"], "open": 99.1, "high": 101.1,
-            "low": 98.1, "close": 100.1, "volume": 1,
         def loader(symbol, interval):
             calls.append(interval)
             seconds = {"4h": 14400, "1h": 3600, "15m": 900, "5m": 300}[interval]
