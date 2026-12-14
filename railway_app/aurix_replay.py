@@ -71,6 +71,7 @@ def _merge_diagnostics(fold_results):
         "rejection_reason_counts": {},
         "bias_combinations": {},
         "data_quality_errors": {},
+        "qualification_funnel": {},
     }
     for fold in fold_results:
         diagnostics = fold["diagnostics"]
@@ -144,6 +145,14 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
         "rejection_reason_counts": {},
         "bias_combinations": {},
         "data_quality_errors": {},
+        "qualification_funnel": {
+            "valid_snapshots": 0,
+            "one_hour_direction_established": 0,
+            "four_hour_context_accepted": 0,
+            "fifteen_minute_setup_confirmed": 0,
+            "five_minute_entry_confirmed": 0,
+            "technical_quality_passed": 0,
+        },
     }
     next_signal_index = start
     crypto = symbol in ("BTCUSD", "ETHUSD")
@@ -178,9 +187,22 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
         bias_key = "|".join(interval + "=" + snapshot[interval]["bias"]
                             for interval, _ in TIMEFRAMES)
         _bump(diagnostics["bias_combinations"], bias_key)
+        funnel = diagnostics["qualification_funnel"]
+        funnel["valid_snapshots"] += 1
+        direction = snapshot["1h"]["bias"]
+        if direction in ("bullish", "bearish"):
+            funnel["one_hour_direction_established"] += 1
+            if snapshot["4h"]["bias"] in (direction, "neutral"):
+                funnel["four_hour_context_accepted"] += 1
+                if snapshot["15m"]["bias"] == direction:
+                    funnel["fifteen_minute_setup_confirmed"] += 1
+                    if snapshot["5m"]["bias"] == direction:
+                        funnel["five_minute_entry_confirmed"] += 1
         quality = grade_signal_quality(
             {"timeframes": snapshot}, now=decision_time,
             broker_quote_verified=False, contract_spec_verified=False)
+        if quality.get("quality_status") == "BROKER_VERIFICATION_REQUIRED":
+            funnel["technical_quality_passed"] += 1
         # Candidate only when every technical rule passes. Broker verification
         # deliberately remains false; no execution eligibility is implied.
         quality_status = str(quality.get("quality_status") or "UNKNOWN")
