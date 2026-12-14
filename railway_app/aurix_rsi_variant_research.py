@@ -4,6 +4,7 @@ Production signal rules are not imported or changed here. All variants share the
 same normalized candles, closed-bar timestamps, chronological OOS folds, entry
 assumption, stop/target construction, and conservative exit simulation.
 """
+from bisect import bisect_right
 from datetime import datetime, timedelta, timezone
 import math
 
@@ -120,6 +121,23 @@ def _simulate_variant(frames, five_minute, start, end, *, symbol, max_hold_bars,
               "bars_skipped_while_position_open": 0,
               "bars_skipped_outside_fx_session": 0}
     next_signal_index = start
+    # Build closed-candle indexes once. The previous implementation rescanned
+    # every historical candle for every 5m decision across all three variants,
+    # producing quadratic work as the OOS window grew.
+    close_times = {}
+    gap_prefix = {}
+    interval_seconds = dict(TIMEFRAMES)
+    for interval, seconds in TIMEFRAMES:
+        stamps = [_parse_time(row["time"]) for row in frames[interval]]
+        close_times[interval] = [
+            stamp + timedelta(seconds=seconds) for stamp in stamps
+        ]
+        prefix = [0]
+        for pos in range(1, len(stamps)):
+            irregular = (stamps[pos] - stamps[pos - 1]).total_seconds() != seconds
+            prefix.append(prefix[-1] + int(irregular))
+        gap_prefix[interval] = prefix
+
     for index in range(start, end - 1):
         if index < next_signal_index:
             counts["bars_skipped_while_position_open"] += 1
@@ -132,12 +150,22 @@ def _simulate_variant(frames, five_minute, start, end, *, symbol, max_hold_bars,
         counts["bars_considered"] += 1
         snapshot, available, errors = {}, {}, {}
         for interval, seconds in TIMEFRAMES:
-            rows = [row for row in frames[interval]
-                    if _parse_time(row["time"]) + timedelta(seconds=seconds) <= decision_time]
+            frame = frames[interval]
+            count = bisect_right(close_times[interval], decision_time)
+            if count < 60:
+                errors[interval] = "At least 60 confirmed closed candles are required."
+                continue
+            # The indicators only consume the latest 50 bars. Keep a 60-bar
+            # validation window while preserving the original full-history
+            # continuity rejection for crypto via the prefix counter.
+            first = max(0, count - 60)
+            rows = frame[first:count]
             available[interval] = rows
             try:
+                if symbol in ("BTCUSD", "ETHUSD") and gap_prefix[interval][count - 1] > 0:
+                    raise ValueError("Continuous crypto timeframe contains missing or irregular candle intervals.")
                 snap = _timeframe_snapshot(rows, seconds, decision_time,
-                                           require_continuity=symbol in ("BTCUSD", "ETHUSD"))
+                                           require_continuity=False)
                 if variant == "WILDER_RSI":
                     snap = _with_wilder_bias(snap, rows)
                 snapshot[interval] = snap
