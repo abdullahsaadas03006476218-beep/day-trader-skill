@@ -1,0 +1,41 @@
+name: Kronos production inference smoke test
+
+on:
+  push:
+    branches:
+      - kronos-smoke-20261214
+    paths:
+      - .github/workflows/kronos-production-smoke.yml
+
+jobs:
+  inference-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Request one analysis-only BTCUSD forecast
+        shell: bash
+        run: |
+          set -euo pipefail
+          body_file="$(mktemp)"
+          status="$(curl --silent --show-error --max-time 900 \
+            --output "$body_file" --write-out '%{http_code}' \
+            'https://day-trader-analysis-production.up.railway.app/kronos-forecast?symbol=BTCUSD')"
+          echo "HTTP_STATUS=$status"
+          cat "$body_file"
+          python - "$body_file" "$status" <<'PY'
+          import json, math, sys
+          with open(sys.argv[1], encoding="utf-8") as f:
+              result = json.load(f)
+          status = int(sys.argv[2])
+          assert status == 200, f"HTTP {status}: {result}"
+          assert result.get("status") == "FORECAST_ONLY", result
+          assert result.get("model") == "Kronos-mini", result
+          assert result.get("symbol") == "BTCUSD", result
+          assert result.get("decision") == "WAIT", result
+          assert result.get("trade_execution") == "disabled", result
+          assert result.get("orders_placed") is False, result
+          assert result.get("broker_access") == "not_used", result
+          value = result.get("forecast_return_pct")
+          assert isinstance(value, (int, float)) and math.isfinite(value), result
+          print("PASS: real Kronos-mini inference returned a finite numeric forecast.")
+          PY
