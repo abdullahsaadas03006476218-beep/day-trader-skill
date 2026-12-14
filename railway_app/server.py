@@ -241,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>Myfxbook read-only connection test</title>
 <style>body{font:16px system-ui;max-width:560px;margin:40px auto;padding:0 18px;color:#18212b}input,button{font:inherit;padding:12px;width:100%;box-sizing:border-box;margin:8px 0}button{cursor:pointer}</style></head>
-<body><h2>Myfxbook connection test</h2><p>Enter your Railway COPYTRADE_WEBHOOK_TOKEN. The form sends it in an HTTPS Authorization header to this same service, never in the URL, request body or browser storage.</p>
+<body><h2>Myfxbook connection test</h2><p>Enter your private webhook token. The form sends it in an HTTPS Authorization header to this same service, never in the URL, request body or browser storage.</p>
 <form id="diagnostic-form" autocomplete="off">
 <label for="token">Private webhook token</label><input id="token" name="token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" required>
 <button id="submit-button" type="submit">Test read-only Myfxbook login</button>
