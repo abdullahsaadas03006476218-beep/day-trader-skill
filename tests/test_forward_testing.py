@@ -126,34 +126,49 @@ class ForwardTestingLedgerTests(unittest.TestCase):
     def test_buy_stop_gap_records_adverse_open_not_stop_price(self):
         record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
                           as_of=self.stamp(0), source_provenance={})
-        evaluate_predictions("BTCUSD", [{
-            "time": self.stamp(0), "open": 97, "high": 104, "low": 96, "close": 100
-        }])
+        evaluate_predictions("BTCUSD", [
+            {"time": self.stamp(0), "open": 100, "high": 101, "low": 99, "close": 100},
+            {"time": self.stamp(5), "open": 97, "high": 104, "low": 96, "close": 100},
+        ])
         row = report()
         self.assertEqual(row["closed"], 1)
         self.assertEqual(row["losses"], 1)
         self.assertEqual(row["expectancy_r"], -1.5)
+        self.assertEqual(row["by_symbol"]["BTCUSD"]["closed"], 1)
 
     def test_sell_stop_gap_records_adverse_open_not_stop_price(self):
         record_prediction(symbol="ETHUSD", candidate_signal="SELL", levels=self.levels("SELL"),
                           as_of=self.stamp(0), source_provenance={})
-        evaluate_predictions("ETHUSD", [{
-            "time": self.stamp(0), "open": 103, "high": 104, "low": 96, "close": 100
-        }])
+        evaluate_predictions("ETHUSD", [
+            {"time": self.stamp(0), "open": 100, "high": 101, "low": 99, "close": 100},
+            {"time": self.stamp(5), "open": 103, "high": 104, "low": 96, "close": 100},
+        ])
         row = report()
         self.assertEqual(row["closed"], 1)
         self.assertEqual(row["losses"], 1)
         self.assertEqual(row["expectancy_r"], -1.5)
 
-    def test_target_gap_is_capped_at_target_reference(self):
+    def test_entry_gap_beyond_target_is_invalidated_not_counted_as_a_win(self):
         record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
                           as_of=self.stamp(0), source_provenance={})
         evaluate_predictions("BTCUSD", [{
             "time": self.stamp(0), "open": 104, "high": 105, "low": 103, "close": 104
         }])
         row = report()
+        self.assertEqual(row["closed"], 0)
+        self.assertEqual(row["invalidated"], 1)
+        self.assertEqual(row["wins"], 0)
+
+    def test_next_open_entry_price_and_r_multiple_use_actual_fill_reference(self):
+        record_prediction(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                          as_of=self.stamp(0), source_provenance={})
+        evaluate_predictions("BTCUSD", [{
+            "time": self.stamp(0), "open": 100.5, "high": 103, "low": 100, "close": 102
+        }])
+        row = report()
+        self.assertEqual(row["closed"], 1)
         self.assertEqual(row["wins"], 1)
-        self.assertEqual(row["expectancy_r"], 1.5)
+        self.assertEqual(row["expectancy_r"], 1.0)
 
     def test_rejects_naive_timestamp_and_invalid_levels(self):
         with self.assertRaises(ValueError):
