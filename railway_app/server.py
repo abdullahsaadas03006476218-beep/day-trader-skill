@@ -35,6 +35,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
           "trader-risk","trader-budget","trader-broker","trader-alerts","trader-analyst","trader-pelosi"]
 
+def _public_crypto_provider_label(history):
+    """Expose whether 4h history used the explicitly quality-gated hourly fallback."""
+    label = "Binance/Coinbase/Kraken aligned public spot reference"
+    if history.get("fallback_method") == "four_consecutive_closed_cross_venue_1h_bars":
+        return label + " (4h aggregated from four consecutive closed cross-venue 1h bars; native 4h failed quality gate)"
+    return label
+
+
 class Handler(BaseHTTPRequestHandler):
     def respond(self, code, payload):
         body = json.dumps(payload, indent=2).encode()
@@ -499,7 +507,7 @@ class Handler(BaseHTTPRequestHandler):
                                 + ", latest_age_seconds=" + str(history.get("latest_bar_age_seconds"))
                                 + ", dispersion_pct=" + str(history.get("max_close_dispersion_pct"))
                             )
-                        return history["candles"], "Binance/Coinbase/Kraken aligned public spot reference"
+                        return history["candles"], _public_crypto_provider_label(history)
                     public_crypto_loader.returns_closed_candles = True
                     analysis = multi_timeframe_analysis(symbol, candle_loader=public_crypto_loader)
                 else:
@@ -1059,7 +1067,7 @@ class Handler(BaseHTTPRequestHandler):
                                     + ", latest_age_seconds=" + str(history.get("latest_bar_age_seconds"))
                                     + ", dispersion_pct=" + str(history.get("max_close_dispersion_pct"))
                                 )
-                            return history["candles"], "Binance/Coinbase/Kraken aligned public spot reference"
+                            return history["candles"], _public_crypto_provider_label(history)
                         public_crypto_loader.returns_closed_candles = True
                         analysis = multi_timeframe_analysis(symbol, candle_loader=public_crypto_loader)
                         graded = grade_signal_quality(
