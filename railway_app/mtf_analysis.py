@@ -58,7 +58,11 @@ def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False
     stamp = stamps[-1]
     bar_close_time = stamp + timedelta(seconds=interval_seconds)
     age = (now - bar_close_time).total_seconds()
-    if age < -60 or age > interval_seconds * 3:
+    # A closed candle should be no older than one full timeframe plus a
+    # small transport/clock-skew allowance. The previous 3x window could let
+    # several missing bars pass as current market context.
+    max_closed_bar_age = interval_seconds + 60
+    if age < -60 or age > max_closed_bar_age:
         raise ValueError("Latest closed candle is stale, future-dated or has an invalid timestamp.")
     last_close = closes[-1]
     ema20 = _ema(closes[-20:], 20)
