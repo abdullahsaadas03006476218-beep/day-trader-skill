@@ -500,6 +500,7 @@ class Handler(BaseHTTPRequestHandler):
                                 + ", dispersion_pct=" + str(history.get("max_close_dispersion_pct"))
                             )
                         return history["candles"], "Binance/Coinbase/Kraken aligned public spot reference"
+                    public_crypto_loader.returns_closed_candles = True
                     analysis = multi_timeframe_analysis(symbol, candle_loader=public_crypto_loader)
                 else:
                     analysis = multi_timeframe_analysis(symbol)
