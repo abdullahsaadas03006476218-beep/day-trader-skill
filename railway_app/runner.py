@@ -62,6 +62,16 @@ def optional_source_unavailable(skill, output):
     return bool(re.search(r"\bhttp (?:408|425|429|500|502|503|504)\b", message))
 
 
+def is_expected_orb_session_noop(output):
+    """Recognize documented ORB no-op conditions without hiding real scan failures."""
+    message = str(output or "").lower()
+    return any(token in message for token in (
+        "no session on", "market closed", "opening range runs",
+        "after your last time for new entries", "no_entries_after",
+        "after 15:30", "before 9:50", "before 09:50",
+    ))
+
+
 def run(skill, args, timeout=TIMEOUT, expected_noop=None):
     """Run one allow-listed skill CLI; distinguish normal no-op outcomes."""
     cmd = [PY, str(ROOT / skill / args[0]), *args[1:]]
@@ -95,11 +105,8 @@ def run(skill, args, timeout=TIMEOUT, expected_noop=None):
             status = "no_signal" if "0 of " in stdout and "error:" not in stdout.lower() else "failed"
         # ORB is intentionally polled every 15m; closed-market / pre-open
         # messages are expected outside the NYSE opening-range window.
-        if skill == "trader-scanner" and args[0] == "scan.py" and args[1] == "orb":
-            if any(token in combined for token in (
-                "no session on", "market closed", "opening range runs",
-                "after your last time for new entries"
-            )):
+        if skill == "trader-scanner" and args[0] == "scan.py" and len(args) > 1 and args[1] == "orb":
+            if is_expected_orb_session_noop(combined):
                 status = "skipped_outside_session"
         result = {
             "skill": skill, "command": args, "exit_code": code, "status": status,
