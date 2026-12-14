@@ -195,12 +195,13 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
         stop = entry - direction * stop_distance
         target = entry + direction * stop_distance * target_r
         last_i = min(end_index-1, entry_i + max_hold_bars - 1)
+        risk_conversion_rate = None
         if pnl_currency == "JPY":
-            # Use the least favourable USDJPY bid across the possible holding window
-            # to avoid understating the USD value of a JPY-denominated loss.
-            worst_bid = min(conversion_quotes[candles[k]["time"]]["bid_low"]
-                            for k in range(entry_i, last_i+1))
-            price_risk_usd = price_risk / worst_bid
+            # Planned risk must use information available at entry, never a
+            # future USDJPY low from the holding window. Exit P&L is converted
+            # separately with conservative exit-candle extremes below.
+            risk_conversion_rate = conversion_quotes[candles[entry_i]["time"]]["bid"]
+            price_risk_usd = price_risk / risk_conversion_rate
         else:
             price_risk_usd = price_risk
         planned_loss = price_risk_usd + costs
@@ -265,6 +266,9 @@ def _run_segment(candles, start_index, end_index, *, symbol, interval, lots,
             "target": round(target, 8), "exit": round(exit_price, 8),
             "exit_reason": exit_reason, "quote_currency": pnl_currency,
             "price_risk_quote": round(price_risk, 6),
+            "planned_risk_conversion_rate": (
+                round(risk_conversion_rate, 8) if risk_conversion_rate is not None else None
+            ),
             "price_risk_usd": round(price_risk_usd, 6),
             "costs_usd": round(costs, 6), "planned_loss_usd": round(planned_loss, 6),
             "realized_loss_usd": round(realized_loss, 6),
