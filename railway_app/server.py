@@ -810,7 +810,10 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     return fetch_candles(requested_symbol, interval)
                 frames = {}
                 for interval, _seconds in TIMEFRAMES:
-                    candles, provider = _load_timeframe_candles(symbol, interval, public_history_loader)
+                    if symbol == "XAUUSDT" and interval == "4h":
+                        candles, provider = public_history_loader(symbol, interval)
+                    else:
+                        candles, provider = _load_timeframe_candles(symbol, interval, public_history_loader)
                     frames[interval] = candles
                     providers[interval] = provider
                 result = run_aurix_replay(frames, symbol=symbol, folds=folds, max_hold_bars=max_hold_bars, as_of=datetime.now(timezone.utc))
