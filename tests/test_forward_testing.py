@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from railway_app.forward_testing import (
     record_prediction, evaluate_predictions, report, refresh_due, refresh_failed,
+    _closed_trade_diagnostics,
 )
 
 
@@ -89,6 +90,32 @@ class ForwardTestingLedgerTests(unittest.TestCase):
         self.assertEqual(result["evidence_score_outcomes"]["80-100"]["expectancy_r"], 1.5)
         self.assertIn("not calibrated probabilities", result["evidence_score_interpretation"])
         self.assertIsNone(result["evidence_score_outcomes"]["0-39"]["win_rate_pct"])
+
+    def test_strategy_versions_are_separated_and_99_percent_claim_stays_unestablished(self):
+        common = dict(symbol="BTCUSD", candidate_signal="BUY", levels=self.levels(),
+                      as_of=self.stamp(0), source_provenance={"venues": ["binance", "kraken"]})
+        first = record_prediction(**common, strategy_version="AURIX_V1")
+        second = record_prediction(**common, strategy_version="AURIX_V2")
+        self.assertNotEqual(first["prediction_id"], second["prediction_id"])
+        result = report()
+        self.assertEqual(set(result["by_strategy_version"]), {"AURIX_V1", "AURIX_V2"})
+        self.assertEqual(result["99_percent_claim_status"], "NOT_ESTABLISHED")
+        self.assertEqual(result["sample_adequacy"], "INSUFFICIENT_SAMPLE")
+        self.assertTrue(result["broker_cost_validation"].startswith("NOT_VALIDATED"))
+
+    def test_risk_diagnostics_measure_chronological_drawdown_and_losing_streak(self):
+        rows = [
+            {"entry_time": self.stamp(0), "exit_time": self.stamp(5), "r_multiple": 1.5},
+            {"entry_time": self.stamp(5), "exit_time": self.stamp(10), "r_multiple": -1.0},
+            {"entry_time": self.stamp(10), "exit_time": self.stamp(15), "r_multiple": -1.5},
+            {"entry_time": self.stamp(15), "exit_time": self.stamp(20), "r_multiple": 2.0},
+        ]
+        result = _closed_trade_diagnostics(rows)
+        self.assertEqual(result["max_drawdown_r"], 2.5)
+        self.assertEqual(result["longest_losing_streak"], 2)
+        self.assertEqual(result["average_win_r"], 1.75)
+        self.assertEqual(result["average_loss_r"], -1.25)
+        self.assertEqual(result["largest_loss_r"], -1.5)
 
     def test_refresh_is_rate_limited(self):
         first = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)

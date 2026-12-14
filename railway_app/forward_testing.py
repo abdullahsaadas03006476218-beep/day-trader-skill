@@ -19,6 +19,7 @@ import threading
 _DEFAULT_STATE = "/data/forward-testing/state.json"
 _THREAD_LOCK = threading.RLock()
 HORIZON_BARS = 12
+DEFAULT_STRATEGY_VERSION = "AURIX_MTF_CANDIDATE_V1"
 
 
 def _state_path():
@@ -88,13 +89,18 @@ def _finite_positive(value, label):
 
 
 def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provenance,
-                      evidence_score=None, horizon_bars=HORIZON_BARS):
+                      evidence_score=None, horizon_bars=HORIZON_BARS,
+                      strategy_version=DEFAULT_STRATEGY_VERSION):
     symbol = str(symbol or "").strip().upper()
     side = str(candidate_signal or "").strip().upper()
     if not symbol or len(symbol) > 24 or side not in ("BUY", "SELL"):
         raise ValueError("A symbol and BUY/SELL candidate are required.")
     if not isinstance(levels, dict):
         raise ValueError("Indicative reference levels are required.")
+    strategy_version = str(strategy_version or "").strip().upper()
+    if (not strategy_version or len(strategy_version) > 64 or
+            not strategy_version.replace("_", "").replace("-", "").replace(".", "").isalnum()):
+        raise ValueError("strategy_version must be a non-empty version label of at most 64 safe characters.")
     entry = _finite_positive(levels.get("entry_reference"), "entry_reference")
     stop = _finite_positive(levels.get("stop_loss_reference"), "stop_loss_reference")
     target = _finite_positive(levels.get("take_profit_reference"), "take_profit_reference")
@@ -116,10 +122,10 @@ def record_prediction(*, symbol, candidate_signal, levels, as_of, source_provena
     if stamp.second != 0 or stamp.microsecond != 0 or stamp.minute % 5 != 0:
         raise ValueError("Forward-test entry timestamps must align to a 5-minute candle boundary.")
     risk = abs(entry - stop)
-    identity = "|".join((symbol, side, stamp.isoformat(), format(entry, ".12g")))
+    identity = "|".join((strategy_version, symbol, side, stamp.isoformat(), format(entry, ".12g")))
     prediction_id = hashlib.sha256(identity.encode()).hexdigest()[:24]
     prediction = {
-        "id": prediction_id, "symbol": symbol, "side": side,
+        "id": prediction_id, "strategy_version": strategy_version, "symbol": symbol, "side": side,
         "interval": "5m", "entry_time": stamp.isoformat(),
         "entry_time_semantics": "NEXT_BAR_OPEN_AT_CLOSE",
         "entry_reference": entry, "stop_reference": stop,
@@ -262,6 +268,36 @@ def _wilson(wins, count):
             "method": "95% Wilson interval; assumes independent outcomes"}
 
 
+def _closed_trade_diagnostics(closed):
+    """Risk and distribution diagnostics over chronological shadow outcomes."""
+    ordered = sorted(
+        closed,
+        key=lambda item: _stamp(item.get("exit_time") or item.get("entry_time")),
+    )
+    values = [float(item.get("r_multiple", 0.0)) for item in ordered]
+    wins = [value for value in values if value > 0]
+    losses = [value for value in values if value < 0]
+    equity = peak = max_drawdown = 0.0
+    losing_streak = longest_losing_streak = 0
+    for value in values:
+        equity += value
+        peak = max(peak, equity)
+        max_drawdown = max(max_drawdown, peak - equity)
+        if value < 0:
+            losing_streak += 1
+            longest_losing_streak = max(longest_losing_streak, losing_streak)
+        else:
+            losing_streak = 0
+    return {
+        "max_drawdown_r": round(max_drawdown, 6),
+        "average_win_r": round(sum(wins) / len(wins), 6) if wins else None,
+        "average_loss_r": round(sum(losses) / len(losses), 6) if losses else None,
+        "largest_loss_r": round(min(losses), 6) if losses else None,
+        "longest_losing_streak": longest_losing_streak,
+        "equity_order": "chronological_closed_outcomes",
+    }
+
+
 def report():
     with _locked_state() as path:
         state = _read(path)
@@ -299,19 +335,53 @@ def report():
             "win_rate_pct": round(100 * sum(1 for item in rows if item.get("r_multiple", 0) > 0) / len(rows), 2) if rows else None,
             "expectancy_r": round(sum(item.get("r_multiple", 0) for item in rows) / len(rows), 6) if rows else None,
         }
+    confidence_interval = _wilson(len(wins), len(closed))
+    by_strategy_version = {}
+    versions = sorted({item.get("strategy_version") or "LEGACY_UNVERSIONED" for item in predictions})
+    for version in versions:
+        version_rows = [item for item in closed
+                        if (item.get("strategy_version") or "LEGACY_UNVERSIONED") == version]
+        version_wins = sum(1 for item in version_rows if item.get("r_multiple", 0) > 0)
+        by_strategy_version[version] = {
+            "closed": len(version_rows),
+            "wins": version_wins,
+            "losses": sum(1 for item in version_rows if item.get("r_multiple", 0) < 0),
+            "win_rate_pct": round(100 * version_wins / len(version_rows), 2) if version_rows else None,
+            "win_rate_95_ci_pct": _wilson(version_wins, len(version_rows)),
+            "expectancy_r": round(sum(item.get("r_multiple", 0) for item in version_rows) / len(version_rows), 6) if version_rows else None,
+            "risk_diagnostics": _closed_trade_diagnostics(version_rows),
+        }
+    claim_supported = bool(
+        len(closed) >= 300 and confidence_interval and
+        confidence_interval["lower_pct"] >= 99.0
+    )
     return {
         "status": "FORWARD_TESTING_ACTIVE" if predictions else "AWAITING_FIRST_QUALIFIED_CANDIDATE",
         "as_of": datetime.now(timezone.utc).isoformat(),
         "total_predictions": len(predictions), "open": sum(1 for item in predictions if item.get("status") == "OPEN"),
         "closed": len(closed), "invalidated": len(invalidated), "wins": len(wins), "losses": len(losses),
         "win_rate_pct": round(100*len(wins)/len(closed), 2) if closed else None,
-        "win_rate_95_ci_pct": _wilson(len(wins), len(closed)),
+        "win_rate_95_ci_pct": confidence_interval,
         "expectancy_r": round(total_r/len(closed), 6) if closed else None,
+        "risk_diagnostics": _closed_trade_diagnostics(closed),
+        "by_strategy_version": by_strategy_version,
+        "sample_adequacy": "INITIAL_RESEARCH_FLOOR_MET" if len(closed) >= 100 else "INSUFFICIENT_SAMPLE",
+        "sample_adequacy_note": "100 closed observations is only an initial research floor, not proof of an edge.",
+        "99_percent_claim_status": (
+            "STATISTICAL_THRESHOLD_MET_FOR_OBSERVED_SAMPLE_NOT_A_FUTURE_GUARANTEE"
+            if claim_supported else "NOT_ESTABLISHED"
+        ),
+        "99_percent_claim_note": (
+            "Requires at least 300 closed outcomes and a 95% Wilson lower bound of at least 99%; "
+            "dependence, regime changes and unmodeled broker costs still prevent a future-accuracy guarantee."
+        ),
+        "broker_cost_validation": "NOT_VALIDATED_PUBLIC_SPOT_LEDGER_EXCLUDES_CFD_SPREAD_COMMISSION_FINANCING_AND_SLIPPAGE",
         "profit_factor_r": round(gross_win/gross_loss, 4) if gross_loss else (None if not gross_win else "infinite"),
         "sample_size_warning": "Fewer than 30 closed observations; descriptive results only." if len(closed) < 30 else None,
         "by_symbol": by_symbol,
         "evidence_score_outcomes": evidence_score_outcomes,
         "evidence_score_interpretation": "Evidence points are not calibrated probabilities. Compare realized outcomes by score band; do not display them as win probability.",
+        "strategy_version_default": DEFAULT_STRATEGY_VERSION,
         "methodology": {
             "entry": "candidate levels are anchored to the prior 5m close; shadow entry uses the next 5m bar open, and opens outside stop/target bounds are invalidated rather than scored as trades",
             "horizon_bars": HORIZON_BARS, "stop_target": "candidate reference levels as recorded",
