@@ -155,20 +155,27 @@ def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
             errors[interval] = str(exc)[:180]
     biases = [frames[key]["bias"] for key, _ in TIMEFRAMES if key in frames]
     all_frames = len(frames) == len(TIMEFRAMES)
-    directional = all_frames and frames["4h"]["bias"] in ("bullish", "bearish")
-    aligned = directional and all(frames[key]["bias"] == frames["4h"]["bias"]
-                                   for key in ("1h", "15m", "5m"))
-    direction = frames["4h"]["bias"] if directional else "neutral"
-    setup = "none"
-    if aligned:
-        setup = "watch_only"
+    # Hierarchical qualification: 1h establishes direction; 4h may confirm
+    # or remain neutral, but must never oppose it. 15m validates the setup
+    # and 5m times the entry. Missing/stale frames still fail closed.
+    direction = frames["1h"]["bias"] if all_frames else "neutral"
+    directional = direction in ("bullish", "bearish")
+    higher_timeframe_ok = (
+        directional and frames["4h"]["bias"] in (direction, "neutral")
+    )
+    setup_confirmed = (
+        higher_timeframe_ok and frames["15m"]["bias"] == direction
+    )
+    entry_confirmed = setup_confirmed and frames["5m"]["bias"] == direction
+    aligned = bool(entry_confirmed)
+    setup = "watch_only" if aligned else "none"
     reasons = []
     if errors:
         reasons.append("One or more timeframe feeds failed or returned stale/incomplete data.")
     if not all_frames:
         reasons.append("All four timeframes are required before setup evaluation.")
     elif not aligned:
-        reasons.append("4h, 1h, 15m and 5m directional filters are not fully aligned.")
+        reasons.append("Hierarchical filters failed: 1h direction, non-opposing 4h context, 15m setup and 5m entry confirmation are required.")
     risk_gate = broker_readiness_gate(symbol)
     reasons.append("This analysis stage does not itself verify a live quote or contract; the signal-quality route performs those checks separately.")
     exness_source = all(str(providers.get(key, "")).startswith("Exness account-scoped")
@@ -181,7 +188,10 @@ def multi_timeframe_analysis(symbol="BTCUSD", candle_loader=None, now=None):
         "providers": providers,
         "timeframe_errors": errors,
         "alignment": {"complete": all_frames, "direction": direction,
-                      "all_four_aligned": bool(aligned), "observed_biases": biases},
+                      "all_four_aligned": bool(aligned), "observed_biases": biases,
+                      "direction_source": "1h", "higher_timeframe_ok": bool(higher_timeframe_ok),
+                      "setup_confirmed_15m": bool(setup_confirmed),
+                      "entry_confirmed_5m": bool(entry_confirmed)},
         "setup": setup,
         "decision": "NO TRADE" if not aligned or risk_gate["status"] != "PASS FOR MANUAL REVIEW" else "WAIT",
         "reasons": reasons,
