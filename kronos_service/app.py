@@ -77,12 +77,18 @@ def _validate(payload):
             raise ValueError("Invalid candle low.")
         if previous is not None and stamp <= previous:
             raise ValueError("Candles must be strictly chronological.")
+        if int(stamp.timestamp()) % 300 != 0:
+            raise ValueError("5m candle timestamps must align to a 5-minute boundary.")
         if stamp + timedelta(minutes=5) > datetime.now(timezone.utc):
             raise ValueError("The final candle is not confirmed closed.")
         previous = stamp
         normalized.append({"time": stamp, **values,
                            "volume": max(0.0, float(row.get("volume", 0) or 0)),
                            "amount": max(0.0, float(row.get("amount", 0) or 0))})
+    latest_close_time = previous + timedelta(minutes=5)
+    age_seconds = (datetime.now(timezone.utc) - latest_close_time).total_seconds()
+    if age_seconds < -60 or age_seconds > 15 * 60:
+        raise ValueError("Latest public 5m candle is stale; no forecast will be generated.")
     prediction_bars = payload.get("prediction_bars", 12)
     if isinstance(prediction_bars, bool) or prediction_bars != 12:
         raise ValueError("prediction_bars is fixed at 12 for this research adapter.")
