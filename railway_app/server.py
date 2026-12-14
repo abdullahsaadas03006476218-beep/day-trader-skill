@@ -59,6 +59,16 @@ class Handler(BaseHTTPRequestHandler):
                                "timestamp": datetime.now(timezone.utc).isoformat(),
                                "trade_execution": "disabled"})
             return
+        if parsed.path == "/unified-market-scan":
+            report_path = Path(os.environ.get("UNIFIED_SCAN_STORE_PATH", "/data/unified-market-scan.json"))
+            try:
+                report = json.loads(report_path.read_text())
+                self.respond(200, report)
+            except FileNotFoundError:
+                self.respond(404, {"status": "NOT_PUBLISHED", "message": "No unified scan has been published yet."})
+            except Exception:
+                self.respond(503, {"status": "REPORT_UNAVAILABLE"})
+            return
         if parsed.path == "/status":
             modules = {name: {"present": (ROOT/name/"SKILL.md").is_file(),
                               "python_tools": sorted(p.name for p in (ROOT/name).glob("*.py"))}
@@ -1045,6 +1055,36 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/unified-market-scan":
+            expected = os.environ.get("UNIFIED_SCAN_INGEST_TOKEN", "")
+            supplied = self.headers.get("X-Unified-Scan-Token", "")
+            if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+                self.respond(401, {"status": "UNAUTHORIZED"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 2_000_000:
+                    raise ValueError("invalid_payload_size")
+                report = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(report, dict) or report.get("report_type") != "UNIFIED_CROSS_MARKET_RESEARCH":
+                    raise ValueError("invalid_report_type")
+                if report.get("safety", {}).get("trade_execution") != "DISABLED":
+                    raise ValueError("unsafe_execution_state")
+                if report.get("safety", {}).get("exness_access") != "NOT_USED":
+                    raise ValueError("broker_access_not_allowed")
+                report_path = Path(os.environ.get("UNIFIED_SCAN_STORE_PATH", "/data/unified-market-scan.json"))
+                report_path.parent.mkdir(parents=True, exist_ok=True)
+                temp_path = report_path.with_suffix(".json.tmp")
+                temp_path.write_text(json.dumps(report, separators=(",", ":")))
+                os.chmod(temp_path, 0o600)
+                temp_path.replace(report_path)
+                self.respond(200, {"status": "PUBLISHED", "as_of": report.get("as_of"),
+                    "report_type": report.get("report_type"), "trade_execution": "disabled"})
+            except (ValueError, json.JSONDecodeError) as exc:
+                self.respond(400, {"status": "REJECTED", "reason": str(exc)[:120]})
+            except Exception:
+                self.respond(503, {"status": "PUBLISH_FAILED"})
+            return
         if parsed.path == "/forward-test/refresh":
             try:
                 if not forward_refresh_due():

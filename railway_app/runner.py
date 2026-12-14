@@ -210,6 +210,31 @@ def _fetch_public_signal(base, symbol, timeout=60):
         }
 
 
+def publish_unified_scan(report, timeout=20):
+    """Publish the combined public research report to the analysis API for email retrieval."""
+    token = os.environ.get("UNIFIED_SCAN_INGEST_TOKEN", "").strip()
+    if not token:
+        return {"status": "NOT_CONFIGURED", "reason": "UNIFIED_SCAN_INGEST_TOKEN is missing"}
+    base = os.environ.get(
+        "ANALYSIS_API_URL", "http://day-trader-analysis.railway.internal:8080"
+    ).rstrip("/")
+    body = json.dumps(report, separators=(",", ":")).encode("utf-8")
+    request = urllib.request.Request(
+        base + "/unified-market-scan", data=body, method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "X-Unified-Scan-Token": token,
+            "User-Agent": "day-trader-unified-scan/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        return {"status": result.get("status", "UNKNOWN"), "as_of": result.get("as_of")}
+    except Exception as exc:
+        return {"status": "PUBLISH_FAILED", "reason": str(exc)[:180]}
+
+
 def refresh_core_market_scans(timeout=60):
     """Refresh core + explicitly supported extended symbols in parallel."""
     base = os.environ.get(
@@ -452,12 +477,14 @@ def main():
         as_of=datetime.now(timezone.utc).isoformat(),
     )
     write_json(DATA / "unified-market-scan.json", unified)
+    publish_result = publish_unified_scan(unified)
     print(json.dumps({
         "skill": "unified-market-scan",
         "status": "success",
         "core_markets": len(unified["market_lanes"]["core_markets"]),
         "extended_markets": len(unified["market_lanes"]["extended_public_markets"]),
         "us_equity_matches": unified["market_lanes"]["us_equity_scanner"]["hit_count"],
+        "publish_status": publish_result.get("status"),
         "execution": "disabled",
         "exness_access": "not_used",
     }), flush=True)
@@ -482,6 +509,7 @@ def main():
             "core_markets": len(unified["market_lanes"]["core_markets"]),
             "extended_markets": len(unified["market_lanes"]["extended_public_markets"]),
             "us_equity_matches": unified["market_lanes"]["us_equity_scanner"]["hit_count"],
+            "publish_status": publish_result.get("status"),
         },
         "execution": "disabled_no_broker_orders"
     }
