@@ -1,5 +1,6 @@
 """Exact-rule AURIX four-timeframe historical replay. Research only; no broker access."""
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import math
 from railway_app.mtf_analysis import TIMEFRAMES, _parse_time, _timeframe_snapshot
 from railway_app.signal_quality import grade_signal_quality
@@ -7,6 +8,27 @@ from railway_app.backtest import _wilson_win_rate_interval
 
 STRATEGY_VERSION = "AURIX_MTF_CANDIDATE_V1"
 COST_SENSITIVITY_R = (0.0, 0.05, 0.10, 0.20)
+
+
+_FX_SYMBOLS = frozenset(("EURUSD", "GBPUSD", "USDJPY", "GBPJPY"))
+_NEW_YORK = ZoneInfo("America/New_York")
+
+
+def _fx_market_open(decision_time):
+    """True during the conventional FX week: Sunday 17:00 to Friday 17:00 New York."""
+    local = decision_time.astimezone(_NEW_YORK)
+    weekday, minute = local.weekday(), local.hour * 60 + local.minute
+    if weekday == 5:  # Saturday
+        return False
+    if weekday == 6:  # Sunday opens at 17:00 New York
+        return minute >= 17 * 60
+    if weekday == 4:  # Friday closes at 17:00 New York
+        return minute < 17 * 60
+    return True
+
+
+def _is_fx_session_closed(symbol, decision_time):
+    return symbol in _FX_SYMBOLS and not _fx_market_open(decision_time)
 
 
 def _normalize_frames(candles_by_timeframe, as_of):
@@ -115,7 +137,8 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
     trades = []
     counts = {"bars_considered": 0, "wait_or_no_candidate": 0,
               "data_quality_rejections": 0, "qualified_candidates": 0,
-              "entries_skipped_at_fold_end": 0, "bars_skipped_while_position_open": 0}
+              "entries_skipped_at_fold_end": 0, "bars_skipped_while_position_open": 0,
+              "bars_skipped_outside_fx_session": 0}
     diagnostics = {
         "quality_status_counts": {},
         "rejection_reason_counts": {},
@@ -130,6 +153,9 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
             continue
         signal_bar = five_minute[signal_index]
         decision_time = _parse_time(signal_bar["time"]) + timedelta(minutes=5)
+        if _is_fx_session_closed(symbol, decision_time):
+            counts["bars_skipped_outside_fx_session"] += 1
+            continue
         counts["bars_considered"] += 1
         snapshot, errors = {}, {}
         for interval, seconds in TIMEFRAMES:
@@ -272,7 +298,10 @@ def run_aurix_replay(candles_by_timeframe, *, symbol, as_of=None, folds=4,
         "symbol": symbol, "source_data": "public_reference_ohlc_mid_only",
         "data_candles": {key: len(value) for key, value in frames.items()},
         "timeframe_coverage_audit": coverage_audit,
+        "oos_input_bars": sum(x["oos_bars"] for x in fold_results),
         "oos_bars_considered": sum(x["counts"]["bars_considered"] for x in fold_results),
+        "bars_skipped_outside_fx_session": sum(
+            x["counts"]["bars_skipped_outside_fx_session"] for x in fold_results),
         "wait_or_no_candidate_bars": sum(x["counts"]["wait_or_no_candidate"] for x in fold_results),
         "data_quality_rejections": sum(x["counts"]["data_quality_rejections"] for x in fold_results),
         "qualified_candidates": sum(x["counts"]["qualified_candidates"] for x in fold_results),
