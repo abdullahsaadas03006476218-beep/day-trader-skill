@@ -268,6 +268,36 @@ def _wilson(wins, count):
             "method": "95% Wilson interval; assumes independent outcomes"}
 
 
+def _closed_trade_diagnostics(closed):
+    """Risk and distribution diagnostics over chronological shadow outcomes."""
+    ordered = sorted(
+        closed,
+        key=lambda item: _stamp(item.get("exit_time") or item.get("entry_time")),
+    )
+    values = [float(item.get("r_multiple", 0.0)) for item in ordered]
+    wins = [value for value in values if value > 0]
+    losses = [value for value in values if value < 0]
+    equity = peak = max_drawdown = 0.0
+    losing_streak = longest_losing_streak = 0
+    for value in values:
+        equity += value
+        peak = max(peak, equity)
+        max_drawdown = max(max_drawdown, peak - equity)
+        if value < 0:
+            losing_streak += 1
+            longest_losing_streak = max(longest_losing_streak, losing_streak)
+        else:
+            losing_streak = 0
+    return {
+        "max_drawdown_r": round(max_drawdown, 6),
+        "average_win_r": round(sum(wins) / len(wins), 6) if wins else None,
+        "average_loss_r": round(sum(losses) / len(losses), 6) if losses else None,
+        "largest_loss_r": round(min(losses), 6) if losses else None,
+        "longest_losing_streak": longest_losing_streak,
+        "equity_order": "chronological_closed_outcomes",
+    }
+
+
 def report():
     with _locked_state() as path:
         state = _read(path)
