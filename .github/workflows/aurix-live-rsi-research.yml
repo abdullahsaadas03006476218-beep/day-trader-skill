@@ -34,7 +34,7 @@ jobs:
             tmp="research-results/$symbol.json.tmp"
             echo "FETCH_START $symbol $(date -u +%FT%TZ)"
             if curl --silent --show-error --fail-with-body --location \
-              --connect-timeout 15 --max-time 180 --retry 1 --retry-all-errors --retry-delay 3 \
+              --connect-timeout 15 --max-time 240 --retry 1 --retry-all-errors --retry-delay 5 \
               --write-out "HTTP_STATUS %{http_code} TOTAL_SECONDS %{time_total} BYTES %{size_download}\\n" \
               "$url" -o "$tmp" 2>"research-results/$symbol-curl.log"; then
               mv "$tmp" "research-results/$symbol.json"
@@ -47,22 +47,19 @@ jobs:
               printf '{"status":"LIVE_ENDPOINT_REQUEST_FAILED","symbol":"%s","curl_exit":%s}\\n' "$symbol" "$rc" > "research-results/$symbol-error.json"
             fi
           }
-          active=0
+          # Run one heavy replay at a time; parallel requests overload the analysis worker.
           for symbol in EURUSD GBPUSD USDJPY GBPJPY BTCUSD ETHUSD XAUUSD XAUUSDT; do
-            fetch_market "$symbol" &
-            active=$((active+1))
-            if [ "$active" -ge 2 ]; then
-              wait -n
-              active=$((active-1))
-            fi
+            fetch_market "$symbol"
           done
-          wait
           python - <<'PY'
           import json
           from pathlib import Path
           required = ("CUTLER_BASELINE", "WILDER_RSI", "BEARISH_PULLBACK")
           costs = ("0.0", "0.05", "0.1", "0.2")
           good = 0
+          failed = sorted(Path("research-results").glob("*-error.json"))
+          if failed:
+              print("FAILED_MARKET_REQUESTS", [p.name for p in failed])
           for path in sorted(Path("research-results").glob("*.json")):
               if path.name.endswith("-error.json"):
                   continue
@@ -101,8 +98,8 @@ jobs:
                             "PROFIT_FACTOR", m.get("profit_factor"),
                             "MAX_DRAWDOWN_R", m.get("max_drawdown_r"))
           print("VALID_MARKETS", good)
-          if good == 0:
-              raise SystemExit("No complete market comparisons were retrieved.")
+          if good != 8 or failed:
+              raise SystemExit(f"Incomplete eight-market comparison: {good}/8 valid reports; {len(failed)} request failures.")
           PY
       - name: Save research output
         if: always()
