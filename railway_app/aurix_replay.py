@@ -247,7 +247,9 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
                 _bump(diagnostics["rejection_reason_counts"], quality_status)
             counts["wait_or_no_candidate"] += 1
             continue
-        side, levels = quality.get("candidate_signal"), quality.get("reference_levels") or {}
+        direction = quality.get("candidate_direction")
+        side = "BUY" if direction == "BULLISH" else "SELL" if direction == "BEARISH" else None
+        levels = quality.get("reference_levels") or {}
         if side not in ("BUY", "SELL") or not levels:
             _bump(diagnostics["rejection_reason_counts"], "Candidate missing valid side or reference levels.")
             counts["wait_or_no_candidate"] += 1
