@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
+from railway_app.aurix_replay import _has_irregular_gap
 from railway_app.aurix_rsi_variant_research import (
     VARIANTS, _pullback_bearish, _risk_distance_is_valid, _wilder_rsi, run_aurix_rsi_variant_research,
 )
@@ -23,6 +24,13 @@ class AurixRsiVariantResearchTests(unittest.TestCase):
                 })
             result[frame] = rows
         return result
+
+    def test_crypto_gap_check_only_rejects_gaps_inside_indicator_window(self):
+        prefix = [0] * 100
+        prefix[10:] = [1] * 90  # One old gap, outside the latest 60 candles.
+        self.assertFalse(_has_irregular_gap(prefix, 100, 60))
+        prefix[55:] = [2] * 45  # A newer gap falls inside the latest 60 candles.
+        self.assertTrue(_has_irregular_gap(prefix, 100, 60))
 
     def test_risk_distance_guard_rejects_near_zero_stop(self):
         self.assertFalse(_risk_distance_is_valid(1.08672035, 1.08672))

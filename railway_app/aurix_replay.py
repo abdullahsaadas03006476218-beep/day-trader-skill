@@ -66,6 +66,14 @@ def _bump(counter, key):
     counter[key] = counter.get(key, 0) + 1
 
 
+def _has_irregular_gap(gap_prefix, end_index, window_size=60):
+    """Check gaps only inside the closed-candle window used by indicators."""
+    if end_index <= 1:
+        return False
+    first_index = max(0, end_index - window_size)
+    return gap_prefix[end_index - 1] > gap_prefix[first_index]
+
+
 def _merge_diagnostics(fold_results):
     merged = {
         "quality_status_counts": {},
@@ -189,7 +197,7 @@ def _simulate_fold(frames, five_minute, start, end, *, symbol, max_hold_bars):
         snapshot, errors = {}, {}
         for interval, seconds in TIMEFRAMES:
             end_index = bisect_right(close_times[interval], decision_time)
-            if crypto and crypto_gap_prefix[interval][end_index - 1 if end_index else 0] > 0:
+            if crypto and _has_irregular_gap(crypto_gap_prefix[interval], end_index, 60):
                 errors[interval] = "Continuous crypto timeframe contains missing or irregular candle intervals."
                 continue
             # Snapshot indicators only need the latest 60 closed bars. The
