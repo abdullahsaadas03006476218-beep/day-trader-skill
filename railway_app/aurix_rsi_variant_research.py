@@ -170,7 +170,7 @@ def _simulate_variant(frames, five_minute, start, end, *, symbol, max_hold_bars,
             rows = frame[first:count]
             available[interval] = rows
             try:
-                if symbol in ("BTCUSD", "ETHUSD") and gap_prefix[interval][count - 1] > 0:
+                if symbol in ("BTCUSD", "ETHUSD") and _has_irregular_gap(gap_prefix[interval], count, 60):
                     raise ValueError("Continuous crypto timeframe contains missing or irregular candle intervals.")
                 snap = _timeframe_snapshot(rows, seconds, decision_time,
                                            require_continuity=False)
@@ -315,7 +315,7 @@ def run_aurix_rsi_variant_research(candles_by_timeframe, *, symbol, as_of=None,
         "methodology": {
             "CUTLER_BASELINE": "Unmodified production RSI and grade_signal_quality rules.",
             "WILDER_RSI": "Wilder-smoothed RSI replaces only the RSI calculation; existing EMA structure, RSI thresholds and quality gates remain.",
-            "BEARISH_PULLBACK": "Research-only SELL setup: bearish 1h EMA structure, non-opposing 4h context, 15m EMA20 rejection after a pullback while above EMA50, and 5m close below the prior 5m low with bearish EMA structure.",
+            "BEARISH_PULLBACK": "Research-only SELL setup: bearish 1h EMA structure, non-opposing 4h context, 15m pullback that retests EMA20 and closes back below it within a bearish EMA20<EMA50 stack, and 5m close below the prior closed 5m low with bearish EMA structure.",
             "costs": "Sensitivity reserves of 0, 0.05, 0.10 and 0.20R per round trip; these are not broker cost estimates.",
             "selection": "No parameter optimization or selection on OOS folds.",
         },
