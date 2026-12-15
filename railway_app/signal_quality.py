@@ -87,7 +87,14 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
             evidence.append(key + " EMA structure and RSI support the direction.")
 
     if reasons:
-        return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence, direction, frames)
+        valid_reference_data = not any(
+            ("stale" in reason.lower() or "timestamp" in reason.lower()
+             or "missing or invalid" in reason.lower())
+            for reason in reasons
+        )
+        return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence,
+                     direction if valid_reference_data else None,
+                     frames if valid_reference_data else None)
 
     if not broker_quote_verified:
         reasons.append("A fresh Exness bid/ask quote has not been verified by this signal request.")
