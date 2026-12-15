@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d16"><title>AURIX · Trading Intelligence</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d16"><title>AB ALVI BOT · Trading Intelligence</title>
 <style>
 :root{color-scheme:dark;--bg:#090d16;--panel:#111827;--panel2:#0d1421;--line:#243248;--muted:#91a0b7;--text:#edf3ff;--green:#32d69a;--red:#ff667d;--amber:#f5c66b;--blue:#77a9ff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#14233a 0,transparent 35%),var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
@@ -19,7 +19,7 @@ button,select{background:#172337;border:1px solid #30415b;color:var(--text);bord
 @media(max-width:520px){header{padding:11px 13px}.top{align-items:start;flex-direction:column}.grid{gap:8px}.card{padding:12px}.market-grid{gap:8px}.levels{grid-template-columns:repeat(2,1fr)}.tf{gap:5px}}
 </style></head>
 <body>
-<header><div class="brand"><div class="logo">A</div><div><strong>AURIX / MARKET INTELLIGENCE</strong><small>PERSONAL TRADING COMMAND CENTER</small></div></div><div style="display:flex;align-items:center;gap:8px"><span class="pill live" id="connection">● CONNECTING</span><span class="pill">MANUAL TRADING ONLY</span></div></header>
+<header><div class="brand"><div class="logo">A</div><div><strong>AB ALVI BOT / MARKET INTELLIGENCE</strong><small>PERSONAL TRADING COMMAND CENTER</small></div></div><div style="display:flex;align-items:center;gap:8px"><span class="pill live" id="connection">● CONNECTING</span><span class="pill">MANUAL TRADING ONLY</span></div></header>
 <main>
 <div class="top"><div><div class="eyebrow">Market overview / live research</div><h1>Trading Intelligence</h1><div class="sub" id="updated">Waiting for first scan…</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="universe"><option value="EURUSD,GBPUSD,USDJPY,GBPJPY,BTCUSD,ETHUSD,XAUUSD,XAUUSDT">Core watchlist · 8</option><option value="EURUSD,GBPUSD,USDJPY,GBPJPY">Forex · 4</option><option value="BTCUSD,ETHUSD">Crypto · 2</option><option value="XAUUSD,XAUUSDT">Gold references · 2</option></select><button class="primary" id="refresh">↻ Scan now</button></div></div>
 <div class="grid">
