@@ -26,7 +26,7 @@ class SignalQualityTests(unittest.TestCase):
         self.assertEqual(result["reference_levels"]["entry_reference"], 110.0)
         self.assertEqual(result["reference_levels"]["stop_loss_reference"], 107.75)
         self.assertEqual(result["reference_levels"]["take_profit_reference"], 113.375)
-        self.assertEqual(result["reference_levels"]["take_profit_1_reference"], 113.375)
+        self.assertEqual(result["reference_levels"]["take_profit_1_reference"], 112.25)
         self.assertEqual(result["reference_levels"]["take_profit_2_reference"], 113.375)
         self.assertEqual(result["reference_levels"]["take_profit_3_reference"], 114.5)
         self.assertEqual(result["reference_levels"]["status"], "RESEARCH_ONLY_NOT_EXECUTABLE")
