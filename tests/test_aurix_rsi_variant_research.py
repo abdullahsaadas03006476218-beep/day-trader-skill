@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from railway_app.aurix_rsi_variant_research import (
-    VARIANTS, _pullback_bearish, _wilder_rsi, run_aurix_rsi_variant_research,
+    VARIANTS, _pullback_bearish, _risk_distance_is_valid, _wilder_rsi, run_aurix_rsi_variant_research,
 )
 
 
@@ -23,6 +23,10 @@ class AurixRsiVariantResearchTests(unittest.TestCase):
                 })
             result[frame] = rows
         return result
+
+    def test_risk_distance_guard_rejects_near_zero_stop(self):
+        self.assertFalse(_risk_distance_is_valid(1.08672035, 1.08672))
+        self.assertTrue(_risk_distance_is_valid(1.08672035, 1.0865))
 
     def test_wilder_rsi_handles_up_and_flat_series(self):
         self.assertEqual(_wilder_rsi([float(i) for i in range(20)]), 100.0)
