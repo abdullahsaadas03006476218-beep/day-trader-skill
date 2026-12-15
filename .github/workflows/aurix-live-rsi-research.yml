@@ -41,6 +41,12 @@ jobs:
               echo "FETCH_COMPLETE $symbol $(date -u +%FT%TZ)"
             else
               rc=$?
+              if [ -s "$tmp" ]; then
+                cp "$tmp" "research-results/$symbol-response-body.txt"
+                echo "ERROR_RESPONSE_BODY $symbol (first 2000 bytes)"
+                head -c 2000 "$tmp" || true
+                echo
+              fi
               rm -f "$tmp"
               echo "FETCH_FAILED $symbol CURL_EXIT $rc $(date -u +%FT%TZ)"
               cat "research-results/$symbol-curl.log"
