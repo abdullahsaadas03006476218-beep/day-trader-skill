@@ -23,7 +23,7 @@ class HierarchicalSignalTests(unittest.TestCase):
         )
         self.assertEqual(result["quality_status"], "BROKER_VERIFICATION_REQUIRED")
         self.assertEqual(result["candidate_direction"], "BULLISH")
-        self.assertEqual(result["candidate_signal"], "BUY")
+        self.assertEqual(result["candidate_signal"], "WAIT")
 
     def test_opposing_4h_blocks_candidate(self):
         self.frames["4h"]["bias"] = "bearish"
