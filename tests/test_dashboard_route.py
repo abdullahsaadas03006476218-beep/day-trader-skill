@@ -25,6 +25,8 @@ class DashboardRouteTests(unittest.TestCase):
             page = response.read().decode("utf-8")
             self.assertEqual(response.status, 200)
             self.assertIn("text/html", response.headers.get("Content-Type", ""))
+        self.assertIn("<title>AB ALVI BOT · Trading Intelligence</title>", page)
+        self.assertIn("AB ALVI BOT / MARKET INTELLIGENCE", page)
         self.assertIn("/full-system-scan", page)
         self.assertIn("/forward-test/report", page)
         self.assertIn("DISABLED", page)
