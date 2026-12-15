@@ -15,7 +15,15 @@ from railway_app.aurix_replay import (
 from railway_app.mtf_analysis import TIMEFRAMES, _ema, _timeframe_snapshot
 from railway_app.signal_quality import _reference_levels, grade_signal_quality
 
-RESEARCH_VERSION = "AURIX_RSI_VARIANT_RESEARCH_V1"
+RESEARCH_VERSION = "AURIX_RSI_VARIANT_RESEARCH_V2"
+MINIMUM_RISK_FRACTION = 1e-6
+
+
+def _risk_distance_is_valid(entry, stop):
+    """Reject near-zero stop distances that create meaningless R multiples."""
+    risk = abs(float(entry) - float(stop))
+    minimum = max(abs(float(entry)) * MINIMUM_RISK_FRACTION, 1e-8)
+    return math.isfinite(risk) and risk >= minimum
 VARIANTS = ("CUTLER_BASELINE", "WILDER_RSI", "BEARISH_PULLBACK")
 
 
@@ -192,9 +200,9 @@ def _simulate_variant(frames, five_minute, start, end, *, symbol, max_hold_bars,
         stop = float(levels["stop_loss_reference"])
         target = float(levels["take_profit_reference"])
         risk = abs(entry - stop)
-        if not math.isfinite(risk) or risk <= 0:
+        if not _risk_distance_is_valid(entry, stop):
             counts["wait_or_no_candidate"] += 1
-            reasons["INVALID_RISK_DISTANCE"] = reasons.get("INVALID_RISK_DISTANCE", 0) + 1
+            reasons["RISK_DISTANCE_BELOW_MINIMUM"] = reasons.get("RISK_DISTANCE_BELOW_MINIMUM", 0) + 1
             continue
         last_index = min(end - 1, entry_index + max_hold_bars - 1)
         exit_price = exit_reason = exit_index = None
