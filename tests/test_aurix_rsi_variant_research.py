@@ -1,8 +1,9 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
+from railway_app.aurix_replay import _has_irregular_gap
 from railway_app.aurix_rsi_variant_research import (
-    VARIANTS, _has_irregular_gap, _pullback_bearish, _risk_distance_is_valid, _wilder_rsi, run_aurix_rsi_variant_research,
+    VARIANTS, _pullback_bearish, _risk_distance_is_valid, _wilder_rsi, run_aurix_rsi_variant_research,
 )
 
 
