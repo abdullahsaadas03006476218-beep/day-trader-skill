@@ -154,7 +154,7 @@ def _wait(status, reasons, points, evidence=None, direction=None, frames=None):
     return {
         "signal": "WAIT",
         "candidate_direction": candidate,
-        "candidate_signal": ("BUY" if direction == "bullish" else "SELL") if candidate else "WAIT",
+        "candidate_signal": "WAIT",
         "reference_levels": _reference_levels(direction, frames or {}),
         "quality_status": status,
         "evidence_score": points,
