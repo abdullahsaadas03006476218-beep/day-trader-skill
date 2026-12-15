@@ -810,11 +810,19 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                         return history["candles"], _public_crypto_provider_label(history)
                     return fetch_candles(requested_symbol, interval)
                 frames = {}
+                failed_interval = None
                 for interval, _seconds in TIMEFRAMES:
-                    if symbol == "XAUUSDT" and interval == "4h":
-                        candles, provider = public_history_loader(symbol, interval)
-                    else:
-                        candles, provider = _load_timeframe_candles(symbol, interval, public_history_loader)
+                    failed_interval = interval
+                    try:
+                        if symbol == "XAUUSDT" and interval == "4h":
+                            candles, provider = public_history_loader(symbol, interval)
+                        else:
+                            candles, provider = _load_timeframe_candles(symbol, interval, public_history_loader)
+                    except Exception as exc:
+                        raise RuntimeError(
+                            "Historical candle load failed for %s %s: %s: %s"
+                            % (symbol, interval, type(exc).__name__, str(exc)[:160])
+                        ) from exc
                     frames[interval] = candles
                     providers[interval] = provider
                 result = run_aurix_rsi_variant_research(
@@ -829,8 +837,10 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     "research_only": True, "trade_execution": "disabled", "orders_placed": False})
             except Exception as exc:
                 self.respond(503, {"status": "RESEARCH_DATA_UNAVAILABLE", "symbol": symbol,
-                    "error": str(exc)[:200], "decision": "NO TRADE",
-                    "research_only": True, "trade_execution": "disabled", "orders_placed": False})
+                    "failed_interval": failed_interval,
+                    "error_type": type(exc).__name__, "error": str(exc)[:240],
+                    "decision": "NO TRADE", "research_only": True,
+                    "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path == "/aurix-historical-replay":
             q = parse_qs(parsed.query)
