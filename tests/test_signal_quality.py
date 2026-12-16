@@ -16,16 +16,20 @@ class SignalQualityTests(unittest.TestCase):
 
     def test_aligned_fresh_setup_is_candidate_but_still_waits_without_broker_proof(self):
         result = grade_signal_quality(self.payload, self.now)
-        self.assertEqual(result["candidate_signal"], "BUY")
+        self.assertEqual(result["candidate_signal"], "WAIT")
+        self.assertEqual(result["candidate_direction"], "BULLISH")
         self.assertEqual(result["signal"], "WAIT")
         self.assertEqual(result["quality_status"], "BROKER_VERIFICATION_REQUIRED")
         self.assertEqual(result["evidence_score"], 70)
         self.assertFalse(result["score_is_probability"])
         self.assertFalse(result["orders_placed"])
-        self.assertEqual(result["candidate_signal"], "BUY")
+        self.assertEqual(result["candidate_signal"], "WAIT")
         self.assertEqual(result["reference_levels"]["entry_reference"], 110.0)
         self.assertEqual(result["reference_levels"]["stop_loss_reference"], 107.75)
         self.assertEqual(result["reference_levels"]["take_profit_reference"], 113.375)
+        self.assertEqual(result["reference_levels"]["take_profit_1_reference"], 112.25)
+        self.assertEqual(result["reference_levels"]["take_profit_2_reference"], 113.375)
+        self.assertEqual(result["reference_levels"]["take_profit_3_reference"], 114.5)
         self.assertEqual(result["reference_levels"]["status"], "RESEARCH_ONLY_NOT_EXECUTABLE")
 
     def test_conflicting_timeframe_fails_closed(self):
@@ -33,7 +37,10 @@ class SignalQualityTests(unittest.TestCase):
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["quality_status"], "ENTRY_NOT_CONFIRMED")
         self.assertEqual(result["candidate_signal"], "WAIT")
+        self.assertEqual(result["candidate_direction"], "BULLISH")
         self.assertEqual(result["signal"], "WAIT")
+        self.assertIsNotNone(result["reference_levels"])
+        self.assertEqual(result["reference_levels"]["entry_reference"], 110.0)
 
     def test_stale_candle_fails_closed(self):
         self.frames["5m"]["as_of"] = (self.now - timedelta(hours=1)).isoformat()
@@ -92,7 +99,7 @@ class SignalQualityTests(unittest.TestCase):
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["candidate_direction"], "BEARISH")
         self.assertEqual(result["signal"], "WAIT")
-        self.assertEqual(result["candidate_signal"], "SELL")
+        self.assertEqual(result["candidate_signal"], "WAIT")
         self.assertEqual(result["reference_levels"]["entry_reference"], 90.0)
         self.assertEqual(result["reference_levels"]["stop_loss_reference"], 92.25)
         self.assertEqual(result["reference_levels"]["take_profit_reference"], 86.625)

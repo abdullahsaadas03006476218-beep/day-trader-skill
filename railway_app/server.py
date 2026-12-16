@@ -1539,7 +1539,8 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                             analysis, broker_quote_verified=False, contract_spec_verified=False
                         )
                         levels = graded.get("reference_levels")
-                        candidate = graded.get("candidate_signal")
+                        direction = graded.get("candidate_direction")
+                        candidate = "BUY" if direction == "BULLISH" else "SELL" if direction == "BEARISH" else None
                         if (graded.get("quality_status") == "BROKER_VERIFICATION_REQUIRED"
                                 and candidate in ("BUY", "SELL") and levels):
                             saved = record_prediction(

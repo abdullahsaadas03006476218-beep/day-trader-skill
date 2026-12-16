@@ -92,10 +92,14 @@ def scan_one(symbol, now=None, analysis_loader=None):
             "timeframe_alignment": {"status": alignment_status, "biases": biases},
             "technical_assessment": {
                 "quality_status": graded.get("quality_status"),
+                "plan_status": ("WAIT_FOR_HIGHER_TIMEFRAME_ALIGNMENT" if graded.get("quality_status") == "TIMEFRAME_CONFLICT" else
+                                "WAIT_FOR_SETUP_CONFIRMATION" if graded.get("quality_status") == "SETUP_NOT_CONFIRMED" else
+                                "WAIT_FOR_ENTRY_CONFIRMATION" if graded.get("quality_status") == "ENTRY_NOT_CONFIRMED" else
+                                "RESEARCH_PLAN_ONLY" if levels and graded.get("candidate_direction") else "NO_VALID_PLAN"),
                 "candidate_direction": candidate,
                 "evidence_points": graded.get("evidence_score"),
                 "score_is_probability": False,
-                "reference_levels": levels,
+                "reference_levels": levels if levels and graded.get("candidate_direction") else None,
             },
             "news_context": {"status": "UNAVAILABLE", "reason": "No verified live news/economic-calendar adapter is connected; news is not treated as confirmation."},
             "broker_verification": {"status": "NOT_CHECKED", "quote_verified": False, "contract_spec_verified": False, "source": "NOT_ACCESSED_BY_DESIGN"},

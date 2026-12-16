@@ -34,11 +34,11 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
     if direction not in ("bullish", "bearish"):
         return _wait("TIMEFRAME_CONFLICT", ["1h must establish a bullish or bearish direction."], 0)
     if biases["4h"] not in (direction, "neutral"):
-        return _wait("TIMEFRAME_CONFLICT", ["4h context opposes the 1h direction."], 0)
+        return _wait("TIMEFRAME_CONFLICT", ["4h context opposes the 1h direction."], 0, direction=direction, frames=frames)
     if biases["15m"] != direction:
-        return _wait("SETUP_NOT_CONFIRMED", ["15m has not confirmed the 1h directional setup."], 0)
+        return _wait("SETUP_NOT_CONFIRMED", ["15m has not confirmed the 1h directional setup."], 0, direction=direction, frames=frames)
     if biases["5m"] != direction:
-        return _wait("ENTRY_NOT_CONFIRMED", ["5m has not confirmed entry timing."], 0)
+        return _wait("ENTRY_NOT_CONFIRMED", ["5m has not confirmed entry timing."], 0, direction=direction, frames=frames)
 
     points = 30
     evidence.append("1h establishes " + direction + " direction; 4h is " + biases["4h"] + ".")
@@ -87,7 +87,14 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
             evidence.append(key + " EMA structure and RSI support the direction.")
 
     if reasons:
-        return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence)
+        valid_reference_data = not any(
+            ("stale" in reason.lower() or "timestamp" in reason.lower()
+             or "missing or invalid" in reason.lower())
+            for reason in reasons
+        )
+        return _wait("QUALITY_FILTER_FAILED", reasons, points, evidence,
+                     direction if valid_reference_data else None,
+                     frames if valid_reference_data else None)
 
     if not broker_quote_verified:
         reasons.append("A fresh Exness bid/ask quote has not been verified by this signal request.")
@@ -130,9 +137,12 @@ def _reference_levels(direction, frames):
         "candidate": direction.upper(),
         "entry_reference": round(entry, 8),
         "stop_loss_reference": round(entry - sign * distance, 8),
+        "take_profit_1_reference": round(entry + sign * distance, 8),
+        "take_profit_2_reference": round(entry + sign * distance * 1.5, 8),
+        "take_profit_3_reference": round(entry + sign * distance * 2.0, 8),
         "take_profit_reference": round(entry + sign * distance * 1.5, 8),
-        "risk_reward": 1.5,
-        "method": "latest closed 5m reference close; 1.5x ATR stop; 1.5R target",
+        "risk_reward": {"tp1": 1.0, "tp2": 1.5, "tp3": 2.0},
+        "method": "latest closed 5m reference close; 1.5x ATR stop; targets at 1R, 1.5R and 2R",
         "source": "public_reference_candles",
         "as_of": frame.get("as_of"),
         "status": "RESEARCH_ONLY_NOT_EXECUTABLE",
@@ -144,7 +154,7 @@ def _wait(status, reasons, points, evidence=None, direction=None, frames=None):
     return {
         "signal": "WAIT",
         "candidate_direction": candidate,
-        "candidate_signal": ("BUY" if direction == "bullish" else "SELL") if candidate else "WAIT",
+        "candidate_signal": "WAIT",
         "reference_levels": _reference_levels(direction, frames or {}),
         "quality_status": status,
         "evidence_score": points,

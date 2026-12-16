@@ -26,6 +26,13 @@ class FullSystemScanTests(unittest.TestCase):
         self.assertEqual(result["decision"], "WAIT")
         self.assertEqual(result["risk_check"]["status"], "BLOCKED")
         self.assertEqual(result["profit_estimate"]["status"], "UNAVAILABLE")
+        levels = result["technical_assessment"]["reference_levels"]
+        self.assertEqual(levels["entry_reference"], 99.0)
+        self.assertEqual(levels["stop_loss_reference"], 100.5)
+        self.assertEqual(levels["take_profit_1_reference"], 97.5)
+        self.assertEqual(levels["take_profit_2_reference"], 96.75)
+        self.assertEqual(levels["take_profit_3_reference"], 96.0)
+        self.assertEqual(result["technical_assessment"]["plan_status"], "RESEARCH_PLAN_ONLY")
         self.assertFalse(result["orders_placed"])
 
     def test_stale_data_fails_closed(self):

@@ -54,7 +54,8 @@ class SignalQualityRouteTests(unittest.TestCase):
                  side_effect=AssertionError("Exness snapshot must not be read")):
             result = json.loads(urlopen(url, timeout=3).read().decode())
         self.assertEqual(result["signal"], "WAIT")
-        self.assertEqual(result["candidate_signal"], "BUY")
+        self.assertEqual(result["candidate_signal"], "WAIT")
+        self.assertEqual(result["candidate_direction"], "BULLISH")
         self.assertEqual(result["reference_levels"]["entry_reference"], 110.0)
         self.assertEqual(result["reference_levels"]["stop_loss_reference"], 107.75)
         self.assertEqual(result["reference_levels"]["take_profit_reference"], 113.375)
