@@ -34,6 +34,28 @@ class SmcIctResearchTests(unittest.TestCase):
         closed = _closed_bars(bars, 60, now)
         self.assertEqual(len(closed), 70)
 
+    def test_full_research_is_wait_only_and_requires_closed_bars(self):
+        from datetime import timedelta
+        from railway_app.smc_ict_research import run_smc_ict_research
+        now = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+        intervals = {"4h": 14400, "1h": 3600, "15m": 900, "5m": 300}
+        def loader(symbol, interval):
+            seconds = intervals[interval]
+            rows = []
+            start = now - timedelta(seconds=seconds * 60)
+            for i in range(60):
+                stamp = start + timedelta(seconds=seconds * i)
+                base = 2000 + (i % 9) * 0.2
+                rows.append({"time": stamp.isoformat(), "open": base,
+                             "high": base + 0.5, "low": base - 0.5,
+                             "close": base + (0.1 if i % 2 else -0.1)})
+            return rows, "test fixture"
+        result = run_smc_ict_research("BTCUSD", now=now, candle_loader=loader)
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertEqual(result["execution"], "DISABLED")
+        self.assertFalse(result["orders_placed"])
+        self.assertEqual(set(result["timeframe_structure"]), {"4h", "1h", "15m", "5m"})
+
     def test_insufficient_bars_fails_closed(self):
         with self.assertRaises(ValueError):
             analyze_smc_ict_timeframe(self.make_bars(59))
