@@ -36,7 +36,8 @@ class SignalQualityTests(unittest.TestCase):
         self.frames["5m"]["bias"] = "bearish"
         result = grade_signal_quality(self.payload, self.now)
         self.assertEqual(result["quality_status"], "ENTRY_NOT_CONFIRMED")
-        self.assertEqual(result["candidate_signal"], "BUY")
+        self.assertEqual(result["candidate_signal"], "WAIT")
+        self.assertEqual(result["candidate_direction"], "BULLISH")
         self.assertEqual(result["signal"], "WAIT")
         self.assertIsNotNone(result["reference_levels"])
         self.assertEqual(result["reference_levels"]["entry_reference"], 110.0)
