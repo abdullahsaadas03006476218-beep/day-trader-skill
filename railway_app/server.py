@@ -38,6 +38,7 @@ from railway_app.forward_testing import (record_prediction, evaluate_predictions
 from railway_app.kronos_client import request_kronos_forecast
 from railway_app.research_confluence import assess_research_confluence
 from railway_app.full_system_scan import build_full_system_scan
+from railway_app.smc_ict_research import run_smc_ict_research
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -772,6 +773,20 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     "error": "Forex public-reference analysis unavailable or failed quality checks.",
                     "trade_execution": "disabled", "orders_placed": False,
                     "exness_access": "not_used"})
+            return
+        if parsed.path == "/smc-ict-research":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["XAUUSD"])[0].strip().upper()
+            try:
+                result = run_smc_ict_research(symbol)
+                self.respond(200, result)
+            except ValueError as exc:
+                self.respond(400, {"status": "INVALID_INPUT", "error": str(exc)[:180],
+                    "decision": "WAIT", "execution": "DISABLED", "orders_placed": False})
+            except Exception:
+                self.respond(503, {"status": "SOURCE_UNAVAILABLE", "symbol": symbol,
+                    "decision": "WAIT", "execution": "DISABLED", "orders_placed": False,
+                    "error": "SMC/ICT reference candles unavailable or failed quality checks."})
             return
         if parsed.path == "/full-system-scan":
             q = parse_qs(parsed.query)
