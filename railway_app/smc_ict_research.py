@@ -113,6 +113,13 @@ def analyze_smc_ict_timeframe(bars):
 def run_smc_ict_research(symbol, now=None, candle_loader=None):
     """Read-only 4h/1h/15m/5m SMC/ICT research; every final decision remains WAIT."""
     symbol = str(symbol or "").strip().upper()
+    supported_symbols = {
+        "BTCUSD", "ETHUSD", "XAUUSD", "XAUUSDT", "EURUSD", "USDJPY",
+        "GBPUSD", "GBPJPY", "WTI", "BRENT", "NATGAS", "HEATINGOIL",
+        "GASOLINE", "SPX", "NDX", "DJI", "RUT", "DXY",
+    }
+    if symbol not in supported_symbols:
+        raise ValueError("Unsupported symbol. Use a market from the AB ALVI BOT watchlist.")
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:
         raise ValueError("Analysis clock must be timezone-aware.")
