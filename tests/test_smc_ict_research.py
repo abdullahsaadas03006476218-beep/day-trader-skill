@@ -35,6 +35,12 @@ class SmcIctResearchTests(unittest.TestCase):
         self.assertEqual(len(closed), 70)
         self.assertEqual(closed[-1]["time"], "2026-12-15T01:09:00+00:00")
 
+    def test_stale_candle_window_is_rejected(self):
+        bars = self.make_bars(70)
+        now = datetime(2026, 12, 16, 0, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            _closed_bars(bars, 60, now)
+
     def test_full_research_is_wait_only_and_requires_closed_bars(self):
         from datetime import timedelta
         from railway_app.smc_ict_research import run_smc_ict_research
