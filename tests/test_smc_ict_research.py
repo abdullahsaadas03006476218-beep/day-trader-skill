@@ -29,10 +29,11 @@ class SmcIctResearchTests(unittest.TestCase):
         self.assertEqual(report["confirmed_closed_bars"], 70)
 
     def test_unclosed_candle_is_excluded(self):
-        bars = self.make_bars()
+        bars = self.make_bars(71)
         now = datetime(2026, 12, 15, 1, 10, tzinfo=timezone.utc)
         closed = _closed_bars(bars, 60, now)
         self.assertEqual(len(closed), 70)
+        self.assertEqual(closed[-1]["time"], "2026-12-15T01:09:00+00:00")
 
     def test_full_research_is_wait_only_and_requires_closed_bars(self):
         from datetime import timedelta
