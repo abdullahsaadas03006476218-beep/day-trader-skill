@@ -6,7 +6,7 @@ from railway_app.analysis import fetch_candles
 from railway_app.mtf_analysis import TIMEFRAMES, _load_timeframe_candles, _parse_time
 
 
-def _closed_bars(candles, interval_seconds, now):
+def _closed_bars(candles, interval_seconds, now, require_continuity=False):
     if not isinstance(candles, list):
         raise ValueError("Candle feed is not a list.")
     out = []
@@ -24,8 +24,17 @@ def _closed_bars(candles, interval_seconds, now):
     out.sort(key=lambda x: x["time"])
     if len(out) < 60:
         raise ValueError("At least 60 confirmed closed candles are required.")
-    if any(out[i]["time"] <= out[i-1]["time"] for i in range(1, len(out))):
+    stamps = [_parse_time(row["time"]) for row in out]
+    if any(stamps[i] <= stamps[i-1] for i in range(1, len(stamps))):
         raise ValueError("Candle timestamps are duplicated or unordered.")
+    age = (now.astimezone(timezone.utc) - (stamps[-1] + timedelta(seconds=interval_seconds))).total_seconds()
+    if age < -60 or age > interval_seconds + 60:
+        raise ValueError("Latest closed candle is stale.")
+    if require_continuity and any(
+        (stamps[i] - stamps[i-1]).total_seconds() != interval_seconds
+        for i in range(1, len(stamps))
+    ):
+        raise ValueError("Crypto candles contain missing or irregular intervals.")
     return out
 
 
@@ -127,7 +136,7 @@ def run_smc_ict_research(symbol, now=None, candle_loader=None):
     reports, providers = {}, {}
     for timeframe, seconds in TIMEFRAMES:
         candles, provider = _load_timeframe_candles(symbol, timeframe, loader)
-        closed = _closed_bars(candles, seconds, now)
+        closed = _closed_bars(candles, seconds, now, require_continuity=symbol in ("BTCUSD", "ETHUSD"))
         reports[timeframe] = analyze_smc_ict_timeframe(closed)
         providers[timeframe] = provider
 
