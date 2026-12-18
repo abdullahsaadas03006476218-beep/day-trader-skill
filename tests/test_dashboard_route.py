@@ -38,6 +38,8 @@ class DashboardRouteTests(unittest.TestCase):
         self.assertIn("NO VALID PRICE PLAN", page)
         self.assertIn("RSI & bearish pullback research", page)
         self.assertIn("/aurix-rsi-variant-research", page)
+        self.assertIn("SMC / ICT strategy research", page)
+        self.assertIn("/smc-ict-research", page)
         self.assertIn("Wilder RSI", page)
         self.assertIn("BEARISH_PULLBACK", page)
 
