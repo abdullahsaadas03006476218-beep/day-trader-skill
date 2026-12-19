@@ -44,8 +44,15 @@ def _request(url, headers, body):
     req = urllib.request.Request(url, data=json.dumps(body).encode(),
                                  headers={**headers, "Content-Type": "application/json"},
                                  method="POST")
-    with urllib.request.urlopen(req, timeout=25) as response:
-        return json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=25) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # Keep provider diagnostics actionable without exposing request headers or secrets.
+        detail = exc.read(1200).decode("utf-8", errors="replace")
+        raise RuntimeError(f"provider_http_{exc.code}: {detail[:800]}") from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"provider_connection_error: {str(exc.reason)[:240]}") from None
 
 def ask_provider(name, prompt):
     """Call one explicitly configured provider; never silently substitute a paid model."""
@@ -97,8 +104,9 @@ def free_first_consensus(prompt):
         try:
             results.append(ask_provider(name, prompt))
         except Exception as exc:
-            errors.append({"provider": name, "error_type": type(exc).__name__})
-    return {"status": "ok" if results else "no_free_provider_configured",
+            errors.append({"provider": name, "error_type": type(exc).__name__,
+                           "detail": str(exc)[:900]})
+    return {"status": "ok" if results else ("provider_error" if errors else "no_free_provider_configured"),
             "responses": results, "errors": errors,
             "consensus": "REQUIRES_INDEPENDENT_VALIDATION" if len(results) > 1 else "NOT_ESTABLISHED",
             "trade_execution": "disabled", "orders_placed": False, "exness_access": "not_used"}
