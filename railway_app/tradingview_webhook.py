@@ -196,7 +196,7 @@ def tradingview_evidence_for_analysis(symbol, analysis, store_path=None, now=Non
         interval = _TIMEFRAME_SECONDS[tf]
         try:
             bar_time = _parse_timestamp(alert.get("bar_time"), "bar_time")
-            age = (current - (bar_time.timestamp() + interval)).total_seconds()
+            age = current.timestamp() - (bar_time.timestamp() + interval)
             if age < -60 or age > interval + 180:
                 comparisons[frame] = {"status": "STALE_TRADINGVIEW_ALERT", "age_seconds": round(age, 1), "tickerid": alert.get("tickerid")}
                 continue
