@@ -46,6 +46,22 @@ class FullSystemScanTests(unittest.TestCase):
         self.assertEqual(result["data_quality"]["status"], "FAIL")
         self.assertEqual(result["decision"], "WAIT")
 
+    def test_missing_timeframe_exposes_provider_error(self):
+        analysis = {
+            "timeframes": {"1h": {"bias": "neutral", "as_of": "2026-12-15T11:00:00+00:00"}},
+            "providers": {"1h": "test public feed"},
+            "timeframe_errors": {"4h": "provider timeout"},
+            "as_of": "2026-12-15T12:00:00+00:00",
+        }
+        with patch("railway_app.full_system_scan._analysis_for", return_value=analysis):
+            result = scan_one("BTCUSD", self.now)
+        self.assertEqual(result["data_quality"]["status"], "FAIL")
+        self.assertIn("4h", result["data_quality"]["missing_timeframes"])
+        self.assertEqual(result["data_quality"]["timeframe_errors"]["4h"], "provider timeout")
+        self.assertEqual(result["timeframe_diagnostics"]["4h"]["error"], "provider timeout")
+        self.assertEqual(result["decision"], "WAIT")
+        self.assertFalse(result["orders_placed"])
+
     def test_unavailable_symbol_is_not_fabricated(self):
         result = scan_one("OILXYZ", self.now)
         self.assertEqual(result["status"], "UNSUPPORTED_OR_NOT_CONNECTED")
