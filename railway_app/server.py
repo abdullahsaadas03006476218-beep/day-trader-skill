@@ -134,6 +134,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/app":
+            try:
+                page = Path(__file__).with_name("mobile.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'")
+                self.end_headers()
+                self.wfile.write(page)
+            except OSError:
+                self.respond(503, {"status": "MOBILE_DASHBOARD_UNAVAILABLE", "trade_execution": "disabled"})
+            return
         if parsed.path == "/dashboard":
             try:
                 page = Path(__file__).with_name("dashboard.html").read_bytes()

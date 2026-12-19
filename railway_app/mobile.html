@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090d16"><title>AB ALVI BOT</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--card:#111c2c;--line:#26364d;--muted:#9aabc2;--txt:#f2f6ff;--green:#36d6a0;--red:#ff7185;--amber:#f5c66b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,sans-serif}header{padding:16px;background:#101a2a;border-bottom:1px solid var(--line);position:sticky;top:0}header b{letter-spacing:.12em}main{max-width:760px;margin:auto;padding:14px 12px 40px}.sub{color:var(--muted);font-size:12px}.controls{display:flex;gap:8px;margin:14px 0}.controls select,.controls button{min-height:46px;border-radius:11px;border:1px solid var(--line);background:#17253a;color:var(--txt);padding:0 12px;font:inherit}.controls select{flex:1;min-width:0}.controls button{background:#18795e;font-weight:700}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin:10px 0}.head{display:flex;justify-content:space-between;align-items:center;gap:8px}.symbol{font-size:18px;font-weight:800}.decision{font-weight:900;font-size:23px}.buy{color:var(--green)}.sell{color:var(--red)}.wait{color:var(--amber)}.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}.level{padding:10px;border-radius:10px;background:#0a1422;border:1px solid #26364d}.level span{display:block;color:var(--muted);font-size:10px}.level b{display:block;margin-top:5px;font-size:15px;overflow-wrap:anywhere}.tf{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.tf div{background:#0a1422;border-radius:9px;padding:9px 4px;text-align:center}.tf small{display:block;color:var(--muted);font-size:10px}.tf b{font-size:12px}.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}.row span:first-child{color:var(--muted)}.notice{font-size:12px;color:var(--muted);line-height:1.55}.status{font-size:12px;color:var(--muted);margin:10px 2px}.market{display:flex;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--line);font-size:13px}.foot{border:1px solid #66522b;background:#241e12;color:#f0dba7;padding:12px;border-radius:12px;font-size:11px;margin-top:14px}
+</style></head><body>
+<header><b>AB ALVI BOT</b><div class="sub">SIMPLE MOBILE SIGNAL SCREEN · MANUAL ONLY</div></header>
+<main>
+<div class="controls"><select id="symbol"><option>BTCUSD</option><option>XAUUSD</option><option>XAUUSD247</option><option>EURUSD</option><option>USDJPY</option><option>GBPJPY</option><option>GBPUSD</option><option>ETHUSD</option></select><button id="scan">SCAN NOW</button></div>
+<div class="status" id="status">Ready. Tap Scan now.</div>
+<section class="card">
+<div class="head"><div><div class="sub">CURRENT DECISION</div><div class="symbol" id="name">BTCUSD</div></div><div class="decision wait" id="decision">WAIT</div></div>
+<div class="sub" id="reason">No fresh scan yet.</div>
+<div class="levels">
+<div class="level"><span>ENTRY REFERENCE</span><b id="entry">—</b></div>
+<div class="level"><span>STOP LOSS</span><b id="sl">—</b></div>
+<div class="level"><span>TAKE PROFIT 1</span><b id="tp1">—</b></div>
+<div class="level"><span>TAKE PROFIT 2</span><b id="tp2">—</b></div>
+<div class="level"><span>TAKE PROFIT 3</span><b id="tp3">—</b></div>
+<div class="level"><span>RISK LIMIT</span><b>0.5% MAX</b></div>
+</div>
+<div class="tf" id="tf"><div><b>4H</b><small>—</small></div><div><b>1H</b><small>—</small></div><div><b>15M</b><small>—</small></div><div><b>5M</b><small>—</small></div></div>
+<div id="checks"></div>
+</section>
+<section class="card"><b>Watchlist</b><div id="watch"><div class="sub">Scan to load results.</div></div></section>
+<div class="foot">Analysis only. No orders are placed. Public-reference levels are not verified Exness quotes. Exness remains read-only. The 0.5% figure is a planning ceiling, not a verified position size; do not trade if broker quote, contract size, spread or minimum lot is unverified.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let results=[];
+const safe=v=>String(v??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=v=>v===null||v===undefined||v===""?"—":typeof v==="number"?v.toLocaleString(undefined,{maximumFractionDigits:6}):String(v);
+function render(r){if(!r){$("decision").textContent="WAIT";$("reason").textContent="No result returned.";return}
+const d=String(r.decision||"WAIT").toUpperCase(),t=r.technical_assessment||{},l=t.reference_levels||{},bias=r.timeframe_alignment?.biases||{};
+$("name").textContent=r.symbol||$("symbol").value;$("decision").textContent=d;$("decision").className="decision "+(d.includes("BUY")?"buy":d.includes("SELL")?"sell":"wait");
+$("reason").textContent=(r.status||"")+(r.as_of?" · "+r.as_of:"");
+$("entry").textContent=fmt(l.entry_reference);$("sl").textContent=fmt(l.stop_loss_reference);$("tp1").textContent=fmt(l.take_profit_1_reference);$("tp2").textContent=fmt(l.take_profit_2_reference);$("tp3").textContent=fmt(l.take_profit_3_reference);
+$("tf").innerHTML=["4h","1h","15m","5m"].map(k=>"<div><b>"+k.toUpperCase()+"</b><small>"+safe(bias[k]||"UNAVAILABLE")+"</small></div>").join("");
+const checks=[["Data quality",r.data_quality?.status],["Timeframe alignment",r.timeframe_alignment?.status],["Broker quote",r.broker_verification?.status],["Risk gate",r.risk_check?.status]];
+$("checks").innerHTML=checks.map(x=>'<div class="row"><span>'+x[0]+'</span><b>'+safe(x[1]||"NOT VERIFIED")+'</b></div>').join("")+"<p class='notice'>"+safe((r.reasons||[]).join(" · ")||r.data_quality?.reason||"No extra notes.")+"</p>";
+}
+async function scan(){const sym=$("symbol").value; $("scan").disabled=true;$("status").textContent="Scanning "+sym+"…";try{const res=await fetch("/full-system-scan?symbols="+encodeURIComponent(sym),{cache:"no-store"});const data=await res.json();if(!res.ok&&!data.results)throw new Error(data.status||"Scan unavailable");results=data.results||[];const r=results.find(x=>x.symbol===sym)||results[0];render(r);$("status").textContent="Last checked · "+(data.as_of||new Date().toISOString())+" · "+(data.status||"RESULTS");$("watch").innerHTML=results.map(x=>'<div class="market"><b>'+safe(x.symbol)+'</b><span>'+safe(x.decision||"WAIT")+'</span></div>').join("")||"No market data returned."}catch(e){$("status").textContent="Scan unavailable: "+e.message;render(null)}finally{$("scan").disabled=false}}
+$("scan").addEventListener("click",scan);$("symbol").addEventListener("change",()=>{const r=results.find(x=>x.symbol===$("symbol").value);if(r)render(r);else scan()});scan();
+</script></body></html>
