@@ -15,12 +15,14 @@ MAX_CONTEXT_CHARS = 20000
 def openai_provider_status():
     """Return safe configuration status without exposing credentials."""
     configured = bool(os.environ.get("OPENAI_API_KEY", "").strip())
+    webhook_configured = bool(os.environ.get("AI_ANALYSIS_WEBHOOK_TOKEN", "").strip())
     model = os.environ.get("OPENAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     return {
         "provider": "openai",
         "model": model,
         "status": "CONFIGURED" if configured else "NOT_CONFIGURED",
         "api_key_present": configured,
+        "webhook_auth_configured": webhook_configured,
         "execution": "DISABLED",
         "orders_placed": False,
         "note": "GPT analysis is available only after an OpenAI API key is configured in Railway. ChatGPT subscription access is separate from API access.",
@@ -30,6 +32,9 @@ def openai_provider_status():
 def analyze_with_openai(payload):
     """Send supplied, bounded market context to GPT; never fetch quotes or place trades."""
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    webhook_token = os.environ.get("AI_ANALYSIS_WEBHOOK_TOKEN", "").strip()
+    if not webhook_token:
+        raise RuntimeError("AI analysis access token is not configured.")
     if not api_key:
         raise RuntimeError("OpenAI API key is not configured. Add OPENAI_API_KEY in Railway Variables.")
     if not isinstance(payload, dict):
@@ -56,7 +61,7 @@ def analyze_with_openai(payload):
     body = json.dumps({
         "model": model,
         "instructions": instructions,
-        "input": "Analyze this supplied market context for AB ALVI BOT:\\n" + encoded,
+        "input": "Analyze this supplied market context for AB ALVI BOT:\n" + encoded,
         "max_output_tokens": 1200,
     }).encode("utf-8")
     request = Request(API_URL, data=body, headers={
