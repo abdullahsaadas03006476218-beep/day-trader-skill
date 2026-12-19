@@ -1445,6 +1445,14 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise ValueError("JSON body must be an object")
+                expected_token = os.environ.get("AI_ANALYSIS_WEBHOOK_TOKEN", "").strip()
+                supplied_token = self.headers.get("Authorization", "")
+                if not expected_token or not hmac.compare_digest(supplied_token, "Bearer " + expected_token):
+                    self.respond(401 if expected_token else 503, {
+                        "status": "AI_ANALYSIS_AUTH_REQUIRED" if expected_token else "AI_ANALYSIS_ACCESS_NOT_CONFIGURED",
+                        "decision": "WAIT", "trade_execution": "disabled", "orders_placed": False,
+                    })
+                    return
                 result = analyze_with_openai(payload)
                 self.respond(200, result)
             except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
