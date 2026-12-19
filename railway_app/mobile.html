@@ -61,6 +61,91 @@ h1{font-size:clamp(25px,3vw,39px);letter-spacing:-.045em;font-weight:650}h2{font
 @media(max-width:520px){#botMarketList{grid-template-columns:repeat(2,minmax(0,1fr))}#botCommandCard .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}#botFrames{grid-template-columns:repeat(4,minmax(0,1fr))}#botFrames .card{padding:8px 3px}}
 </style>
 
+
+<style id="aat-signature-visual-upgrade">
+:root{
+ --bg:#05080d;--panel:#0b111a;--panel2:#101b29;--line:rgba(173,199,225,.14);
+ --txt:#f3f7fc;--muted:#8da1b8;--green:#69f0c1;--red:#ff6e87;--amber:#e9c98b;--blue:#83baff;
+ --glow:rgba(87,229,187,.18)
+}
+html{scroll-behavior:smooth;scroll-padding-top:100px}
+body{
+ background:
+  radial-gradient(ellipse at 50% -18%,rgba(74,125,162,.26),transparent 38%),
+  radial-gradient(ellipse at 100% 24%,rgba(28,104,91,.13),transparent 30%),
+  radial-gradient(ellipse at 0% 70%,rgba(64,77,130,.12),transparent 34%),
+  linear-gradient(180deg,#060a11 0%,#080d15 55%,#05080d 100%);
+ background-attachment:fixed;color:#f1f6fd
+}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.18;background-image:linear-gradient(rgba(157,190,220,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(157,190,220,.055) 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(to bottom,black,transparent 82%)}
+header{background:rgba(5,9,15,.82);border-bottom-color:rgba(159,190,218,.13);box-shadow:0 16px 55px #0006;backdrop-filter:blur(24px) saturate(150%)}
+.logo{background:linear-gradient(145deg,#e5d3a5 0%,#82d9c2 48%,#6386bd 100%);box-shadow:0 0 28px rgba(111,227,197,.24),inset 0 1px #fff9}
+.brand strong{color:#f7fbff;text-shadow:0 0 24px #9ed6d633}
+.status{background:rgba(76,224,176,.08);box-shadow:0 0 22px rgba(76,224,176,.08)}
+nav{background:rgba(6,11,18,.78);border-bottom-color:rgba(159,190,218,.12);backdrop-filter:blur(20px)}
+nav button,.btn{border-color:rgba(160,190,220,.12);background:linear-gradient(180deg,rgba(23,36,53,.92),rgba(12,20,31,.94));color:#a9bbcf;box-shadow:inset 0 1px rgba(255,255,255,.035);transition:transform .22s,border-color .22s,box-shadow .22s,background .22s}
+nav button.active,.btn.primary{background:linear-gradient(115deg,#a8e8ce,#69d9bd 48%,#8db9db);color:#06131a;border-color:#b8f5df;box-shadow:0 8px 28px rgba(77,221,178,.2),inset 0 1px #fff9}
+main{padding-top:30px}
+.card{position:relative;overflow:hidden;background:linear-gradient(150deg,rgba(20,33,49,.94),rgba(9,16,26,.97) 74%);border:1px solid rgba(166,196,224,.13);border-radius:18px;box-shadow:0 16px 42px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035);transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease}
+.card:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.045),transparent 26%,transparent 72%,rgba(115,210,190,.025));opacity:.8}
+.card:hover{transform:translateY(-3px);border-color:rgba(114,224,193,.28);box-shadow:0 20px 48px rgba(0,0,0,.3),0 0 28px rgba(76,224,176,.055)}
+h1{font-weight:720;letter-spacing:-.055em;text-shadow:0 8px 35px #0008}
+h2{font-weight:700;color:#edf5fc}
+.section-kicker{font-size:9px!important;letter-spacing:.24em!important;color:#9adbc8!important;font-weight:800!important}
+.ai-cockpit{position:relative;isolation:isolate;overflow:hidden;margin:18px auto 16px;max-width:1516px;border:1px solid rgba(143,205,195,.22);border-radius:25px;background:linear-gradient(112deg,rgba(15,31,43,.98),rgba(9,17,28,.98) 58%,rgba(15,28,39,.98));box-shadow:0 24px 70px #0008,0 0 55px rgba(69,206,174,.07),inset 0 1px rgba(255,255,255,.07)}
+.ai-cockpit:before{content:"";position:absolute;inset:-1px;z-index:-1;background:radial-gradient(circle at 88% 18%,rgba(111,216,193,.2),transparent 24%),radial-gradient(circle at 8% 100%,rgba(103,142,208,.14),transparent 28%)}
+.ai-cockpit:after{content:"";position:absolute;top:0;left:-45%;width:38%;height:1px;background:linear-gradient(90deg,transparent,#b8f5df,transparent);box-shadow:0 0 24px #79e7c9;animation:aat-scanline 7s ease-in-out infinite;pointer-events:none}
+.ai-cockpit-head{padding:24px 26px 18px}
+.ai-cockpit-head strong{display:block;margin-top:7px;font-size:clamp(23px,3vw,34px);letter-spacing:-.05em;font-weight:720;color:#f2f8ff}
+.ai-cockpit-head span:not(.section-kicker){display:block;color:#9baec2;font-size:12px;margin-top:5px}
+.ai-orb{width:58px!important;height:58px!important;border:1px solid #91e5ce55!important;background:radial-gradient(circle at 35% 30%,#c7ffe9,#54c7ac 28%,#153c43 70%)!important;box-shadow:0 0 0 8px #8be6cb0c,0 0 42px #58dfbd38,inset 0 0 18px #e6fff955!important;animation:aat-orb 5s ease-in-out infinite}
+.ai-orb i{background:#eafff7!important;box-shadow:0 0 16px #d9fff1!important}
+.ai-actions{padding:0 22px 20px;gap:10px!important}
+.ai-action{min-height:94px!important;border-radius:16px!important;border:1px solid rgba(165,194,220,.14)!important;background:linear-gradient(150deg,rgba(28,45,63,.92),rgba(12,22,34,.96))!important;box-shadow:inset 0 1px rgba(255,255,255,.055),0 10px 25px #0003!important;transition:transform .22s,border-color .22s,box-shadow .22s!important}
+.ai-action:hover{transform:translateY(-4px)!important;border-color:#8be5cb88!important;box-shadow:0 16px 35px #0005,0 0 24px #55d9b51b!important}
+.ai-action.ai-primary{background:linear-gradient(135deg,rgba(33,86,75,.94),rgba(14,42,48,.98))!important;border-color:#70dfbd66!important}
+.ai-action-icon{color:#a9f4db!important;font-size:22px!important}
+.ai-action b{color:#f0f7ff!important;font-size:13px!important}
+.ai-action small{color:#9aadc2!important}
+.ai-cockpit-foot{padding:12px 24px!important;border-top:1px solid #ffffff10!important;background:#050b13aa!important}
+.live-ring,.pulse-dot{box-shadow:0 0 0 4px #61e8bd18,0 0 14px #61e8bd!important}
+.motion-toggle{border:1px solid #9bdcc533!important;border-radius:30px!important;background:#0d1b26!important;color:#b8d9d2!important}
+.bot-command-card{border:1px solid rgba(109,227,192,.25)!important;background:linear-gradient(145deg,rgba(15,36,46,.98),rgba(8,15,25,.99) 68%)!important;box-shadow:0 22px 60px #0007,0 0 45px rgba(75,220,181,.055)!important;border-radius:22px!important;padding:clamp(16px,2.2vw,26px)!important}
+#botRunAll{position:relative;overflow:hidden;border-radius:14px!important;letter-spacing:.16em!important;background:linear-gradient(105deg,#d5e8c9 0%,#7fe2c1 48%,#8dc8e5 100%)!important;box-shadow:0 12px 34px rgba(83,220,181,.23),inset 0 1px #fff!important}
+#botRunAll:after{content:"";position:absolute;top:-80%;left:-25%;width:20%;height:260%;transform:rotate(24deg);background:linear-gradient(90deg,transparent,#ffffff88,transparent);animation:aat-button-sheen 4.8s ease-in-out infinite}
+#botRunAll:disabled:after{animation:none}
+#botCommandCard>.card,#botCommandCard .card{border-radius:15px}
+#botMarketList .card.selected{background:linear-gradient(140deg,#163a3a,#102335)!important;border-color:#76e4c3!important;box-shadow:0 0 0 1px #76e4c355,0 12px 28px #0005!important}
+#botDecision{font-size:15px;letter-spacing:.13em}
+#botFrames .card{background:linear-gradient(145deg,#17283a,#0c1725)!important}
+.command-strip{border:1px solid rgba(157,193,216,.13)!important;border-radius:16px!important;background:linear-gradient(100deg,#111e2cdd,#0b1420dd)!important;box-shadow:0 14px 36px #0004!important;backdrop-filter:blur(16px)}
+.command-strip>div{padding:12px 15px}
+.result,.empty{background:rgba(5,12,20,.78)!important;border-color:rgba(152,188,216,.16)!important;border-radius:14px!important}
+input,select,textarea{background:#080f19!important;border-color:#34485f!important;border-radius:11px!important}
+input:focus,select:focus,textarea:focus{outline:2px solid #6dddbb55;border-color:#75dfc2!important;box-shadow:0 0 0 5px #75dfc212!important}
+table tr:hover td{background:#8bdcc009}
+footer{border-color:#ffffff12}
+.mobile-dock{background:rgba(5,10,17,.88)!important;border-top:1px solid #9cc5d022!important;backdrop-filter:blur(24px) saturate(150%)!important;box-shadow:0 -12px 35px #0006!important}
+@keyframes aat-scanline{0%,12%{left:-45%;opacity:0}20%{opacity:1}65%{left:110%;opacity:.8}75%,100%{left:110%;opacity:0}}
+@keyframes aat-button-sheen{0%,65%{left:-30%;opacity:0}74%{opacity:.8}100%{left:130%;opacity:0}}
+@keyframes aat-orb{0%,100%{transform:translateY(0);filter:saturate(1)}50%{transform:translateY(-4px);filter:saturate(1.25)}}
+@media(max-width:767px){
+ .ai-cockpit{margin:10px 10px 14px;border-radius:20px}
+ .ai-cockpit-head{padding:19px 17px 14px}
+ .ai-actions{padding:0 12px 14px;gap:8px!important}
+ .ai-action{min-height:82px!important;padding:11px 9px!important}
+ .ai-action-icon{font-size:19px!important}
+ .ai-cockpit-foot{padding:10px 14px!important}
+ .bot-command-card{border-radius:18px!important;padding:15px!important}
+ .command-strip{margin:10px;border-radius:13px!important}
+ main{padding:16px 12px 90px}
+ .card:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
+</style>
+
 </head>
 <body>
 <div class="ai-cockpit" id="aiCockpit">
