@@ -39,6 +39,7 @@ from railway_app.kronos_client import request_kronos_forecast
 from railway_app.research_confluence import assess_research_confluence
 from railway_app.full_system_scan import build_full_system_scan
 from railway_app.smc_ict_research import run_smc_ict_research
+from railway_app.openai_analysis import analyze_with_openai, openai_provider_status
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -144,6 +145,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(page)
             except OSError:
                 self.respond(503, {"status": "DASHBOARD_UNAVAILABLE", "trade_execution": "disabled"})
+            return
+        if parsed.path == "/ai-model/status":
+            self.respond(200, openai_provider_status())
             return
         if parsed.path in ("/", "/health"):
             self.respond(200, {"ok": True, "service": "day-trader-analysis",
@@ -1433,6 +1437,26 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/ai-analysis":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 262144:
+                    raise ValueError("request body must be between 1 and 262144 bytes")
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("JSON body must be an object")
+                result = analyze_with_openai(payload)
+                self.respond(200, result)
+            except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                self.respond(400, {"status": "INVALID_INPUT", "error": str(exc)[:180],
+                    "decision": "WAIT", "trade_execution": "disabled", "orders_placed": False})
+            except RuntimeError as exc:
+                self.respond(503, {"status": "AI_PROVIDER_UNAVAILABLE", "error": str(exc)[:180],
+                    "decision": "WAIT", "trade_execution": "disabled", "orders_placed": False})
+            except Exception:
+                self.respond(503, {"status": "AI_ANALYSIS_UNAVAILABLE",
+                    "decision": "WAIT", "trade_execution": "disabled", "orders_placed": False})
+            return
         if parsed.path == "/copytrade/myfxbook/test":
             stage = "read_authorization_header"
             try:
