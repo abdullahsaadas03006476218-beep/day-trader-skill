@@ -1,7 +1,7 @@
 """Read-only Railway analysis API. Broker execution is intentionally absent."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
-import json, os, hmac, threading
+import json, os, hmac, threading, time
 from pathlib import Path
 from datetime import datetime, timezone
 from railway_app.analysis import analyze, fetch_candles
@@ -39,10 +39,14 @@ from railway_app.kronos_client import request_kronos_forecast
 from railway_app.research_confluence import assess_research_confluence
 from railway_app.full_system_scan import build_full_system_scan
 from railway_app.smc_ict_research import run_smc_ict_research
+from railway_app.ai_providers import provider_status as ai_provider_status, free_first_consensus as ai_free_first_consensus
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
           "trader-risk","trader-budget","trader-broker","trader-alerts","trader-analyst","trader-pelosi"]
+
+AI_REQUEST_LOCK = threading.Lock()
+AI_LAST_REQUEST_AT = 0.0
 
 MYFXBOOK_DIAGNOSTIC_STATUS = {
     "status": "CHECKING",
@@ -176,6 +180,9 @@ class Handler(BaseHTTPRequestHandler):
                                "provider_quote":"/market-intelligence/quote?symbol=SYMBOL&asset_class=CLASS",
                                "trade_execution":"disabled",
                                "risk_policy":{"max_planned_loss_usd":configured_risk_cap_usd(),"hard_ceiling_usd":0.50,"manual_only":True,"broker_verification_required":True}})
+            return
+        if parsed.path == "/ai/providers/status":
+            self.respond(200, ai_provider_status())
             return
         if parsed.path == "/market-intelligence/coverage":
             self.respond(200, coverage_report())
@@ -1630,6 +1637,33 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     "decision": "NO TRADE", "trade_execution": "disabled",
                     "orders_placed": False,
                 })
+            return
+        if parsed.path == "/ai/research":
+            global AI_LAST_REQUEST_AT
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 16384:
+                    raise ValueError("request body must be between 1 and 16384 bytes")
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                prompt = payload.get("prompt") if isinstance(payload, dict) else None
+                if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8000:
+                    raise ValueError("prompt must be a non-empty string up to 8000 characters")
+                with AI_REQUEST_LOCK:
+                    now = time.monotonic()
+                    if now - AI_LAST_REQUEST_AT < 30:
+                        self.respond(429, {"status": "RATE_LIMITED", "retry_after_seconds": 30,
+                                           "trade_execution": "disabled", "orders_placed": False})
+                        return
+                    AI_LAST_REQUEST_AT = now
+                result = ai_free_first_consensus(prompt.strip())
+                code = 200 if result.get("status") == "ok" else 503
+                self.respond(code, result)
+            except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                self.respond(400, {"status": "REJECTED", "error": str(exc)[:160],
+                                   "trade_execution": "disabled", "orders_placed": False})
+            except Exception:
+                self.respond(503, {"status": "AI_RESEARCH_UNAVAILABLE",
+                                   "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path != "/copytrade/evaluate":
             self.respond(404, {"error": "not_found"})

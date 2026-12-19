@@ -22,17 +22,21 @@ PROVIDERS = {
                "default_model": "gpt-6.3-astra", "endpoint": "https://api.openai.com/v1/responses"},
     "anthropic": {"env": "ANTHROPIC_API_KEY", "model_env": "ANTHROPIC_MODEL",
                   "default_model": "claude-sonnet-5-5", "endpoint": "https://api.anthropic.com/v1/messages"},
+    "llm7": {"env": None, "model_env": "LLM7_MODEL", "default_model": "gpt-oss:20b",
+             "endpoint": "https://api.llm7.io/v1/chat/completions", "anonymous": True},
 }
 
 def provider_status():
     rows = []
     for name, cfg in PROVIDERS.items():
-        configured = bool(os.getenv(cfg["env"]))
+        configured = bool(os.getenv(cfg["env"])) if cfg.get("env") else False
+        anonymous = bool(cfg.get("anonymous"))
         rows.append({"provider": name, "model": os.getenv(cfg["model_env"], cfg["default_model"]),
-                     "status": "configured" if configured else "not_configured",
-                     "free_tier_possible": name in ("gemini", "groq", "huggingface"),
-                     "credential_required": True})
+                     "status": "configured" if configured else ("anonymous_endpoint" if anonymous else "not_configured"),
+                     "free_tier_possible": name in ("gemini", "groq", "huggingface", "llm7"),
+                     "credential_required": not anonymous})
     return {"providers": rows, "configured_count": sum(x["status"] == "configured" for x in rows),
+            "anonymous_provider_count": sum(1 for x in rows if x["status"] == "anonymous_endpoint"),
             "policy": "free-tier-first; no paid fallback; analysis-only; no broker execution",
             "trade_execution": "disabled", "orders_placed": False, "exness_access": "not_used"}
 
@@ -48,11 +52,16 @@ def ask_provider(name, prompt):
     if name not in PROVIDERS:
         raise ValueError("Unsupported AI provider")
     cfg = PROVIDERS[name]
-    key = os.getenv(cfg["env"])
-    if not key:
+    key = os.getenv(cfg["env"]) if cfg.get("env") else None
+    if not key and not cfg.get("anonymous"):
         return {"provider": name, "status": "not_configured", "model": None, "text": None}
     model = os.getenv(cfg["model_env"], cfg["default_model"])
-    if name == "gemini":
+    if name == "llm7":
+        data = _request(cfg["endpoint"], {},
+                        {"model": model, "messages": [{"role": "user", "content": prompt}],
+                         "temperature": 0.1, "max_tokens": 1200})
+        text = data["choices"][0]["message"]["content"]
+    elif name == "gemini":
         url = cfg["endpoint"].format(model=model, key=key)
         data = _request(url, {}, {"contents": [{"parts": [{"text": prompt}]}],
                                   "generationConfig": {"temperature": 0.1}})
@@ -81,8 +90,9 @@ def ask_provider(name, prompt):
 def free_first_consensus(prompt):
     """Query configured free-tier providers only; report disagreement instead of inventing consensus."""
     results, errors = [], []
-    for name in ("gemini", "groq", "huggingface"):
-        if not os.getenv(PROVIDERS[name]["env"]):
+    for name in ("llm7", "gemini", "groq", "huggingface"):
+        cfg = PROVIDERS[name]
+        if not cfg.get("anonymous") and not os.getenv(cfg["env"]):
             continue
         try:
             results.append(ask_provider(name, prompt))
