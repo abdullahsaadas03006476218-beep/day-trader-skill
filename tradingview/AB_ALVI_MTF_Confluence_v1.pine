@@ -1,0 +1,134 @@
+//@version=6
+strategy("AB ALVI MTF Confluence v1 — BTCUSD 15m", overlay=true,
+     initial_capital=10000, currency=currency.USD,
+     pyramiding=0, process_orders_on_close=false,
+     commission_type=strategy.commission.percent, commission_value=0.06,
+     slippage=2, use_bar_magnifier=true,
+     default_qty_type=strategy.fixed, default_qty_value=1)
+
+// RESEARCH / BACKTEST ONLY. This script places simulated TradingView Strategy Tester
+// orders only. It has no broker connector, webhook, or live execution capability.
+// Apply to BTCUSD (or the exact BTCUSD reference symbol) on a 15-minute chart.
+
+string TF_TREND = "240"
+string TF_MOMENTUM = "60"
+
+riskPct = input.float(0.50, "Maximum planned risk (% equity)", minval=0.05, maxval=0.50, step=0.05)
+emaLength = input.int(200, "4H trend EMA", minval=50)
+stochLength = input.int(14, "1H Stochastic length", minval=5)
+smoothK = input.int(3, "1H %K smoothing", minval=1)
+smoothD = input.int(3, "1H %D smoothing", minval=1)
+atrLength = input.int(14, "15M ATR length", minval=5)
+swingBars = input.int(5, "Swing stop lookback", minval=2)
+atrMultiple = input.float(1.5, "Minimum stop distance (ATR)", minval=0.5, step=0.1)
+target1R = input.float(1.0, "TP1 (R)", minval=0.5, step=0.25)
+target2R = input.float(2.0, "TP2 (R)", minval=1.0, step=0.25)
+target3R = input.float(3.0, "TP3 (R)", minval=1.5, step=0.25)
+showDashboard = input.bool(true, "Show signal dashboard")
+
+if not (timeframe.isminutes and timeframe.multiplier == 15)
+    runtime.error("Use this strategy on a 15-minute chart. It reads confirmed 1H and 4H data.")
+
+if target1R >= target2R or target2R >= target3R
+    runtime.error("Targets must be ordered: TP1 < TP2 < TP3.")
+
+// Confirmed HTF values: offset by one HTF candle and lookahead_on.
+// This deliberately accepts a one-HTF-bar delay to prevent historical future leaks/repainting.
+trendClose = request.security(syminfo.tickerid, TF_TREND, close[1], lookahead=barmerge.lookahead_on)
+trendEma = request.security(syminfo.tickerid, TF_TREND, ta.ema(close, emaLength)[1], lookahead=barmerge.lookahead_on)
+trendEmaPrev = request.security(syminfo.tickerid, TF_TREND, ta.ema(close, emaLength)[2], lookahead=barmerge.lookahead_on)
+
+f_k() =>
+    ta.sma(ta.stoch(close, high, low, stochLength), smoothK)
+f_d() =>
+    ta.sma(ta.sma(ta.stoch(close, high, low, stochLength), smoothK), smoothD)
+
+k1 = request.security(syminfo.tickerid, TF_MOMENTUM, f_k()[1], lookahead=barmerge.lookahead_on)
+k2 = request.security(syminfo.tickerid, TF_MOMENTUM, f_k()[2], lookahead=barmerge.lookahead_on)
+d1 = request.security(syminfo.tickerid, TF_MOMENTUM, f_d()[1], lookahead=barmerge.lookahead_on)
+d2 = request.security(syminfo.tickerid, TF_MOMENTUM, f_d()[2], lookahead=barmerge.lookahead_on)
+
+trendLong = trendClose > trendEma and trendEma > trendEmaPrev
+trendShort = trendClose < trendEma and trendEma < trendEmaPrev
+momentumLong = k1 > d1 and k2 <= d2 and k2 < 20
+momentumShort = k1 < d1 and k2 >= d2 and k2 > 80
+
+atr = ta.atr(atrLength)
+longSwing = ta.lowest(low[1], swingBars)
+shortSwing = ta.highest(high[1], swingBars)
+longStopCandidate = math.min(longSwing, close - atr * atrMultiple)
+shortStopCandidate = math.max(shortSwing, close + atr * atrMultiple)
+longRiskPerUnit = close - longStopCandidate
+shortRiskPerUnit = shortStopCandidate - close
+riskCash = strategy.equity * riskPct / 100.0
+unitValue = syminfo.pointvalue
+
+longQty = longRiskPerUnit > syminfo.mintick and unitValue > 0 ? riskCash / (longRiskPerUnit * unitValue) : na
+shortQty = shortRiskPerUnit > syminfo.mintick and unitValue > 0 ? riskCash / (shortRiskPerUnit * unitValue) : na
+
+longSignal = barstate.isconfirmed and trendLong and momentumLong and close > high[1] and close > open and strategy.position_size == 0 and not na(longQty) and longQty > 0
+shortSignal = barstate.isconfirmed and trendShort and momentumShort and close < low[1] and close < open and strategy.position_size == 0 and not na(shortQty) and shortQty > 0
+
+var float activeStop = na
+var float activeTP1 = na
+var float activeTP2 = na
+var float activeTP3 = na
+var string activeSide = "FLAT"
+
+if longSignal
+    activeStop := longStopCandidate
+    activeTP1 := close + longRiskPerUnit * target1R
+    activeTP2 := close + longRiskPerUnit * target2R
+    activeTP3 := close + longRiskPerUnit * target3R
+    activeSide := "LONG"
+    strategy.entry("LONG", strategy.long, qty=longQty, comment="MTF LONG")
+
+if shortSignal
+    activeStop := shortStopCandidate
+    activeTP1 := close - shortRiskPerUnit * target1R
+    activeTP2 := close - shortRiskPerUnit * target2R
+    activeTP3 := close - shortRiskPerUnit * target3R
+    activeSide := "SHORT"
+    strategy.entry("SHORT", strategy.short, qty=shortQty, comment="MTF SHORT")
+
+if strategy.position_size > 0 and activeSide == "LONG"
+    strategy.exit("L-TP1", "LONG", stop=activeStop, limit=activeTP1, qty_percent=33)
+    strategy.exit("L-TP2", "LONG", stop=activeStop, limit=activeTP2, qty_percent=33)
+    strategy.exit("L-TP3", "LONG", stop=activeStop, limit=activeTP3, qty_percent=34)
+
+if strategy.position_size < 0 and activeSide == "SHORT"
+    strategy.exit("S-TP1", "SHORT", stop=activeStop, limit=activeTP1, qty_percent=33)
+    strategy.exit("S-TP2", "SHORT", stop=activeStop, limit=activeTP2, qty_percent=33)
+    strategy.exit("S-TP3", "SHORT", stop=activeStop, limit=activeTP3, qty_percent=34)
+
+if strategy.position_size == 0 and not longSignal and not shortSignal
+    activeStop := na
+    activeTP1 := na
+    activeTP2 := na
+    activeTP3 := na
+    activeSide := "FLAT"
+
+plot(trendEma, "Confirmed 4H EMA 200", color=color.orange, linewidth=2)
+plot(activeStop, "Active stop", color=color.red, style=plot.style_linebr)
+plot(activeTP1, "TP1", color=color.new(color.green, 0), style=plot.style_linebr)
+plot(activeTP2, "TP2", color=color.new(color.green, 25), style=plot.style_linebr)
+plot(activeTP3, "TP3", color=color.new(color.green, 50), style=plot.style_linebr)
+plotshape(longSignal, title="LONG confirmed", text="LONG", style=shape.labelup, location=location.belowbar, color=color.green, textcolor=color.white, size=size.tiny)
+plotshape(shortSignal, title="SHORT confirmed", text="SHORT", style=shape.labeldown, location=location.abovebar, color=color.red, textcolor=color.white, size=size.tiny)
+
+var table panel = table.new(position.top_right, 2, 5, border_width=1)
+if barstate.islast and showDashboard
+    table.cell(panel, 0, 0, "AB ALVI MTF v1", text_color=color.white, bgcolor=color.rgb(30, 45, 65))
+    table.cell(panel, 1, 0, "CONFIRMED", text_color=color.white, bgcolor=color.rgb(30, 45, 65))
+    table.cell(panel, 0, 1, "4H trend")
+    table.cell(panel, 1, 1, trendLong ? "BULLISH" : trendShort ? "BEARISH" : "NEUTRAL")
+    table.cell(panel, 0, 2, "1H momentum")
+    table.cell(panel, 1, 2, momentumLong ? "BULLISH CROSS" : momentumShort ? "BEARISH CROSS" : "NO CONFIRMATION")
+    table.cell(panel, 0, 3, "15M entry")
+    table.cell(panel, 1, 3, longSignal ? "BUY" : shortSignal ? "SELL" : "WAIT")
+    table.cell(panel, 0, 4, "Risk cap")
+    table.cell(panel, 1, 4, str.tostring(riskPct, "#.##") + "%")
+
+// Alerts are informational only; do not connect them to an order-execution webhook.
+alertcondition(longSignal, "AB ALVI LONG", "AB ALVI MTF LONG candidate on confirmed 15m close.")
+alertcondition(shortSignal, "AB ALVI SHORT", "AB ALVI MTF SHORT candidate on confirmed 15m close.")
