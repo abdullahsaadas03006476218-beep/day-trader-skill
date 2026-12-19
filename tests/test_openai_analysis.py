@@ -15,6 +15,7 @@ class OpenAIAnalysisTests(unittest.TestCase):
         self.assertEqual(status["status"], "NOT_CONFIGURED")
         self.assertFalse(status["api_key_present"])
         self.assertEqual(status["execution"], "DISABLED")
+        self.assertFalse(status["webhook_auth_configured"])
 
     def test_missing_key_fails_closed(self):
         with patch.dict(os.environ, {}, clear=True):
@@ -22,7 +23,7 @@ class OpenAIAnalysisTests(unittest.TestCase):
                 analyze_with_openai({"market_context": {"symbol": "XAUUSD"}})
 
     def test_oversized_context_rejected(self):
-        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-secret"}, clear=True):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-secret", "AI_ANALYSIS_WEBHOOK_TOKEN": "test-token"}, clear=True):
             with self.assertRaisesRegex(ValueError, "20000-character"):
                 analyze_with_openai({"market_context": {"data": "x" * 20001}})
 
