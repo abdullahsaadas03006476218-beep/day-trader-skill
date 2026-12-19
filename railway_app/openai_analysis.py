@@ -84,7 +84,7 @@ def analyze_with_openai(payload):
             for part in item.get("content", []):
                 if part.get("type") == "output_text" and part.get("text"):
                     fragments.append(part["text"])
-        output_text = "\\n".join(fragments)
+        output_text = chr(10).join(fragments)
     if not output_text:
         raise RuntimeError("OpenAI returned no analysis text.")
     return {
