@@ -168,3 +168,53 @@ def tradingview_status(store_path=None, configured=None):
         "orders_placed": False,
         "exness_access": "not_used",
     }
+
+_TIMEFRAME_SECONDS = {"5": 300, "15": 900, "60": 3600, "240": 14400}
+
+def tradingview_evidence_for_analysis(symbol, analysis, store_path=None, now=None):
+    """Compare latest exact-symbol TradingView closed bars with MTF closes; evidence only."""
+    symbol = str(symbol or "").strip().upper()
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        raise ValueError("Analysis clock must include timezone.")
+    current = current.astimezone(timezone.utc)
+    alerts = _read_store(_store_path(store_path))["alerts"]
+    frames = (analysis or {}).get("timeframes") or {}
+    latest = {}
+    for alert in alerts:
+        if str(alert.get("symbol", "")).upper() != symbol:
+            continue
+        tf = str(alert.get("timeframe", "")).upper()
+        if tf in _TIMEFRAME_SECONDS and (tf not in latest or str(alert.get("bar_time", "")) > str(latest[tf].get("bar_time", ""))):
+            latest[tf] = alert
+    comparisons = {}
+    for frame, tf in (("4h", "240"), ("1h", "60"), ("15m", "15"), ("5m", "5")):
+        alert = latest.get(tf)
+        if not alert:
+            comparisons[frame] = {"status": "NO_TRADINGVIEW_ALERT"}
+            continue
+        interval = _TIMEFRAME_SECONDS[tf]
+        try:
+            bar_time = _parse_timestamp(alert.get("bar_time"), "bar_time")
+            age = (current - (bar_time.timestamp() + interval)).total_seconds()
+            if age < -60 or age > interval + 180:
+                comparisons[frame] = {"status": "STALE_TRADINGVIEW_ALERT", "age_seconds": round(age, 1), "tickerid": alert.get("tickerid")}
+                continue
+            tv_close = float(alert["ohlc"]["close"])
+            analysis_close = float(frames[frame]["close"])
+            if not math.isfinite(tv_close) or not math.isfinite(analysis_close) or min(tv_close, analysis_close) <= 0:
+                raise ValueError("close_invalid")
+            divergence = abs(tv_close - analysis_close) / analysis_close * 100
+            comparisons[frame] = {
+                "status": "PRICE_CLOSE_ENOUGH_FOR_REFERENCE" if divergence <= 0.25 else "PRICE_DIVERGENCE_REVIEW",
+                "tickerid": alert.get("tickerid"), "timeframe": tf, "bar_time": alert.get("bar_time"),
+                "tradingview_close": tv_close, "analysis_reference_close": analysis_close,
+                "absolute_divergence_pct": round(divergence, 5), "threshold_pct": 0.25,
+                "warning": "Cross-provider reference comparison only; not an Exness quote or executable price."}
+        except (KeyError, TypeError, ValueError, OverflowError):
+            comparisons[frame] = {"status": "INVALID_TRADINGVIEW_EVIDENCE"}
+    count = sum(1 for x in comparisons.values() if x.get("status") in ("PRICE_CLOSE_ENOUGH_FOR_REFERENCE", "PRICE_DIVERGENCE_REVIEW"))
+    return {"provider": "TradingView", "status": "EVIDENCE_AVAILABLE" if count else "NO_FRESH_MATCHING_EVIDENCE",
+            "symbol_match": "EXACT_TICKER_ONLY", "timeframes": comparisons, "fresh_matching_timeframes": count,
+            "decision_effect": "NONE", "signal_grade_effect": "NONE", "risk_gate_effect": "NONE",
+            "trade_execution": "disabled", "orders_placed": False, "exness_access": "not_used"}

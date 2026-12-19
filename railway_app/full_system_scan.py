@@ -11,6 +11,7 @@ from railway_app.signal_quality import grade_signal_quality, REQUIRED_FRAMES, MA
 from railway_app.free_crypto_history import fetch_crypto_history
 from railway_app.unified_scan import CORE_MARKETS, EXTENDED_PUBLIC_MARKETS
 from railway_app.universal_market_data import coverage_report
+from railway_app.tradingview_webhook import tradingview_evidence_for_analysis
 
 SUPPORTED = tuple(dict.fromkeys(CORE_MARKETS + EXTENDED_PUBLIC_MARKETS))
 
@@ -86,6 +87,7 @@ def scan_one(symbol, now=None, analysis_loader=None):
     try:
         analysis = (analysis_loader or _analysis_for)(symbol, checked_at if analysis_loader else None)
         quality = _data_quality(analysis, checked_at)
+        tv_evidence = tradingview_evidence_for_analysis(symbol, analysis, now=checked_at)
         graded = grade_signal_quality(analysis, now=checked_at,
                                       broker_quote_verified=False,
                                       contract_spec_verified=False)
@@ -110,6 +112,7 @@ def scan_one(symbol, now=None, analysis_loader=None):
             "as_of": analysis.get("as_of"),
             "data_quality": quality,
             "timeframe_alignment": {"status": alignment_status, "biases": biases},
+            "tradingview_crosscheck": tv_evidence,
             "timeframe_diagnostics": {
                 key: {
                     "status": "PASS" if key in (analysis.get("timeframes") or {}) else "FAIL",
