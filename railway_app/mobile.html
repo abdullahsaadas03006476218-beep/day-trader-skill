@@ -29,6 +29,7 @@ h1{font-size:24px;letter-spacing:-.045em;line-height:1.08;margin:8px 0 7px}.subt
 .rows{margin-top:12px}.row{display:flex;justify-content:space-between;gap:10px;padding:9px 1px;border-bottom:1px solid #1e2c40;font-size:10px}.row span:first-child{color:var(--muted)}.row b{text-align:right;overflow-wrap:anywhere}.notice{font-size:9px;color:var(--muted);line-height:1.55;margin:10px 0 0}
 .systemgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sys{padding:11px;border:1px solid var(--line);border-radius:12px;background:#101a2a}.sys span{display:block;color:var(--muted);font-size:9px}.sys b{display:block;font-size:11px;margin-top:4px;overflow-wrap:anywhere}
 .foot{margin-top:14px;border:1px solid #55472a;background:linear-gradient(120deg,#241f15,#171a1d);border-radius:13px;padding:12px;color:#e8d7aa;font-size:9px;line-height:1.6}
+.labgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.labcard{border:1px solid var(--line);border-radius:15px;padding:13px;background:linear-gradient(145deg,#142237,#0c1523)}.labcard h3{font-size:11px;margin:0 0 5px}.labcard p{font-size:9px;color:var(--muted);margin:0 0 10px;line-height:1.45}.labbtn{width:100%;border:1px solid #405975;border-radius:10px;background:#1a2d43;color:#eaf4ff;padding:11px 8px;font-size:10px;font-weight:850;letter-spacing:.06em}.labbtn:disabled{opacity:.5}.labresult{margin-top:8px;padding:10px;border:1px solid #273b52;border-radius:10px;background:#091320;color:#b8c9dd;font-size:9px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto}.labresult strong{color:var(--teal)}.labtop{display:flex;justify-content:space-between;gap:8px;align-items:center}.labtop .chip{font-size:8px}.researchnote{margin-top:10px;padding:10px;border:1px solid #5a4928;background:#241f15;border-radius:11px;color:#e8d7aa;font-size:9px;line-height:1.55}@media(max-width:390px){.labgrid{grid-template-columns:1fr}}
 @media(min-width:600px){main{padding-left:20px;padding-right:20px}.hero{padding:22px}.marketlist{grid-template-columns:repeat(4,minmax(0,1fr))}.levels{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
@@ -77,6 +78,14 @@ h1{font-size:24px;letter-spacing:-.045em;line-height:1.08;margin:8px 0 7px}.subt
  <div class="sys"><span>Broker verification</span><b>NOT VERIFIED</b></div>
  <div class="sys"><span>Execution</span><b style="color:var(--green)">DISABLED</b></div>
 </div>
+<div class="section"><div><h2>PRO research lab</h2><p>Run independent validation modules — no trade execution.</p></div><span class="chip">RESEARCH ONLY</span></div>
+<div class="labgrid">
+ <section class="labcard"><div class="labtop"><h3>RSI strategy validation</h3><span class="chip">BTCUSD</span></div><p>Compares baseline RSI, Wilder RSI and bearish pullback across chronological out-of-sample folds.</p><button class="labbtn" id="rsiResearch">RUN 4-FOLD TEST</button><div class="labresult" id="rsiResult">Not run yet. Results will include trade count and cost sensitivity.</div></section>
+ <section class="labcard"><div class="labtop"><h3>SMC / ICT structure</h3><span class="chip">XAUUSD</span></div><p>Checks closed-bar BOS, liquidity sweeps, FVG, order blocks and multi-timeframe alignment.</p><button class="labbtn" id="smcResearch">SCAN GOLD STRUCTURE</button><div class="labresult" id="smcResult">Not run yet. Structure observations are not validated trade signals.</div></section>
+ <section class="labcard"><div class="labtop"><h3>Forward-test scorecard</h3><span class="chip">LIVE SHADOW</span></div><p>Reviews previously recorded predictions against later closed candles.</p><button class="labbtn" id="forwardResearch">LOAD SCORECARD</button><div class="labresult" id="forwardResult">Not loaded yet. A blank sample is not a performance result.</div></section>
+ <section class="labcard"><div class="labtop"><h3>Kronos forecast input</h3><span class="chip">BTCUSD</span></div><p>Optional isolated model forecast. It cannot override data quality or signal gates.</p><button class="labbtn" id="kronosResearch">RUN MODEL CHECK</button><div class="labresult" id="kronosResult">Not run yet. Forecast is not a probability or trade approval.</div></section>
+</div>
+<div class="researchnote">Accuracy is not guaranteed. A valid score requires enough out-of-sample trades, costs, drawdown and forward outcomes. If data or sample size is inadequate, the correct result is UNPROVEN — not 99%.</div>
 <div class="foot">Safety rules: analysis only; Exness order access is not used; no automatic or copy trades; no fabricated prices or accuracy claims. BTCUSD/ETHUSD use cross-venue public crypto references, while forex and gold references may use a different provider from Exness. XAUUSDT is a separate public TradFi reference, not your Exness XAUUSD symbol. XAUUSD247 is not included because this public scan does not verify that exact broker instrument. The $0.50 value is a hard planned-loss ceiling, not a guarantee that a minimum lot can fit it. Missing or stale data means WAIT.</div>
 </main>
 <script>
@@ -91,7 +100,7 @@ function renderList(){
  const list=$("marketList");
  if(!results.length){list.innerHTML='<div class="market"><strong>No scan results</strong><div class="marketmeta">Run the main command to request fresh data.</div></div>';return}
  list.innerHTML=results.map(r=>{
-  const candidate=r.technical_assessment?.candidate_direction||"WAIT";
+  const rawCandidate=r.technical_assessment?.candidate_direction||"WAIT";const candidate=rawCandidate==="BULLISH"?"BUY":rawCandidate==="BEARISH"?"SELL":rawCandidate;
   const lev=getLevels(r),entry=r.market_snapshot?.reference_price??lev?.entry_reference;
   const label=r.status==="SOURCE_UNAVAILABLE"?"FEED DOWN":r.data_quality?.status==="PASS"?"DATA PASS":"DATA CHECK";
   return '<button class="market '+(r.symbol===selected?"selected":"")+'" data-symbol="'+esc(r.symbol)+'"><div class="markethead"><strong>'+esc(r.symbol)+'</strong><span class="tag '+dirClass(candidate)+'">'+esc(candidate)+" CANDIDATE"+'</span></div><div class="marketprice">'+fmt(entry)+'</div><div class="marketmeta">'+esc(r.market_snapshot?.reference_timeframe||"reference")+" close · "+esc(label)+' · '+esc(r.timeframe_alignment?.status||"ALIGNMENT UNKNOWN")+'</div></button>';
@@ -127,8 +136,8 @@ async function runAll(){
   if(!response.ok&&!Array.isArray(data.results))throw new Error(data.error||data.status||"Full scan unavailable");
   results=Array.isArray(data.results)?data.results:[];lastScan=data;
   if(!results.some(x=>x.symbol===selected))selected=results[0]?.symbol||"BTCUSD";
-  const buy=results.filter(x=>x.technical_assessment?.candidate_direction==="BUY").length;
-  const sell=results.filter(x=>x.technical_assessment?.candidate_direction==="SELL").length;
+  const buy=results.filter(x=>x.technical_assessment?.candidate_direction==="BUY"||x.technical_assessment?.candidate_direction==="BULLISH").length;
+  const sell=results.filter(x=>x.technical_assessment?.candidate_direction==="SELL"||x.technical_assessment?.candidate_direction==="BEARISH").length;
   const pass=results.filter(x=>x.data_quality?.status==="PASS").length;
   const failed=results.length-pass;
   $("mCount").textContent=fmt(data.markets_assessed??results.length);$("bCount").textContent=fmt(buy);$("sCount").textContent=fmt(sell);
@@ -138,6 +147,51 @@ async function runAll(){
  }catch(e){$("scanChip").textContent="SCAN FAILED";$("scanState").textContent=(e.name==="AbortError"?"Scan timed out after 55 seconds. ":"Scan unavailable: ")+String(e.message||e)+". Try again when the public feeds recover.";$("marketList").innerHTML='<div class="market"><strong>Scan unavailable</strong><div class="marketmeta">'+esc(e.message||e)+'</div></div>';$("finalDecision").textContent="WAIT"}
  finally{$("runAll").disabled=false;$("progress").classList.remove("on");busy=false}
 }
+function compactResearch(d){
+ const lines=[];
+ if(d.status)lines.push("STATUS  "+d.status);
+ if(d.symbol)lines.push("MARKET  "+d.symbol);
+ if(d.decision)lines.push("DECISION  "+d.decision);
+ if(d.aggregate_out_of_sample){
+  const a=d.aggregate_out_of_sample;
+  lines.push("OOS TRADES  "+fmt(a.trades));
+  lines.push("WIN RATE  "+fmt(a.win_rate_pct)+"%");
+  lines.push("EXPECTANCY  "+fmt(a.expectancy_usd_per_trade));
+  lines.push("PROFIT FACTOR  "+fmt(a.profit_factor));
+  lines.push("NET P/L  "+fmt(a.net_pnl_usd));
+  if(a.sample_size_warning)lines.push("WARNING  "+a.sample_size_warning);
+ }
+ if(d.variants){
+  for(const [name,v] of Object.entries(d.variants)){
+   const a=v.aggregate_gross||{};
+   lines.push(name+" · OOS "+fmt(v.closed_oos_trades)+" trades · WR "+fmt(a.win_rate_pct)+"% · PF "+fmt(a.profit_factor)+" · expectancy "+fmt(a.expectancy_r)+"R");
+   const costs=v.aggregate_cost_sensitivity||{};
+   if(costs["0.2"])lines.push("  0.20R cost stress: "+JSON.stringify(costs["0.2"]));
+  }
+ }
+ if(d.confluence)lines.push("CONFLUENCE  "+JSON.stringify(d.confluence));
+ if(d.timeframe_checks)lines.push("TIMEFRAMES  "+JSON.stringify(d.timeframe_checks));
+ if(d.total_predictions!==undefined)lines.push("PREDICTIONS  "+fmt(d.total_predictions)+" · CLOSED "+fmt(d.closed));
+ if(d.accuracy_pct!==undefined)lines.push("FORWARD ACCURACY  "+fmt(d.accuracy_pct)+"%");
+ if(d.forecast_used_for_signal!==undefined)lines.push("SIGNAL AUTHORITY  "+(d.forecast_used_for_signal?"YES":"NO"));
+ if(d.error)lines.push("DETAIL  "+d.error);
+ if(d.warning)lines.push("LIMIT  "+d.warning);
+ if(d.limitations?.length)lines.push("LIMITATIONS  "+d.limitations.slice(0,3).join(" | "));
+ return lines.length?lines.join("\\n"):JSON.stringify(d,null,2).slice(0,1800);
+}
+async function runResearch(buttonId,resultId,url){
+ const button=$(buttonId),out=$(resultId);if(button.disabled)return;
+ button.disabled=true;button.textContent="RUNNING…";out.textContent="Requesting fresh research data…";
+ try{
+  const response=await fetch(url,{cache:"no-store"});const data=await response.json();
+  out.textContent=compactResearch(data)+(response.ok?"":"\\nHTTP "+response.status);
+ }catch(e){out.textContent="UNAVAILABLE · "+String(e.message||e)}
+ finally{button.disabled=false}
+}
+$("rsiResearch").addEventListener("click",()=>runResearch("rsiResearch","rsiResult","/aurix-rsi-variant-research?symbol=BTCUSD&folds=4"));
+$("smcResearch").addEventListener("click",()=>runResearch("smcResearch","smcResult","/smc-ict-research?symbol=XAUUSD"));
+$("forwardResearch").addEventListener("click",()=>runResearch("forwardResearch","forwardResult","/forward-test/report"));
+$("kronosResearch").addEventListener("click",()=>runResearch("kronosResearch","kronosResult","/kronos-forecast?symbol=BTCUSD"));
 $("runAll").addEventListener("click",runAll);
 loadHealth();
 </script>
