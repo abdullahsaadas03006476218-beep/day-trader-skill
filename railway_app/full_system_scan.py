@@ -112,6 +112,19 @@ def scan_one(symbol, now=None, analysis_loader=None):
             "as_of": analysis.get("as_of"),
             "data_quality": quality,
             "timeframe_alignment": {"status": alignment_status, "biases": biases},
+            "market_snapshot": {
+                "reference_price": next((analysis.get("timeframes", {}).get(key, {}).get("close")
+                                         for key in ("5m", "15m", "1h", "4h")
+                                         if analysis.get("timeframes", {}).get(key, {}).get("close") is not None), None),
+                "reference_timeframe": next((key for key in ("5m", "15m", "1h", "4h")
+                                              if analysis.get("timeframes", {}).get(key, {}).get("close") is not None), None),
+                "providers": analysis.get("providers") or {},
+                "timeframes": {
+                    key: {field: (analysis.get("timeframes", {}).get(key) or {}).get(field)
+                          for field in ("bias", "close", "ema20", "ema50", "rsi14", "atr14", "as_of", "age_seconds")}
+                    for key in REQUIRED_FRAMES
+                },
+            },
             "tradingview_crosscheck": tv_evidence,
             "timeframe_diagnostics": {
                 key: {
