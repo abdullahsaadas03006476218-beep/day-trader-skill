@@ -20,7 +20,18 @@ def _analysis_for(symbol, now=None):
         def loader(requested_symbol, interval):
             history = fetch_crypto_history(requested_symbol, interval, 200)
             if history.get("data_quality") != "PASS":
-                raise RuntimeError("Cross-venue crypto history failed its quality gate")
+                details = {
+                    "interval": interval,
+                    "source_count": history.get("source_count"),
+                    "required_source_count": history.get("required_source_count"),
+                    "common_closed_bars": history.get("common_closed_bars"),
+                    "latest_bar_age_seconds": history.get("latest_bar_age_seconds"),
+                    "continuity_pass": history.get("continuity_pass"),
+                    "max_close_dispersion_pct": history.get("max_close_dispersion_pct"),
+                    "source_errors": history.get("source_errors"),
+                    "hourly_fallback_source_errors": history.get("hourly_fallback_source_errors"),
+                }
+                raise RuntimeError("Cross-venue crypto history failed its quality gate: " + str(details))
             return history["candles"], "cross-venue public crypto reference"
         loader.returns_closed_candles = True
         return multi_timeframe_analysis(symbol, candle_loader=loader)
@@ -29,9 +40,18 @@ def _analysis_for(symbol, now=None):
 
 def _data_quality(analysis, now):
     frames = analysis.get("timeframes") if isinstance(analysis, dict) else None
-    if not isinstance(frames, dict) or any(k not in frames for k in REQUIRED_FRAMES):
-        return {"status": "FAIL", "reason": "All four required closed timeframes are not present."}
+    if not isinstance(frames, dict):
+        frames = {}
+    missing = [k for k in REQUIRED_FRAMES if k not in frames]
     errors = analysis.get("timeframe_errors") or {}
+    if missing:
+        return {
+            "status": "FAIL",
+            "reason": "Missing closed timeframes: " + ", ".join(missing) + ".",
+            "missing_timeframes": missing,
+            "timeframe_errors": errors,
+            "providers": analysis.get("providers") or {},
+        }
     if errors:
         return {"status": "FAIL", "reason": "One or more timeframe feeds reported errors.", "timeframe_errors": errors}
     failures = []
@@ -90,6 +110,15 @@ def scan_one(symbol, now=None, analysis_loader=None):
             "as_of": analysis.get("as_of"),
             "data_quality": quality,
             "timeframe_alignment": {"status": alignment_status, "biases": biases},
+            "timeframe_diagnostics": {
+                key: {
+                    "status": "PASS" if key in (analysis.get("timeframes") or {}) else "FAIL",
+                    "provider": (analysis.get("providers") or {}).get(key),
+                    "error": (analysis.get("timeframe_errors") or {}).get(key),
+                    "closed_candles": ((analysis.get("timeframes") or {}).get(key) or {}).get("closed_candles"),
+                    "as_of": ((analysis.get("timeframes") or {}).get(key) or {}).get("as_of"),
+                } for key in REQUIRED_FRAMES
+            },
             "technical_assessment": {
                 "quality_status": graded.get("quality_status"),
                 "plan_status": ("WAIT_FOR_HIGHER_TIMEFRAME_ALIGNMENT" if graded.get("quality_status") == "TIMEFRAME_CONFLICT" else
@@ -115,6 +144,7 @@ def scan_one(symbol, now=None, analysis_loader=None):
         return {
             "symbol": symbol, "status": "SOURCE_UNAVAILABLE",
             "data_quality": {"status": "FAIL", "reason": "Market data analysis did not complete."},
+            "timeframe_diagnostics": {},
             "timeframe_alignment": {"status": "UNAVAILABLE"},
             "news_context": {"status": "UNAVAILABLE"},
             "risk_check": {"status": "BLOCKED", "reason": "No verified broker inputs."},
