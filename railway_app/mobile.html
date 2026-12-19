@@ -1,48 +1,143 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090d16"><title>AB ALVI BOT</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d17">
+<title>ABDULLAH ALVI TRADES</title>
 <style>
-:root{color-scheme:dark;--bg:#090d16;--card:#111c2c;--line:#26364d;--muted:#9aabc2;--txt:#f2f6ff;--green:#36d6a0;--red:#ff7185;--amber:#f5c66b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,sans-serif}header{padding:16px;background:#101a2a;border-bottom:1px solid var(--line);position:sticky;top:0}header b{letter-spacing:.12em}main{max-width:760px;margin:auto;padding:14px 12px 40px}.sub{color:var(--muted);font-size:12px}.controls{display:flex;gap:8px;margin:14px 0}.controls select,.controls button{min-height:46px;border-radius:11px;border:1px solid var(--line);background:#17253a;color:var(--txt);padding:0 12px;font:inherit}.controls select{flex:1;min-width:0}.controls button{background:#18795e;font-weight:700}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;margin:10px 0}.head{display:flex;justify-content:space-between;align-items:center;gap:8px}.symbol{font-size:18px;font-weight:800}.decision{font-weight:900;font-size:23px}.buy{color:var(--green)}.sell{color:var(--red)}.wait{color:var(--amber)}.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}.level{padding:10px;border-radius:10px;background:#0a1422;border:1px solid #26364d}.level span{display:block;color:var(--muted);font-size:10px}.level b{display:block;margin-top:5px;font-size:15px;overflow-wrap:anywhere}.tf{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.tf div{background:#0a1422;border-radius:9px;padding:9px 4px;text-align:center}.tf small{display:block;color:var(--muted);font-size:10px}.tf b{font-size:12px}.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}.row span:first-child{color:var(--muted)}.notice{font-size:12px;color:var(--muted);line-height:1.55}.status{font-size:12px;color:var(--muted);margin:10px 2px}.market{display:flex;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--line);font-size:13px}.foot{border:1px solid #66522b;background:#241e12;color:#f0dba7;padding:12px;border-radius:12px;font-size:11px;margin-top:14px}
-</style></head><body>
-<header><b>AB ALVI BOT</b><div class="sub">SIMPLE MOBILE SIGNAL SCREEN · MANUAL ONLY</div></header>
+:root{color-scheme:dark;--bg:#080d17;--panel:#101a2b;--panel2:#0c1422;--line:#26364c;--muted:#8fa2bd;--text:#f2f6ff;--teal:#56e0bd;--gold:#d9b66e;--red:#ff7185;--green:#48d9a2;--amber:#f4c56c;--blue:#82aaff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -12%,#203a57 0,transparent 42%),linear-gradient(180deg,#080d17,#090f1c 58%,#070b13);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:10;padding:14px 16px calc(12px + env(safe-area-inset-top));background:#080d17eF;border-bottom:1px solid #26364caa;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.brand{display:flex;align-items:center;gap:11px}.mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(140deg,var(--teal),#6d8df5 75%);color:#06111b;font-weight:950;font-size:19px;box-shadow:0 5px 24px #56e0bd25}.brand b{display:block;font-size:11px;letter-spacing:.17em}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:.13em;margin-top:3px}
+main{max-width:760px;margin:auto;padding:18px 13px calc(38px + env(safe-area-inset-bottom))}
+.eyebrow{font-size:9px;letter-spacing:.2em;color:var(--teal);font-weight:850;text-transform:uppercase}
+.hero{padding:18px 17px 16px;border:1px solid #34506a;border-radius:21px;background:linear-gradient(135deg,#14283c,#101b2c 58%,#172234);box-shadow:0 18px 50px #0005;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:220px;height:220px;right:-110px;top:-130px;border-radius:50%;border:1px solid #56e0bd24;box-shadow:0 0 0 24px #56e0bd08,0 0 0 48px #56e0bd05;pointer-events:none}
+h1{font-size:24px;letter-spacing:-.045em;line-height:1.08;margin:8px 0 7px}.subtitle{font-size:11px;color:#a8bad1;max-width:420px}
+.statusline{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:14px}.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #34445a;border-radius:999px;background:#0a1422aa;color:#b6c5d9;font-size:9px;letter-spacing:.08em;font-weight:750}.dot{width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px currentColor}.chip.ok .dot{background:var(--green)}.chip.bad .dot{background:var(--red)}
+.command{width:100%;min-height:58px;margin-top:17px;border:1px solid #78e9cb;border-radius:15px;background:linear-gradient(105deg,#3bbf9e,#68dfc2 55%,#93e7d6);color:#06151a;font:900 13px/1 system-ui,sans-serif;letter-spacing:.11em;box-shadow:0 10px 28px #42d4ae30;cursor:pointer;position:relative;overflow:hidden;transition:transform .18s,filter .18s}
+.command:active{transform:scale(.985)}.command:disabled{opacity:.65;cursor:wait;filter:saturate(.65)}.command span{display:block;font-size:9px;font-weight:700;letter-spacing:.05em;margin-top:6px;opacity:.72}
+.progress{height:3px;background:#26364c;border-radius:9px;overflow:hidden;margin-top:13px;opacity:0}.progress.on{opacity:1}.progress i{display:block;height:100%;width:35%;background:linear-gradient(90deg,var(--teal),#a8f4df);border-radius:9px;animation:travel 1.2s ease-in-out infinite alternate}@keyframes travel{from{transform:translateX(-25%)}to{transform:translateX(220%)}}
+.scanstate{font-size:10px;color:var(--muted);margin-top:9px;min-height:15px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.metric{padding:12px 11px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(150deg,#121f31,#0d1624)}.metric span{display:block;font-size:9px;color:var(--muted);letter-spacing:.08em}.metric b{display:block;font-size:22px;margin-top:4px;letter-spacing:-.04em}.metric small{font-size:9px;color:#71849f}
+.section{display:flex;align-items:end;justify-content:space-between;gap:10px;margin:23px 2px 10px}.section h2{font-size:13px;margin:0;letter-spacing:.02em}.section p{font-size:9px;color:var(--muted);margin:3px 0 0}
+.marketlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.market{min-width:0;text-align:left;border:1px solid var(--line);border-radius:14px;padding:12px;background:linear-gradient(145deg,#121e2e,#0c1523);color:var(--text);cursor:pointer;transition:border-color .18s,transform .18s}.market:active{transform:scale(.985)}.market.selected{border-color:#6f9fff;box-shadow:0 0 0 1px #82aaff30,inset 0 0 22px #82aaff09}.markethead{display:flex;justify-content:space-between;align-items:center;gap:6px}.market strong{font-size:12px;letter-spacing:.04em}.tag{font-size:8px;font-weight:850;letter-spacing:.06em;border-radius:6px;padding:4px 6px;background:#273448;color:#b6c6db}.tag.buy{background:#123d32;color:var(--green)}.tag.sell{background:#421e2a;color:var(--red)}.tag.wait{background:#392e19;color:var(--amber)}.marketprice{font-size:15px;font-weight:800;margin-top:12px;overflow-wrap:anywhere}.marketmeta{font-size:9px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.detail{border:1px solid #34465f;border-radius:18px;padding:15px;background:linear-gradient(145deg,#131f31,#0b1422);box-shadow:0 14px 36px #0003}.detailhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.detailhead h2{font-size:18px;margin:3px 0 0}.decision{font-size:15px;font-weight:950;letter-spacing:.08em;color:var(--amber)}.decision.buy{color:var(--green)}.decision.sell{color:var(--red)}
+.detailnote{font-size:10px;color:var(--muted);margin-top:7px;line-height:1.5}.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:14px}.level{background:#091320;border:1px solid #223249;border-radius:11px;padding:10px;min-width:0}.level span{display:block;color:#8498b3;font-size:8px;letter-spacing:.09em}.level b{display:block;font-size:13px;margin-top:5px;overflow-wrap:anywhere}.tf{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.tf div{background:#091320;border:1px solid #202e43;border-radius:9px;padding:8px 3px;text-align:center}.tf b{display:block;font-size:10px}.tf small{display:block;font-size:8px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.rows{margin-top:12px}.row{display:flex;justify-content:space-between;gap:10px;padding:9px 1px;border-bottom:1px solid #1e2c40;font-size:10px}.row span:first-child{color:var(--muted)}.row b{text-align:right;overflow-wrap:anywhere}.notice{font-size:9px;color:var(--muted);line-height:1.55;margin:10px 0 0}
+.systemgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sys{padding:11px;border:1px solid var(--line);border-radius:12px;background:#101a2a}.sys span{display:block;color:var(--muted);font-size:9px}.sys b{display:block;font-size:11px;margin-top:4px;overflow-wrap:anywhere}
+.foot{margin-top:14px;border:1px solid #55472a;background:linear-gradient(120deg,#241f15,#171a1d);border-radius:13px;padding:12px;color:#e8d7aa;font-size:9px;line-height:1.6}
+@media(min-width:600px){main{padding-left:20px;padding-right:20px}.hero{padding:22px}.marketlist{grid-template-columns:repeat(4,minmax(0,1fr))}.levels{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="mark">A</div><div><b>ABDULLAH ALVI TRADES</b><small>MARKET INTELLIGENCE · MOBILE COMMAND</small></div></div></header>
 <main>
-<div class="controls"><select id="symbol"><option>BTCUSD</option><option>XAUUSD</option><option>XAUUSD247</option><option>EURUSD</option><option>USDJPY</option><option>GBPJPY</option><option>GBPUSD</option><option>ETHUSD</option></select><button id="scan">SCAN NOW</button></div>
-<div class="status" id="status">Ready. Tap Scan now.</div>
-<section class="card">
-<div class="head"><div><div class="sub">CURRENT DECISION</div><div class="symbol" id="name">BTCUSD</div></div><div class="decision wait" id="decision">WAIT</div></div>
-<div class="sub" id="reason">No fresh scan yet.</div>
-<div class="levels">
-<div class="level"><span>ENTRY REFERENCE</span><b id="entry">—</b></div>
-<div class="level"><span>STOP LOSS</span><b id="sl">—</b></div>
-<div class="level"><span>TAKE PROFIT 1</span><b id="tp1">—</b></div>
-<div class="level"><span>TAKE PROFIT 2</span><b id="tp2">—</b></div>
-<div class="level"><span>TAKE PROFIT 3</span><b id="tp3">—</b></div>
-<div class="level"><span>RISK LIMIT</span><b>0.5% MAX</b></div>
-</div>
-<div class="tf" id="tf"><div><b>4H</b><small>—</small></div><div><b>1H</b><small>—</small></div><div><b>15M</b><small>—</small></div><div><b>5M</b><small>—</small></div></div>
-<div id="checks"></div>
+<section class="hero">
+ <div class="eyebrow">Unified intelligence terminal</div>
+ <h1>One command.<br>Full market picture.</h1>
+ <div class="subtitle">One scan checks the supported watchlist, closed-bar timeframe alignment, TradingView evidence, data quality and risk restrictions. No separate run buttons.</div>
+ <div class="statusline"><span class="chip" id="apiChip"><i class="dot"></i>API CHECKING</span><span class="chip"><i class="dot" style="background:var(--green)"></i>MANUAL ONLY</span><span class="chip"><i class="dot" style="background:var(--teal)"></i>EXNESS READ-ONLY</span></div>
+ <button class="command" id="runAll">RUN ALL INTELLIGENCE <span>ONE TAP · FULL SUPPORTED WATCHLIST · NO ORDERS</span></button>
+ <div class="progress" id="progress"><i></i></div>
+ <div class="scanstate" id="scanState">Ready. Run the full scan when you want a fresh market assessment.</div>
 </section>
-<section class="card"><b>TradingView connection</b><div class="row"><span>Webhook</span><b id="tvStatus">Checking…</b></div><div class="row"><span>Alerts received</span><b id="tvCount">—</b></div><div class="notice">TradingView alerts are chart evidence only. They never override WAIT or place trades.</div></section>
-<section class="card"><b>Watchlist</b><div id="watch"><div class="sub">Scan to load results.</div></div></section>
-<div class="foot">Analysis only. No orders are placed. Public-reference levels are not verified Exness quotes. Exness remains read-only. The 0.5% figure is a planning ceiling, not a verified position size; do not trade if broker quote, contract size, spread or minimum lot is unverified.</div>
+<div class="metrics">
+ <div class="metric"><span>MARKETS CHECKED</span><b id="mCount">—</b><small>Current scan</small></div>
+ <div class="metric"><span>BUY CANDIDATES</span><b id="bCount" style="color:var(--green)">—</b><small>Research only</small></div>
+ <div class="metric"><span>SELL CANDIDATES</span><b id="sCount" style="color:var(--red)">—</b><small>Research only</small></div>
+</div>
+<div class="section"><div><h2>Live research watchlist</h2><p>Tap a market card to inspect its evidence.</p></div><span class="chip" id="scanChip">NOT SCANNED</span></div>
+<div class="marketlist" id="marketList"><div class="market"><strong>Awaiting scan</strong><div class="marketmeta">No cached or invented signals.</div></div></div>
+<div class="section"><div><h2>Signal breakdown</h2><p>Indicative public-reference levels only.</p></div><span class="chip" id="selectedChip">BTCUSD</span></div>
+<section class="detail">
+ <div class="detailhead"><div><div class="eyebrow">Selected market</div><h2 id="symbolName">BTCUSD</h2></div><div class="decision" id="finalDecision">WAIT</div></div>
+ <div class="detailnote" id="detailReason">No fresh assessment yet. Final decision stays WAIT until every required gate is independently satisfied.</div>
+ <div class="levels">
+  <div class="level"><span>ENTRY REFERENCE</span><b id="entry">—</b></div>
+  <div class="level"><span>STOP LOSS</span><b id="stop">—</b></div>
+  <div class="level"><span>TARGET 1</span><b id="tp1">—</b></div>
+  <div class="level"><span>TARGET 2</span><b id="tp2">—</b></div>
+  <div class="level"><span>TARGET 3</span><b id="tp3">—</b></div>
+  <div class="level"><span>MAX PLANNED LOSS</span><b>$0.50 cap</b></div>
+ </div>
+ <div class="tf" id="timeframes"><div><b>4H</b><small>—</small></div><div><b>1H</b><small>—</small></div><div><b>15M</b><small>—</small></div><div><b>5M</b><small>—</small></div></div>
+ <div class="rows" id="checks"><div class="row"><span>Data quality</span><b>NOT CHECKED</b></div></div>
+ <div class="notice" id="why">No trade is approved by this screen. Broker quote, exact contract, spread, commission, slippage and minimum lot must be independently verified.</div>
+</section>
+<div class="section"><div><h2>System health</h2><p>Connection and evidence status.</p></div></div>
+<div class="systemgrid">
+ <div class="sys"><span>Backend API</span><b id="apiStatus">Checking…</b></div>
+ <div class="sys"><span>TradingView evidence</span><b id="tvStatus">Checking…</b></div>
+ <div class="sys"><span>AI research providers</span><b id="aiStatus">Checking…</b></div>
+ <div class="sys"><span>11-skill backend</span><b id="skillStatus">Checking…</b></div>
+ <div class="sys"><span>Broker verification</span><b>NOT VERIFIED</b></div>
+ <div class="sys"><span>Execution</span><b style="color:var(--green)">DISABLED</b></div>
+</div>
+<div class="foot">Safety rules: analysis only; Exness order access is not used; no automatic or copy trades; no fabricated prices or accuracy claims. BTCUSD/ETHUSD use cross-venue public crypto references, while forex and gold references may use a different provider from Exness. XAUUSDT is a separate public TradFi reference, not your Exness XAUUSD symbol. XAUUSD247 is not included because this public scan does not verify that exact broker instrument. The $0.50 value is a hard planned-loss ceiling, not a guarantee that a minimum lot can fit it. Missing or stale data means WAIT.</div>
 </main>
 <script>
-const $=id=>document.getElementById(id);let results=[];
-const safe=v=>String(v??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const $=id=>document.getElementById(id);
+const SYMBOLS=["BTCUSD","ETHUSD","XAUUSD","EURUSD","GBPUSD","USDJPY","GBPJPY","XAUUSDT"];
+let results=[],selected="BTCUSD",busy=false,lastScan=null;
+const esc=v=>String(v??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmt=v=>v===null||v===undefined||v===""?"—":typeof v==="number"?v.toLocaleString(undefined,{maximumFractionDigits:6}):String(v);
-function render(r){if(!r){$("decision").textContent="WAIT";$("reason").textContent="No result returned.";return}
-const d=String(r.decision||"WAIT").toUpperCase(),t=r.technical_assessment||{},l=t.reference_levels||{},bias=r.timeframe_alignment?.biases||{};
-$("name").textContent=r.symbol||$("symbol").value;$("decision").textContent=d;$("decision").className="decision "+(d.includes("BUY")?"buy":d.includes("SELL")?"sell":"wait");
-$("reason").textContent=(r.status||"")+(r.as_of?" · "+r.as_of:"");
-$("entry").textContent=fmt(l.entry_reference);$("sl").textContent=fmt(l.stop_loss_reference);$("tp1").textContent=fmt(l.take_profit_1_reference);$("tp2").textContent=fmt(l.take_profit_2_reference);$("tp3").textContent=fmt(l.take_profit_3_reference);
-$("tf").innerHTML=["4h","1h","15m","5m"].map(k=>"<div><b>"+k.toUpperCase()+"</b><small>"+safe(bias[k]||"UNAVAILABLE")+"</small></div>").join("");
-const checks=[["Data quality",r.data_quality?.status],["Timeframe alignment",r.timeframe_alignment?.status],["Broker quote",r.broker_verification?.status],["Risk gate",r.risk_check?.status]];
-const diag=r.timeframe_diagnostics||{};
-const feedRows=["4h","1h","15m","5m"].map(k=>{const x=diag[k]||{};return "<div class='row'><span>"+k.toUpperCase()+" feed · "+safe(x.provider||"provider unknown")+"</span><b>"+safe(x.status||"UNKNOWN")+"</b></div>"+(x.error?"<p class='notice'>"+safe(x.error)+"</p>":"")}).join("");
-$("checks").innerHTML=checks.map(x=>'<div class="row"><span>'+x[0]+'</span><b>'+safe(x[1]||"NOT VERIFIED")+'</b></div>').join("")+feedRows+"<p class='notice'>"+safe((r.reasons||[]).join(" · ")||r.data_quality?.reason||"No extra notes.")+"</p>";
+const dirClass=v=>String(v||"").toUpperCase().includes("BUY")?"buy":String(v||"").toUpperCase().includes("SELL")?"sell":"wait";
+function getLevels(r){return r?.technical_assessment?.reference_levels||null}
+function renderList(){
+ const list=$("marketList");
+ if(!results.length){list.innerHTML='<div class="market"><strong>No scan results</strong><div class="marketmeta">Run the main command to request fresh data.</div></div>';return}
+ list.innerHTML=results.map(r=>{
+  const candidate=r.technical_assessment?.candidate_direction||"WAIT";
+  const lev=getLevels(r),entry=lev?.entry_reference;
+  const label=r.status==="SOURCE_UNAVAILABLE"?"FEED DOWN":r.data_quality?.status==="PASS"?"DATA PASS":"DATA CHECK";
+  return '<button class="market '+(r.symbol===selected?"selected":"")+'" data-symbol="'+esc(r.symbol)+'"><div class="markethead"><strong>'+esc(r.symbol)+'</strong><span class="tag '+dirClass(candidate)+'">'+esc(candidate)+" CANDIDATE"+'</span></div><div class="marketprice">'+fmt(entry)+'</div><div class="marketmeta">'+esc(label)+' · '+esc(r.timeframe_alignment?.status||"ALIGNMENT UNKNOWN")+'</div></button>';
+ }).join("");
+ list.querySelectorAll("[data-symbol]").forEach(el=>el.addEventListener("click",()=>{selected=el.dataset.symbol;renderList();renderDetail()}));
 }
-async function scan(){const sym=$("symbol").value; $("scan").disabled=true;$("status").textContent="Scanning "+sym+"…";try{const res=await fetch("/full-system-scan?symbols="+encodeURIComponent(sym),{cache:"no-store"});const data=await res.json();if(!res.ok&&!data.results)throw new Error(data.status||"Scan unavailable");results=data.results||[];const r=results.find(x=>x.symbol===sym)||results[0];render(r);$("status").textContent="Last checked · "+(data.as_of||new Date().toISOString())+" · "+(data.status||"RESULTS");$("watch").innerHTML=results.map(x=>'<div class="market"><b>'+safe(x.symbol)+'</b><span>'+safe(x.decision||"WAIT")+'</span></div>').join("")||"No market data returned."}catch(e){$("status").textContent="Scan unavailable: "+e.message;render(null)}finally{$("scan").disabled=false}}
-async function loadTradingViewStatus(){try{const r=await fetch("/tradingview/status",{cache:"no-store"});const d=await r.json();$("tvStatus").textContent=d.status||"UNKNOWN";$("tvCount").textContent=String(d.alerts_received??0)}catch(e){$("tvStatus").textContent="UNAVAILABLE"}}
-loadTradingViewStatus();
-$("scan").addEventListener("click",scan);$("symbol").addEventListener("change",()=>{const r=results.find(x=>x.symbol===$("symbol").value);if(r)render(r);else scan()});scan();
-</script></body></html>
+function renderDetail(){
+ const r=results.find(x=>x.symbol===selected);
+ $("selectedChip").textContent=selected;$("symbolName").textContent=selected;
+ if(!r){$("finalDecision").textContent="WAIT";$("detailReason").textContent="No fresh result for this instrument.";return}
+ const levels=getLevels(r),bias=r.timeframe_alignment?.biases||{},candidate=r.technical_assessment?.candidate_direction||"NONE";
+ $("finalDecision").textContent=r.decision||"WAIT";
+ $("finalDecision").className="decision "+dirClass(r.decision);
+ $("detailReason").textContent=(r.status||"")+(r.as_of?" · "+r.as_of:"")+" · Candidate: "+candidate+" · Final decision: "+(r.decision||"WAIT");
+ $("entry").textContent=fmt(levels?.entry_reference);$("stop").textContent=fmt(levels?.stop_loss_reference);
+ $("tp1").textContent=fmt(levels?.take_profit_1_reference);$("tp2").textContent=fmt(levels?.take_profit_2_reference);$("tp3").textContent=fmt(levels?.take_profit_3_reference);
+ $("timeframes").innerHTML=["4h","1h","15m","5m"].map(k=>'<div><b>'+k.toUpperCase()+'</b><small>'+esc(bias[k]||"UNAVAILABLE")+'</small></div>').join("");
+ const rows=[["Data quality",r.data_quality?.status||"UNAVAILABLE"],["MTF alignment",r.timeframe_alignment?.status||"UNAVAILABLE"],["TradingView",r.tradingview_crosscheck?.status||"NO CONFIRMATION"],["News / macro",r.news_context?.status||"UNAVAILABLE"],["Broker verification",r.broker_verification?.status||"NOT CHECKED"],["Risk gate",r.risk_check?.status||"BLOCKED"],["Profit estimate",r.profit_estimate?.status||"UNAVAILABLE"]];
+ $("checks").innerHTML=rows.map(x=>'<div class="row"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join("");
+ $("why").textContent=(r.reasons||[]).join(" · ")||r.data_quality?.reason||"No additional reason returned. Public reference levels are not broker execution prices.";
+}
+async function loadHealth(){
+ try{const r=await fetch("/health",{cache:"no-store"});const d=await r.json();$("apiStatus").textContent=r.ok&&d.ok?"ONLINE":"UNAVAILABLE";$("apiChip").className="chip "+(r.ok&&d.ok?"ok":"bad");$("apiChip").innerHTML='<i class="dot"></i>'+(r.ok&&d.ok?"API ONLINE":"API OFFLINE");}
+ catch(e){$("apiStatus").textContent="UNAVAILABLE";$("apiChip").className="chip bad";$("apiChip").innerHTML='<i class="dot"></i>API UNAVAILABLE'}
+ try{const [s,t,a]=await Promise.all([fetch("/status",{cache:"no-store"}),fetch("/tradingview/status",{cache:"no-store"}),fetch("/ai/providers/status",{cache:"no-store"})]);const [sd,td,ad]=await Promise.all([s.json(),t.json(),a.json()]);$("skillStatus").textContent=(sd.skills_present??"—")+"/"+(sd.skills_total??11)+" skills present";$("tvStatus").textContent=(td.status||"UNKNOWN")+" · "+(td.alerts_received??0)+" alerts";$("aiStatus").textContent=ad.status||ad.provider||"Status returned";}catch(e){$("skillStatus").textContent="STATUS UNAVAILABLE";$("tvStatus").textContent="STATUS UNAVAILABLE";$("aiStatus").textContent="STATUS UNAVAILABLE"}
+}
+async function runAll(){
+ if(busy)return;busy=true;$("runAll").disabled=true;$("progress").classList.add("on");$("scanChip").textContent="SCANNING";$("scanState").textContent="Running the full supported watchlist. Waiting for closed candles and feed-quality checks…";
+ try{
+  const url="/full-system-scan?symbols="+encodeURIComponent(SYMBOLS.join(","));
+  const response=await fetch(url,{cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok&&!Array.isArray(data.results))throw new Error(data.error||data.status||"Full scan unavailable");
+  results=Array.isArray(data.results)?data.results:[];lastScan=data;
+  if(!results.some(x=>x.symbol===selected))selected=results[0]?.symbol||"BTCUSD";
+  const buy=results.filter(x=>x.technical_assessment?.candidate_direction==="BUY").length;
+  const sell=results.filter(x=>x.technical_assessment?.candidate_direction==="SELL").length;
+  $("mCount").textContent=fmt(data.markets_assessed??results.length);$("bCount").textContent=fmt(buy);$("sCount").textContent=fmt(sell);
+  $("scanChip").textContent=(data.status||"RESULTS")+" · "+results.length;
+  $("scanState").textContent="Completed · "+(data.as_of||new Date().toISOString())+" · Final decision remains WAIT until broker and risk gates are verified.";
+  renderList();renderDetail();
+ }catch(e){$("scanChip").textContent="SCAN FAILED";$("scanState").textContent="Scan unavailable: "+String(e.message||e);$("finalDecision").textContent="WAIT"}
+ finally{$("runAll").disabled=false;$("progress").classList.remove("on");busy=false}
+}
+$("runAll").addEventListener("click",runAll);
+loadHealth();
+</script>
+</body>
+</html>
