@@ -1,0 +1,25 @@
+//@version=6
+indicator("AB ALVI TradingView Evidence Bridge", overlay=true)
+
+// Paste the private TV_WEBHOOK_TOKEN value into this input in your own TradingView
+// chart. Never publish a chart/script containing your live token.
+webhookToken = input.string("REPLACE_WITH_PRIVATE_WEBHOOK_TOKEN", "Private webhook token")
+
+if barstate.isconfirmed and str.length(webhookToken) > 20 and webhookToken != "REPLACE_WITH_PRIVATE_WEBHOOK_TOKEN"
+    barTime = str.format_time(time, "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC")
+    alertTime = str.format_time(timenow, "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC")
+    safeVolume = na(volume) ? 0 : volume
+    message = '{"secret":"' + webhookToken +
+      '","source":"TradingView","symbol":"' + syminfo.ticker +
+      '","tickerid":"' + syminfo.tickerid +
+      '","exchange":"' + syminfo.prefix +
+      '","timeframe":"' + timeframe.period +
+      '","time":"' + barTime +
+      '","timenow":"' + alertTime +
+      '","open":' + str.tostring(open, format.mintick) +
+      ',"high":' + str.tostring(high, format.mintick) +
+      ',"low":' + str.tostring(low, format.mintick) +
+      ',"close":' + str.tostring(close, format.mintick) +
+      ',"volume":' + str.tostring(safeVolume) +
+      ',"confirmed":true,"action":"bar_close"}'
+    alert(message, alert.freq_once_per_bar_close)
