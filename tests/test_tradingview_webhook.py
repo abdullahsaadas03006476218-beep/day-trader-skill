@@ -16,7 +16,7 @@ class TradingViewWebhookTests(unittest.TestCase):
             "secret": "test-secret-value-that-is-long-enough",
             "symbol": "BTCUSDT", "tickerid": "BINANCE:BTCUSDT", "exchange": "BINANCE",
             "timeframe": "15",
-            "time": (self.now - timedelta(minutes=10)).isoformat(),
+            "time": (self.now - timedelta(minutes=16)).isoformat(),
             "timenow": self.now.isoformat(),
             "open": 100, "high": 103, "low": 99, "close": 102, "volume": 12,
             "confirmed": True, "action": "bar_close",
