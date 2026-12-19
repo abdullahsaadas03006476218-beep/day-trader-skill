@@ -141,15 +141,27 @@ def scan_one(symbol, now=None, analysis_loader=None):
             "trade_execution": "disabled", "orders_placed": False,
         }
     except Exception as exc:
+        # Preserve the upstream public-feed diagnostic. Previously this handler
+        # discarded the detailed venue errors raised by the crypto loader,
+        # leaving the mobile screen with an unhelpful generic failure.
+        source_error = (type(exc).__name__ + ": " + str(exc))[:1600]
         return {
             "symbol": symbol, "status": "SOURCE_UNAVAILABLE",
-            "data_quality": {"status": "FAIL", "reason": "Market data analysis did not complete."},
-            "timeframe_diagnostics": {},
+            "data_quality": {"status": "FAIL", "reason": source_error},
+            "timeframe_diagnostics": {
+                key: {
+                    "status": "FAIL",
+                    "provider": "cross-venue public crypto reference" if symbol in ("BTCUSD", "ETHUSD") else None,
+                    "error": source_error,
+                    "closed_candles": 0,
+                    "as_of": None,
+                } for key in REQUIRED_FRAMES
+            },
             "timeframe_alignment": {"status": "UNAVAILABLE"},
             "news_context": {"status": "UNAVAILABLE"},
             "risk_check": {"status": "BLOCKED", "reason": "No verified broker inputs."},
             "profit_estimate": {"status": "UNAVAILABLE", "gross_profit": None, "net_profit": None},
-            "decision": "WAIT", "reasons": [type(exc).__name__ + ": market analysis unavailable."],
+            "decision": "WAIT", "reasons": [source_error],
             "analysis_only": True, "broker_access": "not_used", "exness_access": "not_used",
             "trade_execution": "disabled", "orders_placed": False,
         }
