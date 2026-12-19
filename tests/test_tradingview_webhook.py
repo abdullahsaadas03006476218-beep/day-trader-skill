@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from railway_app.tradingview_webhook import ingest_tradingview_alert, tradingview_status
+from railway_app.tradingview_webhook import ingest_tradingview_alert, tradingview_status, tradingview_evidence_for_analysis
 
 
 class TradingViewWebhookTests(unittest.TestCase):
@@ -55,6 +55,27 @@ class TradingViewWebhookTests(unittest.TestCase):
         stale = dict(self.payload, timenow=(self.now - timedelta(minutes=8)).isoformat())
         with self.assertRaisesRegex(ValueError, "alert_timestamp_stale_or_future"):
             ingest_tradingview_alert(stale, self.payload["secret"], self.path, self.now)
+
+    def test_mtf_crosscheck_matches_exact_symbol_and_is_non_authoritative(self):
+        ingest_tradingview_alert(self.payload, self.payload["secret"], self.path, self.now)
+        result = tradingview_evidence_for_analysis("BTCUSDT", {"timeframes": {"15m": {"close": 102.1}}}, self.path, self.now)
+        self.assertEqual(result["status"], "EVIDENCE_AVAILABLE")
+        self.assertEqual(result["timeframes"]["15m"]["status"], "PRICE_CLOSE_ENOUGH_FOR_REFERENCE")
+        self.assertEqual(result["decision_effect"], "NONE")
+        self.assertEqual(result["signal_grade_effect"], "NONE")
+        self.assertEqual(result["trade_execution"], "disabled")
+
+    def test_mtf_crosscheck_does_not_alias_symbols(self):
+        ingest_tradingview_alert(self.payload, self.payload["secret"], self.path, self.now)
+        result = tradingview_evidence_for_analysis("BTCUSD", {"timeframes": {"15m": {"close": 102}}}, self.path, self.now)
+        self.assertEqual(result["status"], "NO_FRESH_MATCHING_EVIDENCE")
+        self.assertEqual(result["timeframes"]["15m"]["status"], "NO_TRADINGVIEW_ALERT")
+
+    def test_mtf_crosscheck_flags_divergence_for_review_only(self):
+        ingest_tradingview_alert(self.payload, self.payload["secret"], self.path, self.now)
+        result = tradingview_evidence_for_analysis("BTCUSDT", {"timeframes": {"15m": {"close": 105}}}, self.path, self.now)
+        self.assertEqual(result["timeframes"]["15m"]["status"], "PRICE_DIVERGENCE_REVIEW")
+        self.assertEqual(result["decision_effect"], "NONE")
 
     def test_inconsistent_ohlc_is_rejected(self):
         invalid = dict(self.payload, high=98)
