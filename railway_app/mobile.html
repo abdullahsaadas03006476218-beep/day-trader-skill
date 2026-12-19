@@ -22,6 +22,7 @@
 <div class="tf" id="tf"><div><b>4H</b><small>—</small></div><div><b>1H</b><small>—</small></div><div><b>15M</b><small>—</small></div><div><b>5M</b><small>—</small></div></div>
 <div id="checks"></div>
 </section>
+<section class="card"><b>TradingView connection</b><div class="row"><span>Webhook</span><b id="tvStatus">Checking…</b></div><div class="row"><span>Alerts received</span><b id="tvCount">—</b></div><div class="notice">TradingView alerts are chart evidence only. They never override WAIT or place trades.</div></section>
 <section class="card"><b>Watchlist</b><div id="watch"><div class="sub">Scan to load results.</div></div></section>
 <div class="foot">Analysis only. No orders are placed. Public-reference levels are not verified Exness quotes. Exness remains read-only. The 0.5% figure is a planning ceiling, not a verified position size; do not trade if broker quote, contract size, spread or minimum lot is unverified.</div>
 </main>
@@ -41,5 +42,7 @@ const feedRows=["4h","1h","15m","5m"].map(k=>{const x=diag[k]||{};return "<div c
 $("checks").innerHTML=checks.map(x=>'<div class="row"><span>'+x[0]+'</span><b>'+safe(x[1]||"NOT VERIFIED")+'</b></div>').join("")+feedRows+"<p class='notice'>"+safe((r.reasons||[]).join(" · ")||r.data_quality?.reason||"No extra notes.")+"</p>";
 }
 async function scan(){const sym=$("symbol").value; $("scan").disabled=true;$("status").textContent="Scanning "+sym+"…";try{const res=await fetch("/full-system-scan?symbols="+encodeURIComponent(sym),{cache:"no-store"});const data=await res.json();if(!res.ok&&!data.results)throw new Error(data.status||"Scan unavailable");results=data.results||[];const r=results.find(x=>x.symbol===sym)||results[0];render(r);$("status").textContent="Last checked · "+(data.as_of||new Date().toISOString())+" · "+(data.status||"RESULTS");$("watch").innerHTML=results.map(x=>'<div class="market"><b>'+safe(x.symbol)+'</b><span>'+safe(x.decision||"WAIT")+'</span></div>').join("")||"No market data returned."}catch(e){$("status").textContent="Scan unavailable: "+e.message;render(null)}finally{$("scan").disabled=false}}
+async function loadTradingViewStatus(){try{const r=await fetch("/tradingview/status",{cache:"no-store"});const d=await r.json();$("tvStatus").textContent=d.status||"UNKNOWN";$("tvCount").textContent=String(d.alerts_received??0)}catch(e){$("tvStatus").textContent="UNAVAILABLE"}}
+loadTradingViewStatus();
 $("scan").addEventListener("click",scan);$("symbol").addEventListener("change",()=>{const r=results.find(x=>x.symbol===$("symbol").value);if(r)render(r);else scan()});scan();
 </script></body></html>

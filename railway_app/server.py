@@ -40,6 +40,7 @@ from railway_app.research_confluence import assess_research_confluence
 from railway_app.full_system_scan import build_full_system_scan
 from railway_app.smc_ict_research import run_smc_ict_research
 from railway_app.ai_providers import provider_status as ai_provider_status, free_first_consensus as ai_free_first_consensus
+from railway_app.tradingview_webhook import ingest_tradingview_alert, tradingview_status
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ["trader-scanner","trader-news","trader-entry","trader-exit","trader-timemachine",
@@ -1451,10 +1452,39 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                 self.respond(503, {"error":"market_data_unavailable","detail":str(exc),
                                    "trade_execution":"disabled"})
             return
+        if parsed.path == "/tradingview/status":
+            self.respond(200, tradingview_status())
+            return
         self.respond(404, {"error":"not_found"})
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/tradingview/webhook":
+            expected = os.environ.get("TV_WEBHOOK_TOKEN", "").strip()
+            if not expected:
+                self.respond(503, {"status": "WEBHOOK_NOT_CONFIGURED",
+                    "trade_execution": "disabled", "orders_placed": False})
+                return
+            try:
+                raw_length = self.headers.get("Content-Length", "")
+                length = int(raw_length)
+                if length <= 0 or length > 16384:
+                    raise ValueError("payload_size_invalid")
+                if "application/json" not in self.headers.get("Content-Type", "").lower():
+                    raise ValueError("application_json_required")
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                result = ingest_tradingview_alert(payload, expected)
+                self.respond(202, result)
+            except PermissionError:
+                self.respond(401, {"status": "UNAUTHORIZED",
+                    "trade_execution": "disabled", "orders_placed": False})
+            except (ValueError, json.JSONDecodeError) as exc:
+                self.respond(400, {"status": "REJECTED", "reason": str(exc)[:100],
+                    "trade_execution": "disabled", "orders_placed": False})
+            except Exception:
+                self.respond(503, {"status": "INGEST_UNAVAILABLE",
+                    "trade_execution": "disabled", "orders_placed": False})
+            return
         if parsed.path == "/copytrade/myfxbook/test":
             stage = "read_authorization_header"
             try:
