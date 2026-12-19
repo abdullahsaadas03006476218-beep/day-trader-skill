@@ -62,7 +62,7 @@ h1{font-size:24px;letter-spacing:-.045em;line-height:1.08;margin:8px 0 7px}.subt
   <div class="level"><span>TARGET 1</span><b id="tp1">—</b></div>
   <div class="level"><span>TARGET 2</span><b id="tp2">—</b></div>
   <div class="level"><span>TARGET 3</span><b id="tp3">—</b></div>
-  <div class="level"><span>MAX PLANNED LOSS</span><b>$0.50 cap</b></div>
+  <div class="level"><span>LAST CLOSED PRICE</span><b id="lastPrice">—</b></div>
  </div>
  <div class="tf" id="timeframes"><div><b>4H</b><small>—</small></div><div><b>1H</b><small>—</small></div><div><b>15M</b><small>—</small></div><div><b>5M</b><small>—</small></div></div>
  <div class="rows" id="checks"><div class="row"><span>Data quality</span><b>NOT CHECKED</b></div></div>
@@ -92,9 +92,9 @@ function renderList(){
  if(!results.length){list.innerHTML='<div class="market"><strong>No scan results</strong><div class="marketmeta">Run the main command to request fresh data.</div></div>';return}
  list.innerHTML=results.map(r=>{
   const candidate=r.technical_assessment?.candidate_direction||"WAIT";
-  const lev=getLevels(r),entry=lev?.entry_reference;
+  const lev=getLevels(r),entry=r.market_snapshot?.reference_price??lev?.entry_reference;
   const label=r.status==="SOURCE_UNAVAILABLE"?"FEED DOWN":r.data_quality?.status==="PASS"?"DATA PASS":"DATA CHECK";
-  return '<button class="market '+(r.symbol===selected?"selected":"")+'" data-symbol="'+esc(r.symbol)+'"><div class="markethead"><strong>'+esc(r.symbol)+'</strong><span class="tag '+dirClass(candidate)+'">'+esc(candidate)+" CANDIDATE"+'</span></div><div class="marketprice">'+fmt(entry)+'</div><div class="marketmeta">'+esc(label)+' · '+esc(r.timeframe_alignment?.status||"ALIGNMENT UNKNOWN")+'</div></button>';
+  return '<button class="market '+(r.symbol===selected?"selected":"")+'" data-symbol="'+esc(r.symbol)+'"><div class="markethead"><strong>'+esc(r.symbol)+'</strong><span class="tag '+dirClass(candidate)+'">'+esc(candidate)+" CANDIDATE"+'</span></div><div class="marketprice">'+fmt(entry)+'</div><div class="marketmeta">'+esc(r.market_snapshot?.reference_timeframe||"reference")+" close · "+esc(label)+' · '+esc(r.timeframe_alignment?.status||"ALIGNMENT UNKNOWN")+'</div></button>';
  }).join("");
  list.querySelectorAll("[data-symbol]").forEach(el=>el.addEventListener("click",()=>{selected=el.dataset.symbol;renderList();renderDetail()}));
 }
@@ -102,14 +102,14 @@ function renderDetail(){
  const r=results.find(x=>x.symbol===selected);
  $("selectedChip").textContent=selected;$("symbolName").textContent=selected;
  if(!r){$("finalDecision").textContent="WAIT";$("detailReason").textContent="No fresh result for this instrument.";return}
- const levels=getLevels(r),bias=r.timeframe_alignment?.biases||{},candidate=r.technical_assessment?.candidate_direction||"NONE";
+ const levels=getLevels(r),bias=r.timeframe_alignment?.biases||{},snapshot=r.market_snapshot||{},frames=snapshot.timeframes||{},candidate=r.technical_assessment?.candidate_direction||"NONE";
  $("finalDecision").textContent=r.decision||"WAIT";
  $("finalDecision").className="decision "+dirClass(r.decision);
  $("detailReason").textContent=(r.status||"")+(r.as_of?" · "+r.as_of:"")+" · Candidate: "+candidate+" · Final decision: "+(r.decision||"WAIT");
- $("entry").textContent=fmt(levels?.entry_reference);$("stop").textContent=fmt(levels?.stop_loss_reference);
+ $("entry").textContent=fmt(levels?.entry_reference);$("lastPrice").textContent=fmt(snapshot.reference_price);$("stop").textContent=fmt(levels?.stop_loss_reference);
  $("tp1").textContent=fmt(levels?.take_profit_1_reference);$("tp2").textContent=fmt(levels?.take_profit_2_reference);$("tp3").textContent=fmt(levels?.take_profit_3_reference);
- $("timeframes").innerHTML=["4h","1h","15m","5m"].map(k=>'<div><b>'+k.toUpperCase()+'</b><small>'+esc(bias[k]||"UNAVAILABLE")+'</small></div>').join("");
- const rows=[["Data quality",r.data_quality?.status||"UNAVAILABLE"],["MTF alignment",r.timeframe_alignment?.status||"UNAVAILABLE"],["TradingView",r.tradingview_crosscheck?.status||"NO CONFIRMATION"],["News / macro",r.news_context?.status||"UNAVAILABLE"],["Broker verification",r.broker_verification?.status||"NOT CHECKED"],["Risk gate",r.risk_check?.status||"BLOCKED"],["Profit estimate",r.profit_estimate?.status||"UNAVAILABLE"]];
+ $("timeframes").innerHTML=["4h","1h","15m","5m"].map(k=>'<div><b>'+k.toUpperCase()+'</b><small>'+esc((frames[k]?.bias||bias[k]||"UNAVAILABLE")+" · "+fmt(frames[k]?.close))+'</small></div>').join("");
+ const rows=[["Last closed reference",fmt(snapshot.reference_price)+" ("+(snapshot.reference_timeframe||"n/a")+")"],["Data quality",r.data_quality?.status||"UNAVAILABLE"],["MTF alignment",r.timeframe_alignment?.status||"UNAVAILABLE"],["TradingView",r.tradingview_crosscheck?.status||"NO CONFIRMATION"],["News / macro",r.news_context?.status||"UNAVAILABLE"],["Broker verification",r.broker_verification?.status||"NOT CHECKED"],["Risk gate",r.risk_check?.status||"BLOCKED"],["Profit estimate",r.profit_estimate?.status||"UNAVAILABLE"]];
  $("checks").innerHTML=rows.map(x=>'<div class="row"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join("");
  $("why").textContent=(r.reasons||[]).join(" · ")||r.data_quality?.reason||"No additional reason returned. Public reference levels are not broker execution prices.";
 }
@@ -122,18 +122,20 @@ async function runAll(){
  if(busy)return;busy=true;$("runAll").disabled=true;$("progress").classList.add("on");$("scanChip").textContent="SCANNING";$("scanState").textContent="Running the full supported watchlist. Waiting for closed candles and feed-quality checks…";
  try{
   const url="/full-system-scan?symbols="+encodeURIComponent(SYMBOLS.join(","));
-  const response=await fetch(url,{cache:"no-store"});
-  const data=await response.json();
+  const controller=new AbortController();const kill=setTimeout(()=>controller.abort(),55000);
+  let response,data;try{response=await fetch(url,{cache:"no-store",signal:controller.signal});data=await response.json()}finally{clearTimeout(kill)}
   if(!response.ok&&!Array.isArray(data.results))throw new Error(data.error||data.status||"Full scan unavailable");
   results=Array.isArray(data.results)?data.results:[];lastScan=data;
   if(!results.some(x=>x.symbol===selected))selected=results[0]?.symbol||"BTCUSD";
   const buy=results.filter(x=>x.technical_assessment?.candidate_direction==="BUY").length;
   const sell=results.filter(x=>x.technical_assessment?.candidate_direction==="SELL").length;
+  const pass=results.filter(x=>x.data_quality?.status==="PASS").length;
+  const failed=results.length-pass;
   $("mCount").textContent=fmt(data.markets_assessed??results.length);$("bCount").textContent=fmt(buy);$("sCount").textContent=fmt(sell);
   $("scanChip").textContent=(data.status||"RESULTS")+" · "+results.length;
-  $("scanState").textContent="Completed · "+(data.as_of||new Date().toISOString())+" · Final decision remains WAIT until broker and risk gates are verified.";
+  $("scanState").textContent="Completed · "+results.length+" markets · "+pass+" data pass · "+failed+" feed/quality issues · "+(data.as_of||new Date().toISOString())+". Prices are last closed candle references; trade approval remains blocked.";
   renderList();renderDetail();
- }catch(e){$("scanChip").textContent="SCAN FAILED";$("scanState").textContent="Scan unavailable: "+String(e.message||e);$("finalDecision").textContent="WAIT"}
+ }catch(e){$("scanChip").textContent="SCAN FAILED";$("scanState").textContent=(e.name==="AbortError"?"Scan timed out after 55 seconds. ":"Scan unavailable: ")+String(e.message||e)+". Try again when the public feeds recover.";$("marketList").innerHTML='<div class="market"><strong>Scan unavailable</strong><div class="marketmeta">'+esc(e.message||e)+'</div></div>';$("finalDecision").textContent="WAIT"}
  finally{$("runAll").disabled=false;$("progress").classList.remove("on");busy=false}
 }
 $("runAll").addEventListener("click",runAll);
