@@ -309,13 +309,31 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         except Exception as exc:
             errors.append({"venue": venue, "status": "unavailable", "error": str(exc)[:180]})
 
-    common_times = set.intersection(*(set(data) for data in observations.values())) if observations else set()
+    # Select the largest group of independent venues with the strongest exact
+    # timestamp overlap. One provider with a sparse/delayed candle series must
+    # not erase otherwise valid agreement between two other venues.
+    import itertools
+    selected_venues = ()
+    common_times = set()
+    venue_names = sorted(observations)
+    for group_size in range(len(venue_names), 1, -1):
+        candidates = []
+        for group in itertools.combinations(venue_names, group_size):
+            overlap = set.intersection(*(set(observations[name]) for name in group))
+            closed_overlap = {stamp for stamp in overlap if stamp + seconds <= now.timestamp()}
+            candidates.append((len(closed_overlap), group, closed_overlap))
+        if candidates:
+            best = max(candidates, key=lambda item: (item[0], len(item[1])))
+            if best[0] >= MIN_BARS:
+                _, selected_venues, common_times = best
+                break
+    selected_observations = {venue: observations[venue] for venue in selected_venues}
     candles, dispersions = [], []
     for stamp in sorted(common_times):
         # Exclude an interval that has not fully closed on the UTC clock.
         if stamp + seconds > now.timestamp():
             continue
-        values = {venue: data[stamp] for venue, data in observations.items()}
+        values = {venue: data[stamp] for venue, data in selected_observations.items()}
         closes = [bar["close"] for bar in values.values()]
         median_close = statistics.median(closes)
         dispersion = ((max(closes) - min(closes)) / median_close * 100.0)
@@ -335,7 +353,7 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         dispersions = dispersions[-limit:]
     latest_open = datetime.fromisoformat(candles[-1]["time"]) if candles else None
     latest_age = (now - (latest_open + timedelta(seconds=seconds))).total_seconds() if latest_open else None
-    source_count = len(observations)
+    source_count = len(selected_observations)
     # Crypto trades continuously. Keep only the newest uninterrupted run:
     # older gaps must never be bridged, but one stale gap far back in the bounded
     # lookback should not invalidate a newer, fully continuous analysis window.
@@ -373,8 +391,10 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         "sources": [
             {"venue": venue, "provider_symbol": PAIRS[symbol][venue],
              "status": "ok", "bars_received": len(data)}
-            for venue, data in observations.items()
+            for venue, data in selected_observations.items()
         ],
+        "available_source_count": len(observations),
+        "selected_source_venues": list(selected_venues),
         "source_errors": errors,
         "common_closed_bars": len(candles),
         "continuity_pass": continuity_pass,
