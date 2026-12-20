@@ -359,6 +359,27 @@ table td,table th{border-color:#26313d}
 <section id="markets" class="view">
 <h1>Market monitor</h1><p class="sub">TradingView chart embed. Select the exact market feed you want to inspect.</p>
 <div class="card"><div class="row between"><div class="row"><div class="field"><label>SYMBOL</label><input id="symbol" value="BINANCE:BTCUSDT" style="width:220px"></div><div class="field"><label>TIMEFRAME</label><select id="interval"><option value="5">5 minutes</option><option value="15" selected>15 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="D">1 day</option><option value="W">1 week</option></select></div></div><button class="btn primary" onclick="loadChart()">Load chart</button></div><div class="chart" id="chart" style="margin-top:14px"></div><div class="tiny" style="margin-top:8px">Chart data is supplied by TradingView and its selected exchange/provider. It may differ from a broker CFD quote, spread and candle construction.</div></div>
+<div class="card" id="alvi-indicator-kit" style="margin-top:14px;border-color:#47735e">
+<h2>ABDULLAH ALVI · Indicator Confluence Kit</h2>
+<p class="sub">iPhone-friendly chart preset for manual analysis. Open GoCharting separately and apply these settings to the same symbol and timeframe.</p>
+<div class="row between" style="margin-bottom:12px">
+ <div><div class="tiny">CHART PRESET</div><b>EMA 9 / EMA 21 · RSI 14 · ADX 14 + DI · Bollinger 20,2 · VWAP · Volume</b></div>
+ <a class="btn primary" href="https://gocharting.com/" target="_blank" rel="noopener">OPEN GOCHARTING ↗</a>
+</div>
+<div style="overflow:auto"><table><thead><tr><th>Indicator</th><th>Settings</th><th>What to check</th></tr></thead><tbody>
+<tr><td>EMA</td><td>9 and 21</td><td>9 above 21 = bullish alignment; below = bearish</td></tr>
+<tr><td>RSI</td><td>Length 14; levels 30 / 50 / 70</td><td>Above 50 bullish momentum; below 50 bearish</td></tr>
+<tr><td>ADX + DI</td><td>Length 14; threshold 20</td><td>ADX above 20 with +DI leading or −DI leading</td></tr>
+<tr><td>Bollinger Bands</td><td>Length 20; deviation 2</td><td>Volatility and price location; avoid treating a band touch as a signal</td></tr>
+<tr><td>VWAP</td><td>Session VWAP</td><td>Price above / below session VWAP</td></tr>
+<tr><td>Volume</td><td>Default; compare with 20-bar average</td><td>Look for participation, not just a candle colour</td></tr>
+</tbody></table></div>
+<div class="grid g2" style="margin-top:12px">
+ <div class="card"><h3>LONG BIAS CHECK</h3><p class="tiny">EMA 9 above EMA 21 · RSI above 50 · +DI above −DI · ADX above 20 · price above VWAP · completed candle confirms.</p></div>
+ <div class="card"><h3>SHORT BIAS CHECK</h3><p class="tiny">EMA 9 below EMA 21 · RSI below 50 · −DI above +DI · ADX above 20 · price below VWAP · completed candle confirms.</p></div>
+</div>
+<div class="notice">If the checks conflict, mark WAIT. These are analysis conditions, not a validated expiry strategy or guaranteed prediction. Binary options are prohibited for UK retail consumers by the FCA. No orders are placed by this kit.</div>
+</div>
 <div class="grid g2" style="margin-top:14px"><div class="card"><h2>Cross-market watchlist</h2><table><tr><th>Market</th><th>Example feed</th><th>Use</th></tr><tr><td>Bitcoin</td><td>BINANCE:BTCUSDT</td><td>Crypto spot proxy</td></tr><tr><td>Gold</td><td>OANDA:XAUUSD</td><td>Provider CFD feed</td></tr><tr><td>EUR/USD</td><td>OANDA:EURUSD</td><td>FX spot/CFD feed</td></tr><tr><td>GBP/JPY</td><td>OANDA:GBPJPY</td><td>FX spot/CFD feed</td></tr><tr><td>US 100</td><td>NASDAQ:NDX</td><td>Index reference</td></tr></table></div><div class="card"><h2>Manual confluence checklist</h2><div id="checks"></div><div class="tiny">Checklist is a review aid, not a signal generator. Save your reasoning in the journal.</div></div></div>
 </section>
 <section id="lab" class="view">
