@@ -130,7 +130,8 @@ def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False
         tr.append(max(highs[i] - lows[i], abs(highs[i] - previous),
                       abs(lows[i] - previous)))
     atr = sum(tr) / len(tr)
-    adx, plus_di, minus_di = _wilder_adx(highs, lows, closes)\n    if last_close > ema20 > ema50 and rsi >= 52:
+    adx, plus_di, minus_di = _wilder_adx(highs, lows, closes)
+    if last_close > ema20 > ema50 and rsi >= 52:
         bias = "bullish"
     elif last_close < ema20 < ema50 and rsi <= 48:
         bias = "bearish"
@@ -143,6 +144,7 @@ def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False
         "bar_open_time": stamp.isoformat(), "age_seconds": round(age),
         "close": round(last_close, 5), "ema20": round(ema20, 5),
         "ema50": round(ema50, 5), "rsi14": round(rsi, 2),
+        "adx14": adx, "plus_di14": plus_di, "minus_di14": minus_di,
         "atr14": round(atr, 5), "range_high_20": round(recent_high, 5),
         "range_low_20": round(recent_low, 5), "closed_candles": len(closed)
     }
