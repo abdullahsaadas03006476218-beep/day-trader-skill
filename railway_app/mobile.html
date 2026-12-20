@@ -2,511 +2,68 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>Abdullah Alvi Trades | AI Market Intelligence</title>
+<meta name="theme-color" content="#070b12"><title>Abdullah Alvi · Elite Terminal</title>
 <style>
-:root{--bg:#0a0f18;--panel:#111a28;--panel2:#152235;--line:#26364b;--txt:#e8eef7;--muted:#91a3b9;--green:#38d39f;--red:#ff6b78;--amber:#f4bd62;--blue:#78aaff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#1a3150 0%,transparent 65%),var(--bg);color:var(--txt);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
-header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--line);background:#0a111dcc;position:sticky;top:0;z-index:4;backdrop-filter:blur(12px)}
-.brand{display:flex;gap:12px;align-items:center}.logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#42d6a4,#4c87ff);display:grid;place-items:center;color:#07111d;font-weight:900;font-size:18px}.brand strong{font-size:16px;letter-spacing:.08em}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:.13em}
-.status{color:var(--green);font-size:11px;border:1px solid #28664f;padding:6px 10px;border-radius:30px}
-nav{display:flex;gap:6px;padding:12px 24px;border-bottom:1px solid var(--line);overflow:auto}
-nav button,.btn{border:1px solid var(--line);background:#121e2d;color:var(--muted);padding:9px 13px;border-radius:9px;cursor:pointer;white-space:nowrap}
-nav button.active,.btn.primary{background:#183c39;color:#c8ffeb;border-color:#28775e}button:hover{filter:brightness(1.15)}
-main{max-width:1440px;margin:auto;padding:22px 24px 50px}.view{display:none}.view.active{display:block}
-h1{font-size:24px;margin:0 0 5px}h2{font-size:16px;margin:0 0 13px}h3{font-size:13px;margin:0 0 10px;color:#c7d4e5}.sub{color:var(--muted);margin:0 0 20px}
-.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.card{background:linear-gradient(180deg,#142033,#101927);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}.metric{font-size:25px;font-weight:700;letter-spacing:-.03em}.muted{color:var(--muted)}.tiny{font-size:11px;color:var(--muted)}.positive{color:var(--green)}.negative{color:var(--red)}.amber{color:var(--amber)}
-.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}
-input,select,textarea{background:#0b1421;color:var(--txt);border:1px solid #30435b;border-radius:8px;padding:10px;font:inherit;min-width:0}input,select{height:39px}textarea{width:100%;min-height:80px}label{display:block;color:var(--muted);font-size:11px;margin:9px 0 5px}.field{min-width:130px;flex:1}input[type=file]{height:auto;max-width:100%}
-.chart{height:510px;overflow:hidden;border-radius:10px;background:#0b1421}.chart iframe{width:100%;height:100%;border:0}
-.pill{font-size:10px;padding:4px 7px;border-radius:20px;background:#203047;color:#a9c7ed}.notice{border-left:3px solid var(--amber);padding:10px 12px;background:#29251c;color:#e7d5ad;border-radius:6px;font-size:12px;margin:12px 0}
-table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}
-.actions{display:flex;gap:7px;flex-wrap:wrap}.btn{font-size:12px}.btn.danger{color:#ff9ba3;border-color:#74414a}.result{background:#0b1421;border:1px solid var(--line);padding:12px;border-radius:9px;margin-top:12px;white-space:pre-wrap}
-.linklist a{display:block;color:#9fc4ff;text-decoration:none;padding:9px 0;border-bottom:1px solid var(--line)}.linklist a:hover{text-decoration:underline}
-.progress{height:7px;background:#26364b;border-radius:8px;overflow:hidden}.progress span{display:block;height:100%;background:linear-gradient(90deg,#38d39f,#78aaff)}
-.empty{padding:25px;text-align:center;color:var(--muted);border:1px dashed #34465d;border-radius:10px}
-footer{color:var(--muted);font-size:11px;text-align:center;padding:20px;border-top:1px solid var(--line)}
-@media(max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}.chart{height:420px}main{padding:16px}}
-@media(max-width:520px){header{padding:13px}.status{display:none}main{padding:14px}.g4{grid-template-columns:repeat(2,1fr)}.metric{font-size:21px}}
-</style>
-
-<style id="aat-premium-layer">
-:root{--bg:#070b12;--panel:#0d1522;--panel2:#111e30;--line:rgba(147,177,211,.14);--txt:#edf4ff;--muted:#8799b2;--green:#4ce0b0;--red:#ff7188;--amber:#f2c477;--blue:#78b8ff;--gold:#d7b879}
-body{background:radial-gradient(ellipse at 72% -12%,rgba(42,100,146,.25),transparent 42%),radial-gradient(ellipse at 5% 45%,rgba(31,76,91,.14),transparent 40%),#070b12;letter-spacing:.01em}
-header{padding:17px clamp(16px,3vw,42px);background:rgba(7,11,18,.82);border-bottom:1px solid var(--line);box-shadow:0 12px 40px #0004}
-.brand{gap:14px}.logo{width:43px;height:43px;border-radius:14px;background:linear-gradient(145deg,#d8c18b,#7f9eb6 58%,#243e56);box-shadow:0 0 28px #87b8d344;color:#09121b;font-size:19px}.brand strong{font-size:14px;letter-spacing:.17em}.brand small{font-size:9px;letter-spacing:.2em;margin-top:3px}.status{border-color:#4ce0b04a;background:#4ce0b00c;color:#8df1ce;letter-spacing:.1em}
-nav{padding:11px clamp(16px,3vw,42px);gap:8px;background:#080e18b8;backdrop-filter:blur(18px);position:sticky;top:77px;z-index:5;border-bottom:1px solid var(--line)}nav button,.btn{border:1px solid transparent;background:#111b2a;color:#9aacc3;border-radius:10px;padding:10px 15px;transition:all .22s ease;font-weight:600}nav button.active,.btn.primary{background:linear-gradient(120deg,#1b554e,#173a4e);border-color:#4ce0b055;color:#e4fff7;box-shadow:0 5px 24px #1f98752a}nav button:hover,.btn:hover{transform:translateY(-1px);border-color:#7db6d655;filter:brightness(1.12)}
-main{max-width:1600px;padding:26px clamp(14px,3vw,42px) 70px}.view.active{animation:pageIn .45s ease both}@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-h1{font-size:clamp(25px,3vw,39px);letter-spacing:-.045em;font-weight:650}h2{font-size:15px;letter-spacing:.015em}.sub{color:#93a7bf;max-width:740px}.card{background:linear-gradient(145deg,rgba(17,30,48,.94),rgba(9,16,27,.96));border:1px solid var(--line);border-radius:17px;padding:19px;box-shadow:0 14px 44px #0002;transition:border-color .25s,transform .25s,box-shadow .25s}.card:hover{border-color:#79a9c52d;box-shadow:0 18px 48px #0004}.metric{font-size:29px;letter-spacing:-.045em}.tiny{letter-spacing:.085em;font-size:9px;text-transform:uppercase;color:#8398b2}.pill{background:#14263a;border:1px solid #789ec022;color:#bdd2eb}table{font-size:12px}th{font-size:9px;text-transform:uppercase;letter-spacing:.12em}td,th{padding:11px 8px;border-color:#a7c4e012}input,select,textarea{background:#08111d;border-color:#31455d;border-radius:10px}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #7ecbff;outline-offset:3px}.notice{background:#29231877;border:1px solid #b9924a35;border-left:3px solid var(--amber);color:#e9d8b4;border-radius:10px}.chart{border:1px solid var(--line);box-shadow:inset 0 0 35px #0004}
-.command-hero{position:relative;overflow:hidden;min-height:310px;padding:clamp(24px,4vw,48px);border:1px solid #9ac3dc24;border-radius:23px;background:linear-gradient(110deg,#101d2b 0%,#0c1725 52%,#0c1c29 100%);display:grid;grid-template-columns:1.2fr .8fr;align-items:center;box-shadow:0 24px 80px #0004}.command-hero:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,#8dc8e508 48%,transparent 72%);transform:translateX(-100%);animation:heroSweep 9s ease-in-out infinite}.command-hero:after{content:"";position:absolute;width:360px;height:360px;right:5%;top:-55%;border-radius:50%;background:#3e94ac10;filter:blur(22px)}@keyframes heroSweep{0%,45%{transform:translateX(-100%)}75%,100%{transform:translateX(100%)}}
-.eyebrow,.section-kicker{font-size:9px;letter-spacing:.22em;color:#9bb5cd;font-weight:800}.eyebrow{display:flex;align-items:center;gap:9px}.hero-copy{position:relative;z-index:2}.hero-copy h1{font-size:clamp(34px,4.4vw,58px);max-width:640px;margin:19px 0 10px;line-height:1.02}.hero-copy .sub{font-size:14px;margin-bottom:22px}.hero-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.hero-note{font-size:10px;color:#8da4bc;letter-spacing:.05em}.hero-note i{color:#d7b879;font-style:normal;padding:0 5px}.hero-visual{position:relative;z-index:1;min-height:235px;display:grid;place-items:center}.core{width:118px;height:118px;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(circle at 35% 25%,#3a6d7a,#14283a 58%,#09131e);border:1px solid #9fd4d566;box-shadow:0 0 0 12px #74b9d20a,0 0 50px #52b9b54a,inset 0 0 24px #9bd8dd21;animation:coreBreathe 4s ease-in-out infinite}.core span{font-size:30px;font-weight:800;letter-spacing:.1em;color:#e5f7f8}.core small{font-size:7px;letter-spacing:.18em;color:#a8c6d0}@keyframes coreBreathe{50%{box-shadow:0 0 0 20px #74b9d20a,0 0 70px #52b9b566,inset 0 0 30px #9bd8dd33}}
-.orbit{position:absolute;border:1px solid #80b6c83d;border-radius:50%;animation:orbitSpin 22s linear infinite}.orbit-a{width:205px;height:205px}.orbit-b{width:270px;height:150px;transform:rotate(-28deg);animation-duration:30s;border-style:dashed}.orbit-a:before,.orbit-b:after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:#80e3d3;box-shadow:0 0 14px #80e3d3;top:22%;left:9%}.orbit-b:after{top:auto;left:auto;bottom:12%;right:14%;background:#d7b879;box-shadow:0 0 14px #d7b879}@keyframes orbitSpin{to{transform:rotate(360deg)}}.orbit-label{position:absolute;font-size:8px;letter-spacing:.15em;color:#a6c0d0;background:#0a1522dd;border:1px solid #8ab9ca2b;border-radius:20px;padding:6px 9px}.label-one{top:5%;left:12%}.label-two{right:0;top:47%}.label-three{bottom:4%;left:20%}.pulse-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4ce0b0;box-shadow:0 0 0 0 #4ce0b080;animation:pulse 1.8s infinite;margin-right:4px}@keyframes pulse{70%{box-shadow:0 0 0 8px #4ce0b000}100%{box-shadow:0 0 0 0 #4ce0b000}}
-.command-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin:14px 0 18px;border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--line)}.command-strip>div{background:#0d1623;padding:13px 16px;display:flex;flex-direction:column;gap:5px}.command-strip b{font-size:10px;letter-spacing:.08em;color:#c9d9e9;font-weight:650}.command-strip .tiny{font-size:8px}
-#overview>.grid{margin-top:14px}#signals .grid{margin-top:15px}#signals>.card{margin-top:15px}.actions .btn{padding:8px 11px}
-@media(max-width:900px){nav{top:68px}.command-hero{grid-template-columns:1fr .65fr;min-height:270px}.orbit-b{width:220px}.command-strip{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:620px){header{padding:12px 14px}.brand{gap:9px}.logo{width:37px;height:37px}.brand strong{font-size:10px;letter-spacing:.13em}.brand small{font-size:7px;letter-spacing:.12em}.status{display:block;font-size:8px;padding:5px 7px}nav{top:61px;padding:8px 12px;gap:6px}nav button{font-size:10px;padding:9px 11px}main{padding:15px 12px 45px}.command-hero{grid-template-columns:1fr;min-height:0;padding:24px 20px}.hero-copy h1{font-size:38px}.hero-visual{min-height:210px;margin-top:8px}.orbit-b{width:245px}.command-strip{grid-template-columns:repeat(2,1fr)}.command-strip>div{padding:11px}.command-strip b{font-size:8px}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:14px;border-radius:14px}.metric{font-size:23px}.chart{height:390px}table{min-width:760px}#signals .row.between{align-items:flex-start;flex-direction:column}#signals .row.between>.row{flex-wrap:wrap}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
-</style>
-<style id="responsive-device-support">
-.mobile-only-notice{display:none!important}
-@media(min-width:768px){.mobile-dock{display:none!important}}
-@media(max-width:767px){nav{display:none}.mobile-dock{display:flex}}
-</style>
-
-
-<style id="bot-integration-style">
-.bot-command-card{margin:16px 0 20px;border-color:#4ce0b044;background:linear-gradient(145deg,#102437,#0a1422 70%);box-shadow:0 18px 50px #0004}
-#botRunAll{background:linear-gradient(105deg,#b7d9bd,#5de0b5 55%,#7dbdce);color:#06151a;border-color:#8debd0;font-weight:900;min-height:54px;box-shadow:0 10px 28px #42d4ae30}
-#botRunAll:disabled{opacity:.6;cursor:wait}#botMarketList .card{padding:12px;cursor:pointer}#botMarketList .card.selected{border-color:#6f9fff;box-shadow:0 0 0 1px #82aaff30}
-#botFrames .card{padding:10px;text-align:center}#botChecks .bot-check{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #a7c4e012}#botChecks .bot-check span{color:#8799b2}#botChecks .bot-check b{text-align:right}
-@media(max-width:520px){#botMarketList{grid-template-columns:repeat(2,minmax(0,1fr))}#botCommandCard .grid.g4{grid-template-columns:repeat(2,minmax(0,1fr))}#botFrames{grid-template-columns:repeat(4,minmax(0,1fr))}#botFrames .card{padding:8px 3px}}
-</style>
-
-
-<style id="aat-desktop-full-terminal">
-/* Full desktop/laptop terminal: never show a mobile-only gate. */
-.mobile-only-notice,[data-mobile-only-notice]{display:none!important}
-@media (min-width:768px){
-  html,body{min-width:320px;width:100%;overflow-x:hidden}
-  body{font-size:14px}
-  header{padding-left:clamp(22px,3vw,52px);padding-right:clamp(22px,3vw,52px)}
-  nav{display:flex!important;flex-wrap:wrap;overflow:visible}
-  main{width:100%;max-width:1680px;margin:0 auto;padding:24px clamp(22px,3vw,52px) 64px}
-  .mobile-dock{display:none!important}
-  .command-hero{grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr)}
-  .command-strip{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .card,.panel{min-width:0}
-}
-@media (min-width:1200px){
-  main{padding-top:30px}
-  .command-hero{min-height:340px}
-  .chart{height:440px}
-}
-</style>
-<style id="aat-signature-visual-upgrade">
-:root{
- --bg:#05080d;--panel:#0b111a;--panel2:#101b29;--line:rgba(173,199,225,.14);
- --txt:#f3f7fc;--muted:#8da1b8;--green:#69f0c1;--red:#ff6e87;--amber:#e9c98b;--blue:#83baff;
- --glow:rgba(87,229,187,.18)
-}
-html{scroll-behavior:smooth;scroll-padding-top:100px}
-body{
- background:
-  radial-gradient(ellipse at 50% -18%,rgba(74,125,162,.26),transparent 38%),
-  radial-gradient(ellipse at 100% 24%,rgba(28,104,91,.13),transparent 30%),
-  radial-gradient(ellipse at 0% 70%,rgba(64,77,130,.12),transparent 34%),
-  linear-gradient(180deg,#060a11 0%,#080d15 55%,#05080d 100%);
- background-attachment:fixed;color:#f1f6fd
-}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.18;background-image:linear-gradient(rgba(157,190,220,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(157,190,220,.055) 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(to bottom,black,transparent 82%)}
-header{background:rgba(5,9,15,.82);border-bottom-color:rgba(159,190,218,.13);box-shadow:0 16px 55px #0006;backdrop-filter:blur(24px) saturate(150%)}
-.logo{background:linear-gradient(145deg,#e5d3a5 0%,#82d9c2 48%,#6386bd 100%);box-shadow:0 0 28px rgba(111,227,197,.24),inset 0 1px #fff9}
-.brand strong{color:#f7fbff;text-shadow:0 0 24px #9ed6d633}
-.status{background:rgba(76,224,176,.08);box-shadow:0 0 22px rgba(76,224,176,.08)}
-nav{background:rgba(6,11,18,.78);border-bottom-color:rgba(159,190,218,.12);backdrop-filter:blur(20px)}
-nav button,.btn{border-color:rgba(160,190,220,.12);background:linear-gradient(180deg,rgba(23,36,53,.92),rgba(12,20,31,.94));color:#a9bbcf;box-shadow:inset 0 1px rgba(255,255,255,.035);transition:transform .22s,border-color .22s,box-shadow .22s,background .22s}
-nav button.active,.btn.primary{background:linear-gradient(115deg,#a8e8ce,#69d9bd 48%,#8db9db);color:#06131a;border-color:#b8f5df;box-shadow:0 8px 28px rgba(77,221,178,.2),inset 0 1px #fff9}
-main{padding-top:30px}
-.card{position:relative;overflow:hidden;background:linear-gradient(150deg,rgba(20,33,49,.94),rgba(9,16,26,.97) 74%);border:1px solid rgba(166,196,224,.13);border-radius:18px;box-shadow:0 16px 42px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035);transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease}
-.card:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.045),transparent 26%,transparent 72%,rgba(115,210,190,.025));opacity:.8}
-.card:hover{transform:translateY(-3px);border-color:rgba(114,224,193,.28);box-shadow:0 20px 48px rgba(0,0,0,.3),0 0 28px rgba(76,224,176,.055)}
-h1{font-weight:720;letter-spacing:-.055em;text-shadow:0 8px 35px #0008}
-h2{font-weight:700;color:#edf5fc}
-.section-kicker{font-size:9px!important;letter-spacing:.24em!important;color:#9adbc8!important;font-weight:800!important}
-.ai-cockpit{position:relative;isolation:isolate;overflow:hidden;margin:18px auto 16px;max-width:1516px;border:1px solid rgba(143,205,195,.22);border-radius:25px;background:linear-gradient(112deg,rgba(15,31,43,.98),rgba(9,17,28,.98) 58%,rgba(15,28,39,.98));box-shadow:0 24px 70px #0008,0 0 55px rgba(69,206,174,.07),inset 0 1px rgba(255,255,255,.07)}
-.ai-cockpit:before{content:"";position:absolute;inset:-1px;z-index:-1;background:radial-gradient(circle at 88% 18%,rgba(111,216,193,.2),transparent 24%),radial-gradient(circle at 8% 100%,rgba(103,142,208,.14),transparent 28%)}
-.ai-cockpit:after{content:"";position:absolute;top:0;left:-45%;width:38%;height:1px;background:linear-gradient(90deg,transparent,#b8f5df,transparent);box-shadow:0 0 24px #79e7c9;animation:aat-scanline 7s ease-in-out infinite;pointer-events:none}
-.ai-cockpit-head{padding:24px 26px 18px}
-.ai-cockpit-head strong{display:block;margin-top:7px;font-size:clamp(23px,3vw,34px);letter-spacing:-.05em;font-weight:720;color:#f2f8ff}
-.ai-cockpit-head span:not(.section-kicker){display:block;color:#9baec2;font-size:12px;margin-top:5px}
-.ai-orb{width:58px!important;height:58px!important;border:1px solid #91e5ce55!important;background:radial-gradient(circle at 35% 30%,#c7ffe9,#54c7ac 28%,#153c43 70%)!important;box-shadow:0 0 0 8px #8be6cb0c,0 0 42px #58dfbd38,inset 0 0 18px #e6fff955!important;animation:aat-orb 5s ease-in-out infinite}
-.ai-orb i{background:#eafff7!important;box-shadow:0 0 16px #d9fff1!important}
-.ai-actions{padding:0 22px 20px;gap:10px!important}
-.ai-action{min-height:94px!important;border-radius:16px!important;border:1px solid rgba(165,194,220,.14)!important;background:linear-gradient(150deg,rgba(28,45,63,.92),rgba(12,22,34,.96))!important;box-shadow:inset 0 1px rgba(255,255,255,.055),0 10px 25px #0003!important;transition:transform .22s,border-color .22s,box-shadow .22s!important}
-.ai-action:hover{transform:translateY(-4px)!important;border-color:#8be5cb88!important;box-shadow:0 16px 35px #0005,0 0 24px #55d9b51b!important}
-.ai-action.ai-primary{background:linear-gradient(135deg,rgba(33,86,75,.94),rgba(14,42,48,.98))!important;border-color:#70dfbd66!important}
-.ai-action-icon{color:#a9f4db!important;font-size:22px!important}
-.ai-action b{color:#f0f7ff!important;font-size:13px!important}
-.ai-action small{color:#9aadc2!important}
-.ai-cockpit-foot{padding:12px 24px!important;border-top:1px solid #ffffff10!important;background:#050b13aa!important}
-.live-ring,.pulse-dot{box-shadow:0 0 0 4px #61e8bd18,0 0 14px #61e8bd!important}
-.motion-toggle{border:1px solid #9bdcc533!important;border-radius:30px!important;background:#0d1b26!important;color:#b8d9d2!important}
-.bot-command-card{border:1px solid rgba(109,227,192,.25)!important;background:linear-gradient(145deg,rgba(15,36,46,.98),rgba(8,15,25,.99) 68%)!important;box-shadow:0 22px 60px #0007,0 0 45px rgba(75,220,181,.055)!important;border-radius:22px!important;padding:clamp(16px,2.2vw,26px)!important}
-#botRunAll{position:relative;overflow:hidden;border-radius:14px!important;letter-spacing:.16em!important;background:linear-gradient(105deg,#d5e8c9 0%,#7fe2c1 48%,#8dc8e5 100%)!important;box-shadow:0 12px 34px rgba(83,220,181,.23),inset 0 1px #fff!important}
-#botRunAll:after{content:"";position:absolute;top:-80%;left:-25%;width:20%;height:260%;transform:rotate(24deg);background:linear-gradient(90deg,transparent,#ffffff88,transparent);animation:aat-button-sheen 4.8s ease-in-out infinite}
-#botRunAll:disabled:after{animation:none}
-#botCommandCard>.card,#botCommandCard .card{border-radius:15px}
-#botMarketList .card.selected{background:linear-gradient(140deg,#163a3a,#102335)!important;border-color:#76e4c3!important;box-shadow:0 0 0 1px #76e4c355,0 12px 28px #0005!important}
-#botDecision{font-size:15px;letter-spacing:.13em}
-#botFrames .card{background:linear-gradient(145deg,#17283a,#0c1725)!important}
-.command-strip{border:1px solid rgba(157,193,216,.13)!important;border-radius:16px!important;background:linear-gradient(100deg,#111e2cdd,#0b1420dd)!important;box-shadow:0 14px 36px #0004!important;backdrop-filter:blur(16px)}
-.command-strip>div{padding:12px 15px}
-.result,.empty{background:rgba(5,12,20,.78)!important;border-color:rgba(152,188,216,.16)!important;border-radius:14px!important}
-input,select,textarea{background:#080f19!important;border-color:#34485f!important;border-radius:11px!important}
-input:focus,select:focus,textarea:focus{outline:2px solid #6dddbb55;border-color:#75dfc2!important;box-shadow:0 0 0 5px #75dfc212!important}
-table tr:hover td{background:#8bdcc009}
-footer{border-color:#ffffff12}
-.mobile-dock{background:rgba(5,10,17,.88)!important;border-top:1px solid #9cc5d022!important;backdrop-filter:blur(24px) saturate(150%)!important;box-shadow:0 -12px 35px #0006!important}
-@keyframes aat-scanline{0%,12%{left:-45%;opacity:0}20%{opacity:1}65%{left:110%;opacity:.8}75%,100%{left:110%;opacity:0}}
-@keyframes aat-button-sheen{0%,65%{left:-30%;opacity:0}74%{opacity:.8}100%{left:130%;opacity:0}}
-@keyframes aat-orb{0%,100%{transform:translateY(0);filter:saturate(1)}50%{transform:translateY(-4px);filter:saturate(1.25)}}
-@media(max-width:767px){
- .ai-cockpit{margin:10px 10px 14px;border-radius:20px}
- .ai-cockpit-head{padding:19px 17px 14px}
- .ai-actions{padding:0 12px 14px;gap:8px!important}
- .ai-action{min-height:82px!important;padding:11px 9px!important}
- .ai-action-icon{font-size:19px!important}
- .ai-cockpit-foot{padding:10px 14px!important}
- .bot-command-card{border-radius:18px!important;padding:15px!important}
- .command-strip{margin:10px;border-radius:13px!important}
- main{padding:16px 12px 90px}
- .card:hover{transform:none}
-}
-@media(prefers-reduced-motion:reduce){
- *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
-}
-</style>
-
-<style id="aat-institutional-design">
-:root{
- --bg:#080b10;--panel:#10151d;--panel2:#151c26;--line:rgba(183,197,215,.13);
- --txt:#e9edf3;--muted:#8995a5;--green:#6bd3aa;--red:#e47c83;--amber:#c9aa72;--blue:#8aa9c9;
-}
-body{
- background:#080b10;
- background-image:linear-gradient(rgba(130,151,174,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(130,151,174,.025) 1px,transparent 1px);
- background-size:42px 42px;letter-spacing:0;color:var(--txt)
-}
-header{background:rgba(8,11,16,.94);border-bottom:1px solid #26303d;box-shadow:0 8px 30px #0005}
-.logo{border-radius:9px;background:linear-gradient(145deg,#d2d7dd,#7c8998);color:#101820;box-shadow:0 3px 12px #0008}
-.brand strong{letter-spacing:.12em;font-weight:750}
-.status{background:#10231d;border-color:#315b49;color:#8de0b9}
-nav{background:rgba(9,13,19,.97);border-bottom-color:#26303d}
-nav button,.btn{background:#141b25;border:1px solid #283341;border-radius:7px;color:#b2bdca;box-shadow:none}
-nav button.active,.btn.primary{background:#1a3029;border-color:#47735e;color:#d9f4e6;box-shadow:inset 0 1px #ffffff0c}
-nav button:hover,.btn:hover{transform:none;border-color:#637487;filter:none;background:#1b2633}
-main{max-width:1740px}
-h1{font-weight:620;letter-spacing:-.035em}
-.sub{color:#9aa6b5}
-.card{background:#10161f;border:1px solid #27313d;border-radius:10px;box-shadow:0 8px 24px #0003;transition:border-color .18s,background .18s}
-.card:hover{background:#131b25;border-color:#3a4858;box-shadow:0 10px 28px #0004;transform:none}
-.metric{font-variant-numeric:tabular-nums;font-weight:650;letter-spacing:-.035em}
-.tiny,.section-kicker,.eyebrow{color:#9aa8b8;letter-spacing:.14em}
-.pill{background:#19232e;border:1px solid #344252;color:#c2cfdd;border-radius:5px}
-input,select,textarea{background:#0b1118;border-color:#303b49;border-radius:7px}
-.notice{background:#211d16;border-color:#5b4b2e;color:#e0c99b}
-table th{background:#111923;color:#a9b5c4}
-table td,table th{border-color:#26313d}
-.chart{background:#0b1118;border-color:#26313d}
-.command-hero{
- background:linear-gradient(112deg,#111923,#0d141d 62%,#121b22);
- border:1px solid #34404d;border-radius:13px;box-shadow:0 18px 48px #0005;
-}
-.command-hero:before{display:none}
-.command-hero:after{background:#6bd3aa08;filter:blur(35px)}
-.hero-copy h1{font-size:clamp(32px,4vw,52px);font-weight:620;letter-spacing:-.055em}
-.hero-copy .sub{color:#a5b0bd}
-.hero-note{color:#8e9baa}
-.core{
- width:108px;height:108px;border-radius:24px;transform:rotate(45deg);
- background:linear-gradient(145deg,#1c2b36,#0c141d);
- border:1px solid #526778;box-shadow:0 12px 36px #0008,inset 0 1px #ffffff14;
- animation:none
-}
-.core span,.core small{transform:rotate(-45deg)}
-.core span{font-size:26px;color:#e0e8ef}
-.core small{color:#9eafbc}
-.orbit{border-color:#8298aa22;animation:none!important}
-.orbit-a{width:210px;height:210px}
-.orbit-b{width:260px;height:155px;border-style:solid}
-.orbit-a:before,.orbit-b:after{display:none}
-.orbit-label{background:#101923;border-color:#344554;color:#a9bbc9;border-radius:5px}
-.pulse-dot{background:#6bd3aa;box-shadow:none;animation:none}
-.command-strip{border-color:#2b3541;background:#2b3541;border-radius:9px}
-.command-strip>div{background:#101720}
-.command-strip b{color:#d0d8e1}
-#botRunAll{
- background:linear-gradient(110deg,#d5dce2,#9eabb8);color:#111820;
- border:1px solid #e0e5e9;border-radius:7px;font-weight:800;letter-spacing:.07em;
- box-shadow:0 5px 18px #0005
-}
-#botRunAll:hover{filter:brightness(1.06)}
-.bot-command-card{background:#101720;border-color:#354352;box-shadow:0 14px 36px #0005}
-#botMarketList .card.selected{border-color:#739b86;background:#17231f;box-shadow:inset 3px 0 #6bd3aa}
-#botFrames .card{background:#0d141c}
-.view.active{animation:institutionalEnter .22s ease both}
-@keyframes institutionalEnter{from{opacity:.88;transform:translateY(3px)}to{opacity:1;transform:none}}
-@media(min-width:768px){
- main{padding-top:28px}
- .command-hero{min-height:300px}
- .card{padding:18px}
-}
-@media(max-width:767px){
- header{background:rgba(8,11,16,.97)}
- .command-hero{border-radius:11px}
- .hero-visual{transform:scale(.88);transform-origin:center}
- .card{border-radius:9px}
- .mobile-dock{background:rgba(9,13,19,.96);border-top:1px solid #303b49;backdrop-filter:blur(20px)}
-}
-@media(prefers-reduced-motion:reduce){.view.active{animation:none}}
+:root{color-scheme:dark;--bg:#070b12;--panel:#0d1724;--panel2:#101e2d;--line:#23384b;--muted:#8ea4b8;--text:#edf6ff;--mint:#65e5bd;--gold:#d8bf88;--red:#ff7186;--blue:#86b9ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#17404a55,transparent 38%),radial-gradient(ellipse at 0% 45%,#263b5b33,transparent 40%),var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;min-height:100vh}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:13px 16px;background:#070b12e8;border-bottom:1px solid var(--line);backdrop-filter:blur(18px)}
+.brand{display:flex;gap:10px;align-items:center}.mark{width:39px;height:39px;border-radius:13px;display:grid;place-items:center;color:#07131a;font-weight:950;background:linear-gradient(145deg,#e7d5a9,#6ce1c1 58%,#7396c6);box-shadow:0 0 24px #62dfbf35}.brand b{font-size:11px;letter-spacing:.15em}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:.16em;margin-top:2px}
+.live{font-size:9px;letter-spacing:.12em;color:var(--mint);border:1px solid #4ce0b044;border-radius:30px;padding:6px 9px}.live i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--mint);margin-right:5px;box-shadow:0 0 9px var(--mint)}
+main{max-width:980px;margin:auto;padding:18px 13px 70px}.eyebrow{font-size:9px;letter-spacing:.22em;color:var(--gold);font-weight:800}.hero{border:1px solid #86c9bd33;border-radius:22px;padding:22px 19px;background:linear-gradient(125deg,#132b36,#0c1725 65%,#182336);box-shadow:0 20px 60px #0006;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:220px;height:220px;right:-80px;top:-110px;border-radius:50%;background:#55d7b51c;filter:blur(5px)}h1{font-size:clamp(28px,8vw,42px);line-height:1.03;letter-spacing:-.055em;margin:10px 0}.hero p{color:#a8bdcf;font-size:12px;max-width:560px;margin:0 0 17px}.actions{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:1}button,select{font:inherit;border-radius:11px;border:1px solid #345064;background:#122337;color:var(--text);padding:11px 13px}button{cursor:pointer;font-weight:750;font-size:11px;letter-spacing:.04em}button.primary{background:linear-gradient(110deg,#c8e9d5,#65e0bd);color:#07151a;border-color:#c3f4dc;box-shadow:0 8px 24px #4ce0b02b}button:disabled{opacity:.55;cursor:wait}.tag{font-size:9px;color:#b8cce0;border:1px solid #7d9ab42b;border-radius:30px;padding:6px 9px;display:inline-block;margin-top:14px}
+.grid{display:grid;gap:10px;margin-top:12px}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.card{background:linear-gradient(145deg,#111f2e,#0b1420);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0;box-shadow:0 12px 35px #0003}.label{font-size:8px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}.value{font-size:21px;font-weight:800;letter-spacing:-.04em;margin-top:5px;overflow-wrap:anywhere}.hint{font-size:10px;color:var(--muted);margin-top:4px}.section{display:flex;justify-content:space-between;align-items:center;margin:21px 2px 9px}.section h2{font-size:12px;letter-spacing:.13em;margin:0}.section span{font-size:9px;color:var(--muted)}
+.signal{display:flex;justify-content:space-between;align-items:center;gap:12px}.decision{font-size:25px;font-weight:900;letter-spacing:.04em}.decision.buy{color:var(--mint)}.decision.sell{color:var(--red)}.decision.wait{color:var(--gold)}.status{font-size:9px;border:1px solid #7894ac44;border-radius:30px;padding:6px 9px;color:#bdd0df;white-space:nowrap}
+.chartbox{padding:8px}.chartbox canvas{width:100%;height:210px;display:block}.chart-meta{display:flex;justify-content:space-between;color:var(--muted);font-size:9px;padding:4px 4px 0}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:10px;min-width:430px}td,th{text-align:left;padding:9px 7px;border-bottom:1px solid #26384a}th{font-size:8px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
+.levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.level{background:#09131f;border:1px solid #25394c;border-radius:11px;padding:10px}.level b{display:block;font-size:8px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}.level span{font-size:13px;font-weight:800;overflow-wrap:anywhere}
+.notice{padding:11px 12px;border:1px solid #9e7f493d;background:#2a231677;border-left:3px solid var(--gold);border-radius:10px;color:#d9caa9;font-size:10px;margin-top:11px}.muted{color:var(--muted)}.error{color:#ff9eaa}.good{color:var(--mint)}.report{font:10px/1.5 ui-monospace,SFMono-Regular,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#b8cce0;max-height:260px;overflow:auto;background:#08111b;padding:11px;border-radius:10px;border:1px solid #24384a}
+footer{text-align:center;color:#667e93;font-size:9px;padding:23px 8px}
+@media(max-width:540px){main{padding:13px 11px 55px}.hero{padding:19px 16px}.g3{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.g3 .card{padding:11px 9px}.g3 .value{font-size:17px}.g3 .hint{font-size:8px}.g2{grid-template-columns:1fr}.card{padding:13px}.chartbox canvas{height:190px}.decision{font-size:22px}}
 </style>
 </head>
 <body>
-<div class="ai-cockpit" id="aiCockpit">
-  <div class="ai-cockpit-head"><div><div class="section-kicker">AI CONTROL DECK / LIVE WORKSPACE</div><strong>Intelligence cockpit</strong><span>Fast access to the tools that matter.</span></div><div class="ai-orb"><i></i><b>AI</b></div></div>
-  <div class="ai-actions">
-    <button class="ai-action ai-primary" id="cockpitScan"><span class="ai-action-icon">⌁</span><b>Bot full scan</b><small>All supported markets</small></button>
-    <button class="ai-action" id="cockpitFlow"><span class="ai-action-icon">◫</span><b>Order flow</b><small>BTC liquidity</small></button>
-    <button class="ai-action" id="cockpitCharts"><span class="ai-action-icon">⌗</span><b>Market charts</b><small>Open chart desk</small></button>
-    <button class="ai-action" id="cockpitLab"><span class="ai-action-icon">✳</span><b>Strategy lab</b><small>Test a setup</small></button>
-  </div>
-  <div class="ai-cockpit-foot"><div><span class="live-ring"></span><span id="motionStatus">FLUID MOTION · ADAPTIVE</span></div><button class="motion-toggle" id="motionToggle" aria-pressed="true">120Hz motion <b>ON</b></button></div>
-</div>
-
-<div class="card bot-command-card" id="botCommandCard">
- <div class="section-kicker">BOT CORE / UNIFIED LIVE SCAN</div>
- <div class="row between" style="align-items:center;margin:10px 0"><div><h2 style="margin:0">Run all intelligence</h2><p class="tiny" style="margin:5px 0 0">Backend full-system scan · closed candles · all supported watchlist markets</p></div><span class="pill" id="botScanChip">NOT SCANNED</span></div>
- <button class="btn primary" id="botRunAll" style="width:100%;padding:16px;font-size:14px;letter-spacing:.1em">RUN ALL INTELLIGENCE</button>
- <div class="progress" style="margin-top:12px"><span id="botProgress" style="width:0%"></span></div>
- <p class="tiny" id="botScanState" aria-live="polite">Ready. One tap runs the existing bot backend.</p>
- <div class="grid g4" style="margin-top:12px">
-  <div class="card"><div class="tiny">MARKETS</div><div class="metric" id="botMarketCount">—</div></div>
-  <div class="card"><div class="tiny">BUY CANDIDATES</div><div class="metric positive" id="botBuyCount">—</div></div>
-  <div class="card"><div class="tiny">SELL CANDIDATES</div><div class="metric negative" id="botSellCount">—</div></div>
-  <div class="card"><div class="tiny">DATA PASS</div><div class="metric" id="botPassCount">—</div></div>
- </div>
- <h2 style="margin-top:18px">Bot market board</h2><div class="grid g2" id="botMarketList"><div class="empty">No scan run yet.</div></div>
- <div class="card" style="margin-top:12px;background:#091321">
-  <div class="row between"><div><div class="tiny">SELECTED MARKET</div><h2 id="botSymbolName" style="margin:4px 0">BTCUSD</h2></div><b class="amber" id="botDecision">WAIT</b></div>
-  <p class="tiny" id="botReason">Run the scan to load current backend evidence.</p>
-  <div class="grid g4" style="margin-top:10px">
-   <div><div class="tiny">LAST CLOSED</div><b id="botLastPrice">—</b></div><div><div class="tiny">ENTRY REF</div><b id="botEntry">—</b></div><div><div class="tiny">STOP REF</div><b id="botStop">—</b></div><div><div class="tiny">RISK GATE</div><b id="botRiskGate">—</b></div>
-  </div>
-  <div class="grid g4" style="margin-top:12px" id="botFrames"><div class="card"><b>4H</b><p class="tiny">—</p></div><div class="card"><b>1H</b><p class="tiny">—</p></div><div class="card"><b>15M</b><p class="tiny">—</p></div><div class="card"><b>5M</b><p class="tiny">—</p></div></div>
-  <div id="botChecks" class="tiny" style="margin-top:12px">No evidence loaded.</div>
- </div>
- <p class="tiny" style="margin-top:12px">Execution remains disabled. Exness is not accessed. Public-reference prices and levels are not broker quotes or guaranteed fills.</p>
-</div>
-
-<div class="command-strip"><div><span class="tiny">PLATFORM STATUS</span><b><span class="pulse-dot"></span> READY FOR ANALYSIS</b></div><div><span class="tiny">EXECUTION</span><b>DISABLED</b></div><div><span class="tiny">BROKER ACCESS</span><b>EXNESS · READ ONLY</b></div><div><span class="tiny">LIVE FEED</span><b>CRYPTO · BINANCE</b></div></div>
-<div class="grid g4">
-<div class="card"><div class="tiny">RESEARCH MODE</div><div class="metric positive">ON</div><div class="tiny">Analysis only · execution disabled</div></div>
-<div class="card"><div class="tiny">AB ALVI FRAMEWORK</div><div class="metric">MTF</div><div class="tiny">4H trend · 1H momentum · 15M entry</div></div>
-<div class="card"><div class="tiny">TRADE LOG</div><div class="metric" id="journalCount">0</div><div class="tiny">Locally saved records</div></div>
-<div class="card"><div class="tiny">RISK CALCULATOR</div><div class="metric">LIVE</div><div class="tiny">Position sizing from stop distance</div></div>
-</div>
-<div class="grid g2" style="margin-top:14px">
-<div class="card"><h2>Research workflow</h2>
-<table><tr><td>1. Market regime</td><td class="positive">Review trend + volatility</td></tr><tr><td>2. Catalyst check</td><td>News, calendar, session</td></tr><tr><td>3. Multi-timeframe</td><td>HTF bias → LTF trigger</td></tr><tr><td>4. Risk gate</td><td>Size, spread, invalidation</td></tr><tr><td>5. Evidence</td><td>Backtest + forward log</td></tr></table>
-<div class="notice">A chart pattern or AI-generated setup is a hypothesis, not proof of an edge. Validate it on unseen data after realistic costs.</div></div>
-<div class="card"><h2>Quick market launch</h2><div class="row"><button class="btn primary" onclick="openMarket('BINANCE:BTCUSDT')">BTC / USDT</button><button class="btn" onclick="openMarket('OANDA:EURUSD')">EUR / USD</button><button class="btn" onclick="openMarket('OANDA:GBPJPY')">GBP / JPY</button><button class="btn" onclick="openMarket('OANDA:XAUUSD')">Gold CFD*</button></div><p class="tiny" style="margin-top:14px">*TradingView symbol availability and quote source depend on the selected provider. This is not an Exness quote.</p><div class="linklist"><a href="https://www.tradingview.com/markets/" target="_blank">TradingView market overview ↗</a><a href="https://www.forexfactory.com/calendar" target="_blank">Forex Factory economic calendar ↗</a><a href="https://www.investing.com/news/" target="_blank">Investing.com market news ↗</a></div></div>
-</div>
+<header><div class="brand"><div class="mark">AA</div><div><b>ABDULLAH ALVI</b><small>ELITE MARKET TERMINAL</small></div></div><div class="live"><i></i> ANALYSIS ONLY</div></header>
+<main>
+<section class="hero">
+<div class="eyebrow">PRIVATE MARKET INTELLIGENCE · 01</div>
+<h1>Trade with <span style="color:#7de3c5">evidence.</span><br>Not guesses.</h1>
+<p>Live public-market scan, multi-timeframe alignment, risk gates and walk-forward research — built for your phone.</p>
+<div class="actions"><button class="primary" id="scanBtn">⟳ RUN LIVE SCAN</button><button id="researchBtn">RUN BACKTEST RESEARCH</button></div>
+<div class="tag">BTC spot reference · 5m / 15m / 1h / 4h · no broker orders</div>
 </section>
-
-<section id="signals" class="view">
-<div class="section-kicker">01 / AB ALVI INTELLIGENCE</div><h1>Multi-timeframe signal centre</h1>
-<p class="sub">AB ALVI MTF framework · 4H directional bias · 1H momentum · 15M closed-candle trigger</p>
-<div class="notice">This secondary research scanner supports Binance crypto spot only—not Exness, FX or gold. The primary bot scan is above in Command Centre. It uses completed candles and combines independent evidence families. No indicator is universally best; no signal guarantees profit.</div>
-<div class="row between">
-  <div class="row"><span class="pill">BTCUSDT · ETHUSDT · SOLUSDT · BNBUSDT · XRPUSDT</span><span class="tiny">Data provider: Binance public market data</span></div>
-  <label class="row" style="margin:0;gap:7px"><input id="autoScanToggle" type="checkbox" style="height:auto;min-width:0"> Auto-scan every 60 sec while open</label><button class="btn primary" id="liveScanButton" onclick="runLiveSignalScan()">Run Binance crypto scan</button>
+<div class="grid g3">
+<div class="card"><div class="label">Market</div><div class="value">BTC</div><div class="hint">Public spot reference</div></div>
+<div class="card"><div class="label">Signal status</div><div class="value" id="qualityTop">—</div><div class="hint" id="updated">Awaiting scan</div></div>
+<div class="card"><div class="label">Execution</div><div class="value good">OFF</div><div class="hint">No orders can be placed</div></div>
 </div>
-<div class="grid g4" style="margin-top:14px">
-  <div class="card"><div class="tiny">BUY</div><div class="metric positive" id="sigBuy">—</div></div>
-  <div class="card"><div class="tiny">SELL</div><div class="metric negative" id="sigSell">—</div></div>
-  <div class="card"><div class="tiny">WAIT</div><div class="metric" id="sigWait">—</div></div>
-  <div class="card"><div class="tiny">LAST SCAN</div><div class="metric" style="font-size:15px" id="sigLast">Not run</div></div>
-</div>
-<div class="card">
-  <h2>Signal board</h2>
-  <div style="overflow:auto">
-  <table><thead><tr><th>Market</th><th>Decision</th><th>Entry</th><th>Stop</th><th>TP1</th><th>TP2</th><th>TP3</th><th>Score</th><th>4H / 1H / 15M</th><th>Timestamp</th></tr></thead><tbody id="signalRows"><tr><td colspan="10">Select Run live scan to evaluate the latest completed crypto candles.</td></tr></tbody></table>
-  </div>
-  <p class="tiny" id="signalStatus">No live scan performed yet. Data is not assumed live until fetched successfully.</p>
-</div>
-<div class="grid g2" style="margin-top:14px">
- <div class="card"><h2>Entry rules</h2><ul class="muted"><li>4H EMA50/EMA200 + ADX(14) identify trend and chop.</li><li>1H Wilder RSI(14) + MACD(12,26,9) confirm momentum.</li><li>15M structure/reclaim trigger, session VWAP and relative volume confirm participation.</li><li>ATR(14) buffers structural invalidation; targets are 1R / 2R / 3R.</li></ul></div>
- <div class="card"><h2>Background operation</h2><p class="muted">A separate daily cloud research run is scheduled for 06:00 UTC. This local dashboard does not stay active after you close it; use the cloud report for the scheduled scan and this screen for on-demand live Binance checks.</p><p class="tiny">The strategy is a research hypothesis. It has not yet passed a full multi-market out-of-sample and forward validation.</p></div>
-</div>
-</section>
-
-
-<section id="orderflow" class="view">
-<div class="section-kicker">02 / MICROSTRUCTURE INTELLIGENCE</div><h1>Order Flow & Liquidity Desk</h1>
-<p class="sub">Recent Binance BTCUSDT aggregate trades + order-book depth. This is exchange-specific crypto spot data, not Exness, FX or gold order flow.</p>
-<div class="notice">Order-flow estimates below are calculated from recent public Binance trade prints and a current depth snapshot. They are not full exchange-native footprint history, consolidated market depth, or institutional order-flow truth. Refresh to update; no background stream is running.</div>
-<div class="row between"><div class="row"><span class="pill">BINANCE · BTCUSDT</span><span class="tiny" id="ofTimestamp">Not loaded</span></div><button class="btn primary" id="ofRefresh" onclick="refreshOrderFlow()">Load order flow</button></div>
-<div class="grid g4" style="margin-top:14px">
- <div class="card"><div class="tiny">TAKER BUY VOLUME</div><div class="metric positive" id="ofBuy">—</div></div>
- <div class="card"><div class="tiny">TAKER SELL VOLUME</div><div class="metric negative" id="ofSell">—</div></div>
- <div class="card"><div class="tiny">TRADE DELTA</div><div class="metric" id="ofDelta">—</div></div>
- <div class="card"><div class="tiny">TOP-20 BOOK IMBALANCE</div><div class="metric" id="ofBook">—</div></div>
-</div>
-<div class="grid g2" style="margin-top:14px">
- <div class="card"><div class="row between"><h2>Trade-flow pressure</h2><span class="pill">Recent 1,000 aggregate prints</span></div><div class="tiny">Buyer-initiated vs seller-initiated volume inferred from Binance maker-side flag.</div><div class="progress" style="height:13px;margin:16px 0 8px;background:#6a3544"><span id="ofBuyBar" style="width:50%;background:linear-gradient(90deg,#4ce0b0,#8af0cf)"></span></div><div class="row between"><span class="positive" id="ofBuyPct">Buy 50%</span><span class="negative" id="ofSellPct">Sell 50%</span></div><div id="ofRead" class="result">Load order flow to calculate trade delta and book skew.</div></div>
- <div class="card"><h2>Order-book depth</h2><div class="tiny">Top 20 bid vs ask notional, snapshot only. Visible liquidity can be cancelled or spoofed.</div><div style="margin-top:14px"><div class="row between"><span class="positive">BID NOTIONAL</span><b id="ofBidNotional">—</b></div><div class="progress" style="margin:7px 0 14px"><span id="ofBidBar" style="width:50%;background:linear-gradient(90deg,#278f77,#4ce0b0)"></span></div><div class="row between"><span class="negative">ASK NOTIONAL</span><b id="ofAskNotional">—</b></div><div class="progress" style="margin:7px 0"><span id="ofAskBar" style="width:50%;background:linear-gradient(90deg,#b34d65,#ff7188)"></span></div></div><div class="tiny" id="ofSpread" style="margin-top:12px">Spread: —</div></div>
-</div>
-<div class="card" style="margin-top:14px"><div class="row between"><h2>Price-level footprint approximation</h2><span class="pill">Aggregated trade prints · not true bid/ask historical footprint</span></div><div style="overflow:auto"><table><thead><tr><th>Price level</th><th>Buy volume</th><th>Sell volume</th><th>Delta</th><th>Pressure</th></tr></thead><tbody id="ofLadder"><tr><td colspan="5">No data loaded.</td></tr></tbody></table></div></div>
-<div class="grid g2" style="margin-top:14px">
- <div class="card"><h2>Order-flow playbooks</h2><ul class="muted"><li><b>Absorption:</b> aggressive volume hits a level but price fails to progress; requires trade prints plus price response.</li><li><b>Delta divergence:</b> price makes a new extreme while cumulative delta fails to confirm.</li><li><b>Liquidity sweep & reclaim:</b> price runs a prior high/low, then closes back through the level.</li><li><b>Stacked imbalance:</b> consecutive price levels show strong one-sided traded-volume imbalance; needs genuine footprint data.</li><li><b>POC / value-area rotation:</b> acceptance or rejection around volume-profile value, calculated from suitable trade history.</li><li><b>Book pressure:</b> depth skew is contextual only; displayed orders can disappear.</li></ul></div>
- <div class="card"><h2>Execution discipline</h2><ul class="muted"><li>Wait for a closed 15M trigger with 4H trend and 1H momentum alignment.</li><li>Use order flow as confirmation, never as a standalone entry signal.</li><li>Require structural invalidation and costs before calculating R-multiples.</li><li>Do not treat spot BTC order flow as BTC CFD or futures order flow.</li><li>For FX and XAUUSD, broker-specific tick data is needed; no fabricated footprint will be shown.</li></ul><div class="notice">Order-flow module is informational only. It does not generate or execute orders.</div></div>
-</div>
-<div class="card" style="margin-top:14px"><h2>Strategy library · candidates for testing</h2><div class="grid g2"><div><b>Market structure</b><p class="tiny">BOS / CHOCH · liquidity sweep · fair-value gap · order block retest · premium/discount range.</p></div><div><b>Trend & momentum</b><p class="tiny">4H EMA regime · 1H RSI/MACD confirmation · 15M pullback continuation · VWAP reclaim/rejection.</p></div><div><b>Session & volatility</b><p class="tiny">Opening-range breakout/retest · London/New York session range · ATR expansion/contraction · volatility squeeze.</p></div><div><b>Order flow</b><p class="tiny">CVD divergence · absorption · stacked imbalance · POC/value-area rotation · depth skew with price confirmation.</p></div></div><p class="tiny">These are strategy definitions, not claims of profitability. Each needs chronological out-of-sample tests, realistic fees/slippage and forward validation.</p></div>
-</section>
-
-<section id="markets" class="view">
-<h1>Market monitor</h1><p class="sub">TradingView chart embed. Select the exact market feed you want to inspect.</p>
-<div class="card"><div class="row between"><div class="row"><div class="field"><label>SYMBOL</label><input id="symbol" value="BINANCE:BTCUSDT" style="width:220px"></div><div class="field"><label>TIMEFRAME</label><select id="interval"><option value="5">5 minutes</option><option value="15" selected>15 minutes</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="D">1 day</option><option value="W">1 week</option></select></div></div><button class="btn primary" onclick="loadChart()">Load chart</button></div><div class="chart" id="chart" style="margin-top:14px"></div><div class="tiny" style="margin-top:8px">Chart data is supplied by TradingView and its selected exchange/provider. It may differ from a broker CFD quote, spread and candle construction.</div></div>
-<div class="card" id="alvi-indicator-kit" style="margin-top:14px;border-color:#47735e">
-<h2>ABDULLAH ALVI · Indicator Confluence Kit</h2>
-<p class="sub">iPhone-friendly chart preset for manual analysis. Open GoCharting separately and apply these settings to the same symbol and timeframe.</p>
-<div class="row between" style="margin-bottom:12px">
- <div><div class="tiny">CHART PRESET</div><b>EMA 9 / EMA 21 · RSI 14 · ADX 14 + DI · Bollinger 20,2 · VWAP · Volume</b></div>
- <a class="btn primary" href="https://gocharting.com/" target="_blank" rel="noopener">OPEN GOCHARTING ↗</a>
-</div>
-<div style="overflow:auto"><table><thead><tr><th>Indicator</th><th>Settings</th><th>What to check</th></tr></thead><tbody>
-<tr><td>EMA</td><td>9 and 21</td><td>9 above 21 = bullish alignment; below = bearish</td></tr>
-<tr><td>RSI</td><td>Length 14; levels 30 / 50 / 70</td><td>Above 50 bullish momentum; below 50 bearish</td></tr>
-<tr><td>ADX + DI</td><td>Length 14; threshold 20</td><td>ADX above 20 with +DI leading or −DI leading</td></tr>
-<tr><td>Bollinger Bands</td><td>Length 20; deviation 2</td><td>Volatility and price location; avoid treating a band touch as a signal</td></tr>
-<tr><td>VWAP</td><td>Session VWAP</td><td>Price above / below session VWAP</td></tr>
-<tr><td>Volume</td><td>Default; compare with 20-bar average</td><td>Look for participation, not just a candle colour</td></tr>
-</tbody></table></div>
-<div class="grid g2" style="margin-top:12px">
- <div class="card"><h3>LONG BIAS CHECK</h3><p class="tiny">EMA 9 above EMA 21 · RSI above 50 · +DI above −DI · ADX above 20 · price above VWAP · completed candle confirms.</p></div>
- <div class="card"><h3>SHORT BIAS CHECK</h3><p class="tiny">EMA 9 below EMA 21 · RSI below 50 · −DI above +DI · ADX above 20 · price below VWAP · completed candle confirms.</p></div>
-</div>
-<div class="notice">If the checks conflict, mark WAIT. These are analysis conditions, not a validated expiry strategy or guaranteed prediction. Binary options are prohibited for UK retail consumers by the FCA. No orders are placed by this kit.</div>
-</div>
-<div class="grid g2" style="margin-top:14px"><div class="card"><h2>Cross-market watchlist</h2><table><tr><th>Market</th><th>Example feed</th><th>Use</th></tr><tr><td>Bitcoin</td><td>BINANCE:BTCUSDT</td><td>Crypto spot proxy</td></tr><tr><td>Gold</td><td>OANDA:XAUUSD</td><td>Provider CFD feed</td></tr><tr><td>EUR/USD</td><td>OANDA:EURUSD</td><td>FX spot/CFD feed</td></tr><tr><td>GBP/JPY</td><td>OANDA:GBPJPY</td><td>FX spot/CFD feed</td></tr><tr><td>US 100</td><td>NASDAQ:NDX</td><td>Index reference</td></tr></table></div><div class="card"><h2>Manual confluence checklist</h2><div id="checks"></div><div class="tiny">Checklist is a review aid, not a signal generator. Save your reasoning in the journal.</div></div></div>
-</section>
-<section id="lab" class="view">
-<h1>Strategy Lab</h1><p class="sub">Import historical OHLC candles and test a transparent baseline. Results include an untouched chronological test segment and estimated costs.</p>
-<div class="card"><h2>CSV backtest · SMA crossover baseline</h2><p class="tiny">Required columns: time, open, high, low, close. One row per candle, oldest first. Signals execute on the next candle open to reduce look-ahead bias.</p>
-<div class="row"><div class="field"><label>UPLOAD OHLC CSV</label><input id="csvFile" type="file" accept=".csv,text/csv"></div><div class="field"><label>FAST SMA</label><input id="fast" type="number" value="20" min="2"></div><div class="field"><label>SLOW SMA</label><input id="slow" type="number" value="50" min="3"></div></div>
-<div class="row"><div class="field"><label>FEE PER SIDE (%)</label><input id="fee" type="number" value="0.05" min="0" step=".01"></div><div class="field"><label>SLIPPAGE PER SIDE (%)</label><input id="slip" type="number" value="0.03" min="0" step=".01"></div><div class="field"><label>TRAIN / TEST SPLIT</label><select id="split"><option value=".7">70% / 30%</option><option value=".6">60% / 40%</option><option value=".8">80% / 20%</option></select></div></div>
-<div class="actions" style="margin-top:12px"><button class="btn primary" onclick="runBacktest()">Run backtest</button><button class="btn" onclick="downloadSample()">Download sample CSV</button><button class="btn" onclick="document.getElementById('csvFile').value=''">Clear selection</button></div>
-<div id="btResult" class="result">No test run yet. Upload real historical candles to calculate results. No performance figures are pre-filled.</div>
-</div>
-<div class="grid g2" style="margin-top:14px"><div class="card"><h2>What this test does</h2><ul class="muted"><li>Chronological train/test split.</li><li>Long-only SMA cross baseline.</li><li>Next-open execution assumption.</li><li>Fee and slippage deductions on entry and exit.</li><li>Trade count, win rate, expectancy, profit factor and max drawdown.</li></ul></div><div class="card"><h2>What it does not prove</h2><ul class="muted"><li>Not a prediction of future returns.</li><li>No guarantee that the CSV is clean or survivorship-free.</li><li>No broker spread, financing or market impact unless represented in your costs.</li><li>One split is not a substitute for walk-forward and regime testing.</li></ul></div></div>
-</section>
-<section id="risk" class="view">
-<h1>Risk desk</h1><p class="sub">Calculate a theoretical position size before considering any trade. This tool does not send orders.</p>
-<div class="grid g2"><div class="card"><h2>Position size calculator</h2><div class="row"><div class="field"><label>ACCOUNT EQUITY</label><input id="equity" type="number" value="100" min="0"></div><div class="field"><label>RISK (%)</label><input id="riskPct" type="number" value="0.5" min="0" max="100" step=".1"></div></div><div class="row"><div class="field"><label>ENTRY PRICE</label><input id="entry" type="number" value="100" step="any"></div><div class="field"><label>STOP PRICE</label><input id="stop" type="number" value="99" step="any"></div></div><div class="row"><div class="field"><label>VALUE PER 1.0 PRICE MOVE PER UNIT ($)</label><input id="unitValue" type="number" value="1" min="0" step="any"></div></div><button class="btn primary" onclick="calcRisk()">Calculate size</button><div id="riskResult" class="result">Enter instrument-specific contract value. For CFDs, forex and futures, this varies by broker and symbol.</div></div>
-<div class="card"><h2>Risk rules</h2><ul class="muted"><li>Never size from a generic pip/point assumption.</li><li>Include spread, commission, swap/funding and slippage.</li><li>Do not increase risk to recover a loss.</li><li>Avoid risking borrowed or essential living money.</li><li>If minimum lot exceeds the risk budget, skip the trade.</li></ul><div class="notice">The calculated size is only valid if your unit-value input matches the exact instrument contract specification and account currency.</div></div></div>
-</section>
-<section id="journal" class="view">
-<h1>Trade journal</h1><p class="sub">Record the thesis, invalidation and outcome. Entries stay in this browser unless exported.</p>
-<div class="card"><h2>New research / paper-trade record</h2><div class="row"><div class="field"><label>SYMBOL</label><input id="jSymbol" placeholder="e.g. EURUSD"></div><div class="field"><label>BIAS</label><select id="jBias"><option>Long</option><option>Short</option><option>Wait</option></select></div><div class="field"><label>TIMEFRAME</label><select id="jTf"><option>5m</option><option>15m</option><option>1h</option><option>4h</option><option>1D</option></select></div><div class="field"><label>ENTRY</label><input id="jEntry" type="number" step="any"></div><div class="field"><label>INVALIDATION / STOP</label><input id="jStop" type="number" step="any"></div></div><label>THESIS / CATALYST / DATA SOURCE</label><textarea id="jThesis" placeholder="Why does this setup exist? What would invalidate it? Which data sources support it?"></textarea><div class="actions" style="margin-top:10px"><button class="btn primary" onclick="addJournal()">Save record</button><button class="btn" onclick="exportJournal()">Export journal CSV</button><button class="btn" onclick="clearJournal()">Clear all</button></div></div>
-<div class="card" style="margin-top:14px"><div class="row between"><h2>Saved records</h2><span class="pill" id="jCount">0 records</span></div><div id="journalTable" class="empty">No records yet.</div></div>
-</section>
-<section id="sources" class="view">
-<h1>Research sourcebook</h1><p class="sub">Use multiple independent sources and label the actual feed. No single site is an oracle.</p>
+<div class="section"><h2>MARKET SNAPSHOT</h2><span id="sourceLabel">Awaiting verified feed</span></div>
 <div class="grid g2">
-<div class="card"><h2>Charts & market structure</h2><div class="linklist"><a target="_blank" href="https://www.tradingview.com/chart/">TradingView charts & Pine Script ↗</a><a target="_blank" href="https://www.tradingview.com/screener/">TradingView screeners ↗</a><a target="_blank" href="https://www.cmegroup.com/markets.html">CME market data & futures ↗</a><a target="_blank" href="https://www.coinglass.com/">CoinGlass derivatives / liquidation context ↗</a><a target="_blank" href="https://www.coingecko.com/">CoinGecko crypto market reference ↗</a></div></div>
-<div class="card"><h2>Macro, news & calendar</h2><div class="linklist"><a target="_blank" href="https://www.forexfactory.com/calendar">Forex Factory calendar ↗</a><a target="_blank" href="https://www.investing.com/economic-calendar/">Investing.com economic calendar ↗</a><a target="_blank" href="https://tradingeconomics.com/calendar">Trading Economics calendar ↗</a><a target="_blank" href="https://www.federalreserve.gov/newsevents.htm">Federal Reserve releases ↗</a><a target="_blank" href="https://www.bankofengland.co.uk/news">Bank of England news ↗</a><a target="_blank" href="https://www.reuters.com/markets/">Reuters markets ↗</a></div></div>
-<div class="card"><h2>Research & validation</h2><div class="linklist"><a target="_blank" href="https://www.quantconnect.com/docs/v2/">QuantConnect documentation ↗</a><a target="_blank" href="https://vectorbt.dev/">VectorBT documentation ↗</a><a target="_blank" href="https://www.backtrader.com/">Backtrader framework ↗</a><a target="_blank" href="https://www.quantstart.com/">QuantStart research ↗</a></div></div>
-<div class="card"><h2>Data quality protocol</h2><ul class="muted"><li>Record provider, symbol, timeframe and timestamp.</li><li>Check candle timezone and whether the bar is closed.</li><li>Do not mix spot, futures and CFD symbols as if identical.</li><li>Compare prices across providers, but investigate differences before treating them as errors.</li><li>Store raw input files so every backtest can be reproduced.</li></ul></div></div>
-</section>
-</main><footer>ABDULLAH ALVI TRADES · Independent research workspace · Not financial advice · Exness read-only · No trade execution</footer>
+<div class="card"><div class="label">Reference price</div><div class="value" id="price">—</div><div class="hint" id="priceTime">No current quote loaded</div></div>
+<div class="card"><div class="label">System decision</div><div class="signal"><div class="decision wait" id="decision">WAIT</div><div class="status" id="alignment">NOT SCANNED</div></div><div class="hint" id="candidate">A scan is required before a setup can be assessed.</div></div>
+</div>
+<div class="section"><h2>PRICE ACTION · 5 MIN</h2><span id="candleCount">Public candles</span></div>
+<div class="card chartbox"><canvas id="priceChart" width="900" height="300"></canvas><div class="chart-meta"><span>Closed candles only</span><span id="chartStamp">No chart data</span></div></div>
+<div class="section"><h2>TIMEFRAME ALIGNMENT</h2><span>4H → 5M</span></div>
+<div class="card tablewrap"><table><thead><tr><th>Timeframe</th><th>Bias</th><th>RSI 14</th><th>Data</th></tr></thead><tbody id="frames"><tr><td colspan="4" class="muted">Run a scan to load timeframes.</td></tr></tbody></table></div>
+<div class="section"><h2>RESEARCH TRADE PLAN</h2><span>Indicative levels only</span></div>
+<div class="card"><div class="levels" id="levels"><div class="level"><b>Entry</b><span>Not confirmed</span></div><div class="level"><b>Stop loss</b><span>—</span></div><div class="level"><b>Target 1</b><span>—</span></div><div class="level"><b>Target 2</b><span>—</span></div></div><div class="notice" id="riskNote">Risk gate remains blocked until broker quote, contract size, costs and position sizing are independently verified. These public-reference levels are not an order instruction.</div></div>
+<div class="section"><h2>BACKTEST / WALK-FORWARD RESEARCH</h2><span>Not a live signal</span></div>
+<div class="card"><div class="signal"><div><div class="label">Research engine</div><div class="value" id="researchStatus">NOT RUN</div></div><div class="status" id="researchBadge">READY</div></div><p class="hint" id="researchSummary">Run research to compare strategy variants on chronological historical data. Results may be unavailable if public history fails quality checks.</p><div id="researchOutput" class="report" hidden></div></div>
+<div class="section"><h2>DATA QUALITY & SAFETY</h2><span>Fail-closed</span></div>
+<div class="card"><div id="qualityDetails" class="hint">No scan completed yet.</div><div class="notice">BTCUSDT note: this backend uses aligned BTC spot feeds as a BTCUSD reference proxy. It is not a direct Binance/Exness BTCUSDT quote. No Exness account is accessed, and trade execution stays disabled.</div></div>
+<footer>ABDULLAH ALVI TRADES · PUBLIC REFERENCE DATA · EXECUTION DISABLED</footer>
+</main>
 <script>
-const tabs=[...document.querySelectorAll('nav button')];tabs.forEach(b=>b.addEventListener('click',()=>{tabs.forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));document.getElementById(b.dataset.tab).classList.add('active')}));
-const dockItems=[...document.querySelectorAll('.dock-item')];dockItems.forEach(d=>d.addEventListener('click',()=>{const target=document.querySelector('nav [data-tab="'+d.dataset.dock+'"]');if(target)target.click();dockItems.forEach(x=>x.classList.toggle('active',x===d));window.scrollTo({top:0,behavior:'smooth'});}));tabs.forEach(t=>t.addEventListener('click',()=>{dockItems.forEach(x=>x.classList.toggle('active',x.dataset.dock===t.dataset.tab));}));
-
-const OF_BASES=['https://api.binance.com','https://data-api.binance.vision'];
-async function ofFetch(path){let last;for(const base of OF_BASES){try{const r=await fetch(base+path,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}catch(e){last=e}}throw last||Error('Public market data unavailable')}
-function ofFmt(n){if(!Number.isFinite(n))return '—';return n>=1000?n.toLocaleString(undefined,{maximumFractionDigits:2}):n.toFixed(4)}
-async function refreshOrderFlow(){const b=document.getElementById('ofRefresh');b.disabled=true;b.textContent='Loading…';document.getElementById('ofRead').textContent='Fetching recent aggregate trades and order-book depth…';try{
- const [trades,book]=await Promise.all([ofFetch('/api/v3/aggTrades?symbol=BTCUSDT&limit=1000'),ofFetch('/api/v3/depth?symbol=BTCUSDT&limit=100')]);
- let buy=0,sell=0,levels={};for(const t of trades){const q=+t.q,p=+t.p;const buyerMaker=!!t.m;if(buyerMaker)sell+=q;else buy+=q;const key=(Math.round(p/10)*10).toFixed(0);if(!levels[key])levels[key]={buy:0,sell:0};if(buyerMaker)levels[key].sell+=q;else levels[key].buy+=q}
- const delta=buy-sell,total=buy+sell,bids=book.bids.slice(0,20).reduce((a,x)=>a+(+x[0])*(+x[1]),0),asks=book.asks.slice(0,20).reduce((a,x)=>a+(+x[0])*(+x[1]),0),imb=(bids-asks)/(bids+asks||1),bestBid=+book.bids[0][0],bestAsk=+book.asks[0][0];
- document.getElementById('ofBuy').textContent=ofFmt(buy)+' BTC';document.getElementById('ofSell').textContent=ofFmt(sell)+' BTC';document.getElementById('ofDelta').textContent=(delta>=0?'+':'')+ofFmt(delta)+' BTC';document.getElementById('ofDelta').className='metric '+(delta>=0?'positive':'negative');document.getElementById('ofBook').textContent=(imb>=0?'+':'')+(imb*100).toFixed(1)+'%';document.getElementById('ofBook').className='metric '+(imb>=0?'positive':'negative');
- const bp=total?buy/total*100:50;document.getElementById('ofBuyBar').style.width=bp+'%';document.getElementById('ofBuyPct').textContent='Buy '+bp.toFixed(1)+'%';document.getElementById('ofSellPct').textContent='Sell '+(100-bp).toFixed(1)+'%';document.getElementById('ofBidNotional').textContent='$'+ofFmt(bids);document.getElementById('ofAskNotional').textContent='$'+ofFmt(asks);document.getElementById('ofBidBar').style.width=(bids/(bids+asks||1)*100)+'%';document.getElementById('ofAskBar').style.width=(asks/(bids+asks||1)*100)+'%';document.getElementById('ofSpread').textContent='Best bid '+ofFmt(bestBid)+' · best ask '+ofFmt(bestAsk)+' · spread '+ofFmt(bestAsk-bestBid)+' USDT';
- let side=delta>0?'net aggressive buying':delta<0?'net aggressive selling':'balanced taker flow';let bookSide=imb>.08?'bid-heavy displayed depth':imb<-.08?'ask-heavy displayed depth':'balanced displayed depth';document.getElementById('ofRead').textContent='Recent prints show '+side+'; current top-20 book is '+bookSide+'. Treat this as context, not a directional signal. Trade window: latest '+trades.length+' aggregate prints.';
- const rows=Object.entries(levels).sort((a,b)=>+b[0]-+a[0]).slice(0,14).map(([p,v])=>{let d=v.buy-v.sell,tot=v.buy+v.sell;return '<tr><td><b>'+p+'</b></td><td class="positive">'+ofFmt(v.buy)+'</td><td class="negative">'+ofFmt(v.sell)+'</td><td class="'+(d>=0?'positive':'negative')+'">'+(d>=0?'+':'')+ofFmt(d)+'</td><td>'+(tot?(Math.abs(d)/tot*100).toFixed(1)+'% '+(d>=0?'buy':'sell'):'—')+'</td></tr>'}).join('');document.getElementById('ofLadder').innerHTML=rows||'<tr><td colspan="5">No trade prints returned.</td></tr>';
- document.getElementById('ofTimestamp').textContent='Fetched '+new Date().toLocaleTimeString()+' · Binance public API';
- }catch(e){document.getElementById('ofRead').textContent='DATA UNAVAILABLE: '+String(e)+' · No order-flow values have been invented.';document.getElementById('ofTimestamp').textContent='Feed unavailable';}finally{b.disabled=false;b.textContent='Refresh order flow'}}
-
-function openMarket(s){document.querySelector('[data-tab="markets"]').click();document.getElementById('symbol').value=s;loadChart()}
-function loadChart(){let s=document.getElementById('symbol').value.trim(),i=document.getElementById('interval').value;if(!s)return;let url='https://www.tradingview.com/widgetembed/?frameElementId=edgelab_chart&symbol='+encodeURIComponent(s)+'&interval='+encodeURIComponent(i)+'&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=0b1421&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&hideideas=1&studies=%5B%5D';document.getElementById('chart').innerHTML='<iframe title="TradingView chart" src="'+url+'" allowfullscreen></iframe>'}
-loadChart();
-const checklist=['4H directional context agrees with thesis','1H momentum confirms (not just one candle)','15M setup trigger is closed and confirmed','Spread / volatility / session conditions acceptable','No high-impact event inside planned holding window','Entry, stop and invalidation are objectively defined','Reward-to-risk remains acceptable after costs'];document.getElementById('checks').innerHTML=checklist.map((x,i)=>'<label style="display:flex;gap:9px;align-items:center;color:#d6e0ed"><input type="checkbox" style="height:auto" onchange="checkScore()"> '+x+'</label>').join('')+'<div class="row between" style="margin-top:12px"><span class="tiny">Checklist completion</span><b id="score">0 / 7</b></div><div class="progress"><span id="bar" style="width:0%"></span></div>';function checkScore(){let n=document.querySelectorAll('#checks input:checked').length;document.getElementById('score').textContent=n+' / 7';document.getElementById('bar').style.width=(n/7*100)+'%'}
-function calcRisk(){let e=+equity.value,r=+riskPct.value/100,en=+entry.value,st=+stop.value,v=+unitValue.value;let dist=Math.abs(en-st),budget=e*r,lossPerUnit=dist*v;if(!(e>0&&r>0&&dist>0&&v>0)){riskResult.textContent='Enter positive equity, risk, stop distance and contract value.';return}let q=budget/lossPerUnit;riskResult.textContent='Risk budget: $'+budget.toFixed(2)+'\\nStop distance: '+dist+'\\nEstimated loss per unit: $'+lossPerUnit.toFixed(4)+'\\nTheoretical position size: '+q.toFixed(6)+' units\\nEstimated loss at stop: $'+(q*lossPerUnit).toFixed(2)+'\\n\\nCheck exact broker contract size, lot step, minimum lot, currency conversion and costs before using this figure.'}
-let csvRows=[];function parseCSV(t){let lines=t.trim().split(/\r?\n/).filter(Boolean),h=lines.shift().split(',').map(x=>x.trim().toLowerCase());let idx=k=>h.indexOf(k);if(['open','high','low','close'].some(k=>idx(k)<0))throw Error('CSV needs open, high, low and close columns.');return lines.map(l=>{let a=l.split(',');return {time:a[idx('time')]||'',open:+a[idx('open')],high:+a[idx('high')],low:+a[idx('low')],close:+a[idx('close')]}}).filter(x=>[x.open,x.high,x.low,x.close].every(Number.isFinite))}
-document.getElementById('csvFile').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;try{csvRows=parseCSV(await f.text());btResult.textContent='Loaded '+csvRows.length+' valid candles from '+f.name+'. Click Run backtest.'}catch(err){csvRows=[];btResult.textContent=err.message}});
-function sma(a,n,i){if(i<n-1)return null;let s=0;for(let k=i-n+1;k<=i;k++)s+=a[k];return s/n}
-function testSegment(rows,start,end,fastN,slowN,cost){let closes=rows.map(x=>x.close),pos=false,entryP=0,trades=[],equity=1,peak=1,maxDD=0,curve=[];for(let i=Math.max(start,slowN);i<end-1;i++){let f0=sma(closes,fastN,i-1),s0=sma(closes,slowN,i-1),f1=sma(closes,fastN,i),s1=sma(closes,slowN,i);if([f0,s0,f1,s1].some(x=>x===null))continue;let buy=!pos&&f0<=s0&&f1>s1,sell=pos&&f0>=s0&&f1<s1;if(buy){entryP=rows[i+1].open*(1+cost);pos=true}else if(sell){let exitP=rows[i+1].open*(1-cost),ret=exitP/entryP-1;equity*=1+ret;trades.push(ret);pos=false}peak=Math.max(peak,equity);maxDD=Math.max(maxDD,(peak-equity)/peak);curve.push(equity)}if(pos){let exitP=rows[end-1].close*(1-cost),ret=exitP/entryP-1;equity*=1+ret;trades.push(ret)}let wins=trades.filter(x=>x>0),loss=trades.filter(x=>x<0),grossWin=wins.reduce((a,b)=>a+b,0),grossLoss=-loss.reduce((a,b)=>a+b,0);return {trades:trades.length,win:wins.length/(trades.length||1)*100,ret:(equity-1)*100,dd:maxDD*100,pf:grossLoss?grossWin/grossLoss:(grossWin?Infinity:0),exp:trades.length?trades.reduce((a,b)=>a+b,0)/trades.length*100:0}}
-function runBacktest(){try{if(csvRows.length<150)throw Error('Load at least 150 valid candles for a minimally useful test.');let f=+fast.value,s=+slow.value,c=(+fee.value+ +slip.value)/100,sp=+split.value;if(f<2||s<=f)throw Error('Slow SMA must be greater than fast SMA.');let cut=Math.floor(csvRows.length*sp),tr=testSegment(csvRows,0,cut,f,s,c),oos=testSegment(csvRows,cut,csvRows.length,f,s,c);let fmt=x=>Number.isFinite(x)?x.toFixed(2):'∞';btResult.textContent='DATA: '+csvRows.length+' candles · train '+cut+' · untouched test '+(csvRows.length-cut)+'\\nASSUMPTIONS: long-only SMA '+f+'/'+s+' · next-open fills · total estimated cost '+(c*100).toFixed(3)+'% per side\\n\\nTRAINING SEGMENT\\nTrades: '+tr.trades+' · Win rate: '+fmt(tr.win)+'% · Net return: '+fmt(tr.ret)+'% · Profit factor: '+fmt(tr.pf)+' · Expectancy/trade: '+fmt(tr.exp)+'% · Max drawdown: '+fmt(tr.dd)+'%\\n\\nOUT-OF-SAMPLE SEGMENT\\nTrades: '+oos.trades+' · Win rate: '+fmt(oos.win)+'% · Net return: '+fmt(oos.ret)+'% · Profit factor: '+fmt(oos.pf)+' · Expectancy/trade: '+fmt(oos.exp)+'% · Max drawdown: '+fmt(oos.dd)+'%\\n\\nINTERPRETATION: This is a simple baseline, not a validated trading edge. Inspect trade count, data quality, parameter sensitivity, multiple market regimes and higher-cost scenarios. OOS results can be noisy when there are few trades.'}catch(e){btResult.textContent=e.message}}
-function downloadSample(){let s='time,open,high,low,close,volume\\n';let p=100;for(let i=0;i<300;i++){let o=p;p*=1+(Math.sin(i/13)*.002)+(Math.cos(i/5)*.001);let c=p;s+=(new Date(Date.UTC(2025,0,1+i)).toISOString())+','+o+','+Math.max(o,c)*1.003+','+Math.min(o,c)*.997+','+c+',1000\\n'}let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download='sample_ohlc_demo.csv';a.click();URL.revokeObjectURL(a.href)}
-function getJ(){try{return JSON.parse(localStorage.getItem('abdullah_alvi_trades_journal')||'[]')}catch{return []}}function saveJ(x){localStorage.setItem('abdullah_alvi_trades_journal',JSON.stringify(x));renderJ()}function addJournal(){let x=getJ();x.unshift({date:new Date().toISOString(),symbol:jSymbol.value,bias:jBias.value,tf:jTf.value,entry:jEntry.value,stop:jStop.value,thesis:jThesis.value});saveJ(x);[jSymbol,jEntry,jStop,jThesis].forEach(z=>z.value='')}function renderJ(){let x=getJ();journalCount.textContent=x.length;jCount.textContent=x.length+' records';if(!x.length){journalTable.className='empty';journalTable.textContent='No records yet.';return}journalTable.className='';journalTable.innerHTML='<table><tr><th>Date</th><th>Symbol</th><th>Bias</th><th>TF</th><th>Entry / Stop</th><th>Thesis</th><th></th></tr>'+x.map((r,i)=>'<tr><td>'+new Date(r.date).toLocaleDateString()+'</td><td>'+esc(r.symbol)+'</td><td>'+esc(r.bias)+'</td><td>'+esc(r.tf)+'</td><td>'+esc(r.entry)+' / '+esc(r.stop)+'</td><td>'+esc(r.thesis).slice(0,90)+'</td><td><button class="btn danger" onclick="delJ('+i+')">Delete</button></td></tr>').join('')+'</table>'}function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function delJ(i){let x=getJ();x.splice(i,1);saveJ(x)}function clearJournal(){if(confirm('Delete all locally saved journal records?'))saveJ([])}function exportJournal(){let x=getJ();if(!x.length){alert('No records to export.');return}let keys=Object.keys(x[0]),csv=[keys.join(','),...x.map(r=>keys.map(k=>'"'+String(r[k]||'').replace(/"/g,'""')+'"').join(','))].join('\\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='abdullah-alvi-trades-journal.csv';a.click();URL.revokeObjectURL(a.href)}renderJ();
-
-// Live crypto scanner: completed candles only; independent trend, momentum, participation and risk evidence.
-const liveSymbols = ["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT"];
-const fmtSignal = x => x == null ? "—" : Number(x).toLocaleString(undefined,{maximumFractionDigits:6});
-async function getBinanceBars(symbol, interval, limit=300) {
-  const paths=["https://api.binance.com/api/v3/klines","https://data-api.binance.vision/api/v3/klines"];
-  let lastError="No Binance endpoint available";
-  for(const base of paths){try{const res=await fetch(base+"?symbol="+symbol+"&interval="+interval+"&limit="+limit,{cache:"no-store"});if(!res.ok)throw new Error("HTTP "+res.status);const rows=await res.json(),now=Date.now();return rows.filter(x=>Number(x[6])<now).map(x=>({t:+x[0],closeTime:+x[6],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]})).filter(x=>[x.o,x.h,x.l,x.c,x.v].every(Number.isFinite));}catch(e){lastError=String(e)}}throw new Error(lastError);
-}
-function liveEMA(a,n){if(a.length<n)return null;const k=2/(n+1);let v=a.slice(0,n).reduce((x,y)=>x+y,0)/n;for(let i=n;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
-function liveRSI(a,n=14){if(a.length<n+1)return null;let g=0,l=0;for(let i=1;i<=n;i++){const d=a[i]-a[i-1];g+=Math.max(0,d);l+=Math.max(0,-d)}g/=n;l/=n;for(let i=n+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(n-1)+Math.max(0,d))/n;l=(l*(n-1)+Math.max(0,-d))/n}return l===0?100:100-100/(1+g/l)}
-function liveATR(b,n=14){if(b.length<n+1)return null;let trs=[];for(let i=1;i<b.length;i++)trs.push(Math.max(b[i].h-b[i].l,Math.abs(b[i].h-b[i-1].c),Math.abs(b[i].l-b[i-1].c)));return trs.slice(-n).reduce((a,x)=>a+x,0)/n}
-function liveADX(b,n=14){if(b.length<n*2+2)return null;let trs=[],pdm=[],mdm=[];for(let i=1;i<b.length;i++){let up=b[i].h-b[i-1].h,down=b[i-1].l-b[i].l;trs.push(Math.max(b[i].h-b[i].l,Math.abs(b[i].h-b[i-1].c),Math.abs(b[i].l-b[i-1].c)));pdm.push(up>down&&up>0?up:0);mdm.push(down>up&&down>0?down:0)}let dx=[];for(let i=n-1;i<trs.length;i++){let tr=trs.slice(i-n+1,i+1).reduce((a,x)=>a+x,0);if(!tr)continue;let p=100*pdm.slice(i-n+1,i+1).reduce((a,x)=>a+x,0)/tr,m=100*mdm.slice(i-n+1,i+1).reduce((a,x)=>a+x,0)/tr;dx.push(100*Math.abs(p-m)/Math.max(p+m,1e-9))}return dx.length>=n?dx.slice(-n).reduce((a,x)=>a+x,0)/n:null}
-function liveMACD(a){const fast=[],slow=[];for(let i=0;i<a.length;i++){fast.push(liveEMA(a.slice(0,i+1),12));slow.push(liveEMA(a.slice(0,i+1),26))}let line=fast.map((x,i)=>x==null||slow[i]==null?null:x-slow[i]).filter(x=>x!=null);if(line.length<9)return null;let signal=liveEMA(line,9);return {line:line.at(-1),signal,hist:line.at(-1)-signal}}
-function sessionVWAP(b){let dayStart=new Date(b.at(-1).t).setUTCHours(0,0,0,0),rows=b.filter(x=>x.t>=dayStart);let pv=0,v=0;for(const x of rows){let typical=(x.h+x.l+x.c)/3;pv+=typical*x.v;v+=x.v}return v?pv/v:null}
-function avg(a){return a.reduce((x,y)=>x+y,0)/(a.length||1)}
-async function scanOneSymbol(symbol){
- const [h4,h1,m15]=await Promise.all([getBinanceBars(symbol,"4h",300),getBinanceBars(symbol,"1h",180),getBinanceBars(symbol,"15m",180)]);
- if(h4.length<220||h1.length<60||m15.length<60)throw new Error("Insufficient closed candles");
- const c4=h4.map(x=>x.c),c1=h1.map(x=>x.c),c15=m15.map(x=>x.c),v4=liveEMA(c4,50),v4slow=liveEMA(c4,200),adx=liveADX(h4),rsi=liveRSI(c1),macd=liveMACD(c1),e20h=liveEMA(c1,20),e20=liveEMA(c15,20),e50=liveEMA(c15,50),atr=liveATR(m15),vwap=sessionVWAP(m15),last=m15.at(-1),prev=m15.at(-2),volAvg=avg(m15.slice(-21,-1).map(x=>x.v)),relVol=volAvg?last.v/volAvg:0;
- if([v4,v4slow,adx,rsi,macd,e20h,e20,e50,atr,vwap].some(x=>x==null))throw new Error("Indicator calculation unavailable");
- const up=v4>v4slow&&v4>liveEMA(c4.slice(0,-1),50),dn=v4<v4slow&&v4<liveEMA(c4.slice(0,-1),50);
- const structureUp=last.c>Math.max(...m15.slice(-8,-1).map(x=>x.h))|| (last.c>e20&&prev.c<=e20);
- const structureDn=last.c<Math.min(...m15.slice(-8,-1).map(x=>x.l))|| (last.c<e20&&prev.c>=e20);
- const momUp=rsi>50&&macd.hist>0&&c1.at(-1)>e20h,momDn=rsi<50&&macd.hist<0&&c1.at(-1)<e20h;
- const partUp=last.c>vwap&&relVol>=0.9,partDn=last.c<vwap&&relVol>=0.9;
- const trendOk=adx>=18;
- const buyScore=[up&&trendOk,momUp,structureUp&&last.c>e50,partUp,atr/last.c<0.025].filter(Boolean).length;
- const sellScore=[dn&&trendOk,momDn,structureDn&&last.c<e50,partDn,atr/last.c<0.025].filter(Boolean).length;
- const buy=up&&momUp&&structureUp&&partUp&&trendOk&&buyScore>=4;
- const sell=dn&&momDn&&structureDn&&partDn&&trendOk&&sellScore>=4;
- const decision=buy?"BUY":sell?"SELL":"WAIT",direction=buy?1:sell?-1:0;
- const swingLow=Math.min(...m15.slice(-8).map(x=>x.l)),swingHigh=Math.max(...m15.slice(-8).map(x=>x.h));
- const entry=direction?last.c:null,rawStop=direction===1?swingLow-0.25*atr:direction===-1?swingHigh+0.25*atr:null;
- const stop=direction? (direction===1?Math.min(rawStop,entry-1.2*atr):Math.max(rawStop,entry+1.2*atr)):null;
- const risk=direction?Math.abs(entry-stop):null;
- const why=decision==="BUY"?"4H uptrend + 1H bullish momentum + 15M reclaim/structure + VWAP/volume aligned":decision==="SELL"?"4H downtrend + 1H bearish momentum + 15M breakdown/structure + VWAP/volume aligned":adx<18?"Weak trend strength / choppy regime":up&&!momUp?"4H bullish but 1H momentum not confirmed":dn&&!momDn?"4H bearish but 1H momentum not confirmed":!structureUp&&!structureDn?"No completed 15M trigger":"Independent evidence families are not aligned";
- return {symbol,decision,entry,stop,tp1:risk?entry+direction*risk:null,tp2:risk?entry+direction*2*risk:null,tp3:risk?entry+direction*3*risk:null,score:direction?5:Math.max(buyScore,sellScore),trend:up?"BULL":dn?"BEAR":"MIXED",adx:adx.toFixed(1),rsi:rsi.toFixed(1),macd:macd.hist>0?"+":"−",vwap:last.c>vwap?"ABOVE":"BELOW",relVol:relVol.toFixed(2),why,asOf:new Date(last.closeTime).toISOString(),source:"Binance spot",price:last.c};
-}
-async function runLiveSignalScan(){const btn=document.getElementById("liveScanButton");btn.disabled=true;btn.textContent="Scanning…";document.getElementById("signalRows").innerHTML='<tr><td colspan="10">Checking completed 4H, 1H and 15M candles…</td></tr>';try{const results=await Promise.all(liveSymbols.map(async s=>{try{return await scanOneSymbol(s)}catch(e){return {symbol:s,decision:"UNAVAILABLE",error:String(e)}}}));const buys=results.filter(x=>x.decision==="BUY").length,sells=results.filter(x=>x.decision==="SELL").length,waits=results.filter(x=>x.decision==="WAIT").length;document.getElementById("sigBuy").textContent=buys;document.getElementById("sigSell").textContent=sells;document.getElementById("sigWait").textContent=waits;document.getElementById("sigLast").textContent=new Date().toLocaleTimeString();document.getElementById("signalRows").innerHTML=results.map(x=>'<tr><td><b>'+x.symbol+'</b><div class="tiny">'+(x.source||"Binance")+'</div></td><td class="'+(x.decision==="BUY"?"positive":x.decision==="SELL"?"negative":x.decision==="WAIT"?"amber":"muted")+'"><b>'+x.decision+'</b></td><td>'+fmtSignal(x.entry??x.price)+'</td><td>'+fmtSignal(x.stop)+'</td><td>'+fmtSignal(x.tp1)+'</td><td>'+fmtSignal(x.tp2)+'</td><td>'+fmtSignal(x.tp3)+'</td><td>'+(x.score==null?"—":x.score+"/5")+'</td><td>'+(x.trend?x.trend+" · ADX "+x.adx+" · RSI "+x.rsi+" · MACD "+x.macd+" · VWAP "+x.vwap+" · RV "+x.relVol:x.error)+'</td><td>'+(x.asOf||"—")+'</td></tr>').join("");document.getElementById("signalStatus").textContent="Fresh closed-candle scan · BUY "+buys+" · SELL "+sells+" · WAIT "+waits+" · unavailable "+results.filter(x=>x.decision==="UNAVAILABLE").length+". Levels are indicative and exclude spread, fees and slippage. Evidence score is not probability.";localStorage.setItem("abdullah_alvi_trades_latest_signals",JSON.stringify({at:new Date().toISOString(),results}));}finally{btn.disabled=false;btn.textContent="Run live scan"}}
-let autoScanTimer=null;const autoToggle=document.getElementById("autoScanToggle");autoToggle.addEventListener("change",()=>{if(autoScanTimer){clearInterval(autoScanTimer);autoScanTimer=null}if(autoToggle.checked){runLiveSignalScan();autoScanTimer=setInterval(()=>{if(!document.hidden)runLiveSignalScan()},60000)}});document.addEventListener("visibilitychange",()=>{if(!document.hidden&&autoToggle.checked&&!autoScanTimer)runLiveSignalScan()});
-try{const saved=JSON.parse(localStorage.getItem("abdullah_alvi_trades_latest_signals")||"null");if(saved?.results?.length)document.getElementById("signalStatus").textContent="Last saved scan: "+new Date(saved.at).toLocaleString()+". Run a new scan for current data."}catch{}
-
-
-// AI cockpit controls. These launch existing analysis modules; no trade execution is exposed.
-(function initAICockpit(){
-  const go=id=>{const tab=document.querySelector('nav [data-tab="'+id+'"]');if(tab){tab.click();window.scrollTo({top:0,behavior:'smooth'});}};
-  const scan=document.getElementById('cockpitScan'),flow=document.getElementById('cockpitFlow'),charts=document.getElementById('cockpitCharts'),lab=document.getElementById('cockpitLab');
-  if(scan)scan.addEventListener('click',()=>{go('overview');setTimeout(()=>{const b=document.getElementById('botRunAll');if(b&&!b.disabled)b.click()},180)});
-  if(flow)flow.addEventListener('click',()=>{go('orderflow');setTimeout(()=>{const b=document.getElementById('ofRefresh');if(b&&!b.disabled)b.click()},180)});
-  if(charts)charts.addEventListener('click',()=>go('markets'));
-  if(lab)lab.addEventListener('click',()=>go('lab'));
-  const toggle=document.getElementById('motionToggle'),status=document.getElementById('motionStatus');
-  if(toggle){let enabled=true;const paint=()=>{document.documentElement.classList.toggle('motion-120',enabled);toggle.setAttribute('aria-pressed',String(enabled));toggle.innerHTML='120Hz motion <b>'+(enabled?'ON':'OFF')+'</b>';if(status)status.textContent=enabled?'FLUID MOTION · DEVICE-ADAPTIVE':'MOTION · STANDARD';};toggle.addEventListener('click',()=>{enabled=!enabled;paint()});paint();}
-})();
-
-// Unified bot backend integration: this is the primary scan for the merged PRO terminal.
-(()=>{
- const $=id=>document.getElementById(id);let botResults=[],botSelected='BTCUSD',botBusy=false;
- const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const fmt=n=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString(undefined,{maximumFractionDigits:6});
- const getLevels=r=>r?.technical_assessment?.reference_levels||null;
- function renderBotList(){const el=$('botMarketList');if(!botResults.length){el.innerHTML='<div class="empty">No results yet.</div>';return;}el.innerHTML=botResults.map(r=>{const c=r.technical_assessment?.candidate_direction||'WAIT',p=r.market_snapshot?.reference_price;return `<div class="card ${r.symbol===botSelected?'selected':''}" data-bot-symbol="${esc(r.symbol)}"><div class="row between"><b>${esc(r.symbol)}</b><span class="pill">${esc(c)}</span></div><div class="metric" style="font-size:19px;margin-top:8px">${fmt(p)}</div><div class="tiny">${esc(r.market_snapshot?.reference_timeframe||'—')} close · ${esc(r.data_quality?.status||'UNKNOWN')}</div></div>`}).join('');el.querySelectorAll('[data-bot-symbol]').forEach(x=>x.addEventListener('click',()=>{botSelected=x.dataset.botSymbol;renderBotList();renderBotDetail()}));}
- function renderBotDetail(){const r=botResults.find(x=>x.symbol===botSelected);$('botSymbolName').textContent=botSelected;if(!r){$('botDecision').textContent='WAIT';return;}const lv=getLevels(r)||{},snap=r.market_snapshot||{},frames=snap.timeframes||{};$('botDecision').textContent=r.decision||'WAIT';$('botDecision').className=(r.decision==='BUY'?'positive':r.decision==='SELL'?'negative':'amber');$('botLastPrice').textContent=fmt(snap.reference_price);$('botEntry').textContent=fmt(lv.entry_reference);$('botStop').textContent=fmt(lv.stop_loss_reference);$('botRiskGate').textContent=r.risk_check?.status||'BLOCKED';$('botReason').textContent=(r.status||'')+' · '+(r.reasons||[]).join(' · ');$('botFrames').innerHTML=['4h','1h','15m','5m'].map(k=>`<div class="card"><b>${k.toUpperCase()}</b><p class="tiny">${esc(frames[k]?.bias||'—')}<br>${fmt(frames[k]?.close)}<br>RSI ${fmt(frames[k]?.rsi14)} · ADX ${fmt(frames[k]?.adx14)}<br>DI+ ${fmt(frames[k]?.plus_di14)} / DI− ${fmt(frames[k]?.minus_di14)}</p></div>`).join('');const rows=[['Data quality',r.data_quality?.status],['MTF alignment',r.timeframe_alignment?.status],['ADX / DI confirmation',Object.values(frames).every(f=>f?.adx14!=null)?'CALCULATED':'UNAVAILABLE'],['TradingView',r.tradingview_crosscheck?.status],['News / macro',r.news_context?.status],['Risk gate',r.risk_check?.status],['Execution',r.trade_execution||'disabled']];$('botChecks').innerHTML=rows.map(([a,b])=>`<div class="bot-check"><span>${esc(a)}</span><b>${esc(b||'UNAVAILABLE')}</b></div>`).join('');}
- async function runBotAll(){if(botBusy)return;botBusy=true;const b=$('botRunAll');b.disabled=true;b.textContent='SCANNING…';$('botScanChip').textContent='SCANNING';$('botScanState').textContent='Requesting the existing bot backend…';$('botProgress').style.width='35%';try{const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),55000);let res,data;try{res=await fetch('/full-system-scan?symbols='+encodeURIComponent('BTCUSD,ETHUSD,EURUSD,GBPJPY,GBPUSD,USDJPY,XAUUSD'),{cache:'no-store',signal:ctl.signal});data=await res.json()}finally{clearTimeout(timer)}if(!res.ok&&!Array.isArray(data.results))throw Error(data.error||'Backend scan failed');botResults=Array.isArray(data.results)?data.results:[];if(!botResults.some(x=>x.symbol===botSelected))botSelected=botResults[0]?.symbol||'BTCUSD';const buys=botResults.filter(x=>x.technical_assessment?.candidate_direction==='BUY').length,sells=botResults.filter(x=>x.technical_assessment?.candidate_direction==='SELL').length,pass=botResults.filter(x=>x.data_quality?.status==='PASS').length;$('botMarketCount').textContent=data.markets_assessed??botResults.length;$('botBuyCount').textContent=buys;$('botSellCount').textContent=sells;$('botPassCount').textContent=pass;$('botScanChip').textContent=(data.status||'RESULTS')+' · '+botResults.length;$('botScanState').textContent='Completed · '+botResults.length+' markets · '+pass+' data pass · '+(botResults.length-pass)+' feed/quality issues · '+(data.as_of||'timestamp unavailable');$('botProgress').style.width='100%';renderBotList();renderBotDetail();}catch(e){$('botScanChip').textContent='SCAN FAILED';$('botScanState').textContent=(e.name==='AbortError'?'Timed out: ':'Unavailable: ')+String(e.message||e);$('botProgress').style.width='0%';}finally{b.disabled=false;b.textContent='RUN ALL INTELLIGENCE';botBusy=false;}}
- $('botRunAll')?.addEventListener('click',runBotAll);
-})();
-
-</script></body></html>
+const $=id=>document.getElementById(id);
+let busy=false,lastCandles=[];
+function fmt(v,d=2){if(v===null||v===undefined||v==="")return "—";const n=Number(v);return Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:d}):String(v)}
+function safe(v){return String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function val(obj,keys){for(const k of keys){const v=obj?.[k];if(v!==undefined&&v!==null)return v}return null}
+async function getJSON(path){const r=await fetch(path,{cache:"no-store",credentials:"same-origin"});const j=await r.json();if(!r.ok&&r.status!==503)throw new Error(j.error||j.status||"Request failed");return j}
+function drawChart(candles){const c=$("priceChart"),ctx=c.getContext("2d"),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.fillStyle="#08121e";ctx.fillRect(0,0,w,h);if(!candles?.length){ctx.fillStyle="#8297ab";ctx.font="18px system-ui";ctx.fillText("Waiting for verified candle data",24,145);return}const data=candles.slice(-70),lo=Math.min(...data.map(x=>Number(x.low??x.l))),hi=Math.max(...data.map(x=>Number(x.high??x.h))),span=hi-lo||1;for(let i=0;i<5;i++){const y=20+i*(h-45)/4;ctx.strokeStyle="#26394b";ctx.beginPath();ctx.moveTo(15,y);ctx.lineTo(w-8,y);ctx.stroke()}const step=(w-35)/data.length;data.forEach((x,i)=>{const o=Number(x.open??x.o),cl=Number(x.close??x.c),high=Number(x.high??x.h),low=Number(x.low??x.l);if(![o,cl,high,low].every(Number.isFinite))return;const y=v=>h-22-(v-lo)/span*(h-45),up=cl>=o;ctx.strokeStyle=up?"#65e5bd":"#ff7186";ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(18+i*step+step/2,y(high));ctx.lineTo(18+i*step+step/2,y(low));ctx.stroke();const top=Math.min(y(o),y(cl)),bh=Math.max(2,Math.abs(y(o)-y(cl)));ctx.fillRect(18+i*step+step*.18,top,Math.max(2,step*.64),bh)});ctx.fillStyle="#8ea4b8";ctx.font="11px system-ui";ctx.fillText(fmt(hi),20,15);ctx.fillText(fmt(lo),20,h-5)}
+function showLevels(levels){const box=$("levels");if(!levels){box.innerHTML='<div class="level"><b>Entry</b><span>Not confirmed</span></div><div class="level"><b>Stop loss</b><span>—</span></div><div class="level"><b>Target 1</b><span>—</span></div><div class="level"><b>Target 2</b><span>—</span></div>';return}const entries=Object.entries(levels);const aliases=[["Entry",/entry|trigger|price/i],["Stop loss",/stop|invalid/i],["Target 1",/target|take_profit|tp1/i],["Target 2",/tp2|target_2/i]];box.innerHTML=aliases.map(([name,re])=>{const found=entries.find(([k])=>re.test(k));return '<div class="level"><b>'+name+'</b><span>'+safe(found?fmt(found[1],4):"Not supplied")+'</span></div>'}).join("")}
+function renderScan(payload){const r=(payload.results||[]).find(x=>x.symbol==="BTCUSD")||(payload.results||[])[0]||payload;const t=r.technical_assessment||{};const snap=r.market_snapshot||{};const decision=String(r.decision||"WAIT").toUpperCase();$("decision").textContent=decision;$("decision").className="decision "+(decision.includes("BUY")?"buy":decision.includes("SELL")?"sell":"wait");$("alignment").textContent=r.timeframe_alignment?.status||"UNAVAILABLE";$("candidate").textContent="Candidate: "+(t.candidate_direction||"NONE")+" · Setup: "+(t.quality_status||"NOT CONFIRMED");$("qualityTop").textContent=r.data_quality?.status||"—";$("updated").textContent="Checked "+new Date(payload.as_of||r.as_of||Date.now()).toLocaleTimeString();const price=snap.reference_price;$("price").textContent=price?fmt(price,2):"—";$("priceTime").textContent=snap.reference_timeframe?("Latest closed "+snap.reference_timeframe+" candle"):"Reference price unavailable";$("sourceLabel").textContent=Object.values(snap.providers||{})[0]||"Cross-venue public spot";$("priceTime").textContent+=" · "+(r.as_of?new Date(r.as_of).toLocaleString():"timestamp unavailable");const tf=snap.timeframes||{};$("frames").innerHTML=["4h","1h","15m","5m"].map(k=>{const x=tf[k]||{};return "<tr><td>"+k.toUpperCase()+"</td><td>"+safe(x.bias||"Unavailable")+"</td><td>"+fmt(x.rsi14,1)+"</td><td>"+(x.as_of?"Timestamped":"Missing")+"</td></tr>"}).join("");showLevels(t.reference_levels);const dq=r.data_quality||{};$("qualityDetails").innerHTML="<b>"+safe(dq.status||"UNKNOWN")+"</b> · "+safe(dq.reason||"No quality detail supplied.")+"<br><br>Timeframe alignment: "+safe(r.timeframe_alignment?.status||"UNKNOWN")+"<br>Risk gate: "+safe(r.risk_check?.status||"UNKNOWN")+"<br>News: "+safe(r.news_context?.status||"UNKNOWN")+"<br>Broker quote: not accessed · Execution: disabled";$("riskNote").textContent=r.risk_check?.reason||"Broker risk gate is blocked. Indicative public levels are not an executable trade plan."}
+async function scan(){if(busy)return;busy=true;$("scanBtn").disabled=true;$("scanBtn").textContent="SCANNING…";try{const [s,h]=await Promise.all([getJSON("/full-system-scan?symbols=BTCUSD"),getJSON("/market-intelligence/free-history?symbol=BTCUSD&interval=5m&limit=120")]);renderScan(s);lastCandles=h.candles||[];drawChart(lastCandles);$("candleCount").textContent=lastCandles.length+" candles";$("chartStamp").textContent=h.latest_candle_time?new Date(h.latest_candle_time).toLocaleTimeString():"Reference feed";if(h.data_quality!=="PASS")$("qualityDetails").innerHTML+='<br><span class="error">Candle history quality: '+safe(h.data_quality||"UNKNOWN")+'</span>'}catch(e){$("decision").textContent="WAIT";$("decision").className="decision wait";$("candidate").textContent="Scan unavailable: "+e.message;$("qualityTop").textContent="UNAVAILABLE";$("qualityDetails").innerHTML='<span class="error">'+safe(e.message)+'</span>';drawChart([])}finally{busy=false;$("scanBtn").disabled=false;$("scanBtn").textContent="⟳ RUN LIVE SCAN"}}
+async function research(){if(busy)return;busy=true;$("researchBtn").disabled=true;$("researchBtn").textContent="TESTING…";$("researchStatus").textContent="RUNNING";$("researchBadge").textContent="LOADING";try{const r=await getJSON("/aurix-rsi-variant-research?symbol=BTCUSD&folds=4&max_hold_bars=24");$("researchStatus").textContent=r.status||"COMPLETED";$("researchBadge").textContent=r.status==="RESEARCH_COMPLETE"?"COMPLETE":"REVIEW";$("researchSummary").textContent="Chronological multi-fold research returned. Read metrics below; research results do not validate future performance.";const out=$("researchOutput");out.hidden=false;out.textContent=JSON.stringify(r,null,2).slice(0,12000)}catch(e){$("researchStatus").textContent="UNAVAILABLE";$("researchBadge").textContent="FAILED";$("researchSummary").textContent=e.message;$("researchOutput").hidden=false;$("researchOutput").textContent="Research could not complete. No performance claim has been made. "+e.message}finally{busy=false;$("researchBtn").disabled=false;$("researchBtn").textContent="RUN BACKTEST RESEARCH"}}
+$("scanBtn").addEventListener("click",scan);$("researchBtn").addEventListener("click",research);drawChart([]);scan();
+</script>
+</body></html>
