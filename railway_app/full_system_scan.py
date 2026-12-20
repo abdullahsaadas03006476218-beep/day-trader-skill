@@ -142,6 +142,7 @@ def scan_one(symbol, now=None, analysis_loader=None):
                                 "WAIT_FOR_ENTRY_CONFIRMATION" if graded.get("quality_status") == "ENTRY_NOT_CONFIRMED" else
                                 "RESEARCH_PLAN_ONLY" if levels and graded.get("candidate_direction") else "NO_VALID_PLAN"),
                 "candidate_direction": candidate,
+                "candidate_signal": graded.get("candidate_signal", "WAIT"),
                 "evidence_points": graded.get("evidence_score"),
                 "score_is_probability": False,
                 "reference_levels": levels if levels and graded.get("candidate_direction") else None,
