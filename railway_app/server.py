@@ -844,7 +844,17 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     if requested_symbol in ("BTCUSD", "ETHUSD"):
                         history = fetch_crypto_history(requested_symbol, interval, 200)
                         if history.get("data_quality") != "PASS":
-                            raise RuntimeError("Cross-venue public history failed quality checks for " + requested_symbol + " " + interval + ".")
+                            diagnostic = {
+                                "symbol": requested_symbol, "interval": interval,
+                                "common_closed_bars": history.get("common_closed_bars"),
+                                "selected_source_venues": history.get("selected_source_venues"),
+                                "available_source_count": history.get("available_source_count"),
+                                "missing_interval_count": history.get("missing_interval_count"),
+                                "latest_bar_age_seconds": history.get("latest_bar_age_seconds"),
+                                "max_close_dispersion_pct": history.get("max_close_dispersion_pct"),
+                                "source_errors": history.get("source_errors", []),
+                            }
+                            raise RuntimeError("Cross-venue public history failed quality checks: " + json.dumps(diagnostic, sort_keys=True)[:1400])
                         return history["candles"], _public_crypto_provider_label(history)
                     return fetch_candles(requested_symbol, interval)
                 frames = {}
@@ -881,7 +891,17 @@ document.getElementById("diagnostic-form").addEventListener("submit", async func
                     if requested_symbol in ("BTCUSD", "ETHUSD"):
                         history = fetch_crypto_history(requested_symbol, interval, 200)
                         if history.get("data_quality") != "PASS":
-                            raise RuntimeError("Cross-venue public history failed quality checks for " + requested_symbol + " " + interval + ".")
+                            diagnostic = {
+                                "symbol": requested_symbol, "interval": interval,
+                                "common_closed_bars": history.get("common_closed_bars"),
+                                "selected_source_venues": history.get("selected_source_venues"),
+                                "available_source_count": history.get("available_source_count"),
+                                "missing_interval_count": history.get("missing_interval_count"),
+                                "latest_bar_age_seconds": history.get("latest_bar_age_seconds"),
+                                "max_close_dispersion_pct": history.get("max_close_dispersion_pct"),
+                                "source_errors": history.get("source_errors", []),
+                            }
+                            raise RuntimeError("Cross-venue public history failed quality checks: " + json.dumps(diagnostic, sort_keys=True)[:1400])
                         return history["candles"], _public_crypto_provider_label(history)
                     return fetch_candles(requested_symbol, interval)
                 frames = {}
