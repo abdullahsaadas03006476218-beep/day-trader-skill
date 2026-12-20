@@ -56,6 +56,9 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
             close, ema20, ema50, rsi, atr = (
                 float(frame["close"]), float(frame["ema20"]), float(frame["ema50"]),
                 float(frame["rsi14"]), float(frame["atr14"]))
+            adx = float(frame["adx14"])
+            plus_di = float(frame["plus_di14"])
+            minus_di = float(frame["minus_di14"])
             if min(close, ema20, ema50, atr) <= 0 or not 0 <= rsi <= 100:
                 raise ValueError()
         except (KeyError, TypeError, ValueError):
@@ -82,9 +85,15 @@ def grade_signal_quality(mtf_payload, now=None, broker_quote_verified=False,
         elif rsi > rsi_high:
             reasons.append(key + " RSI above directional band: " + str(round(rsi, 2)) +
                            " is above " + str(int(rsi_high)) + " (overextended).")
-        if ema_valid and rsi_valid:
+        di_valid = plus_di > minus_di if direction == "bullish" else minus_di > plus_di
+        adx_floor = 18.0 if key in ("4h", "1h") else 15.0
+        adx_valid = adx >= adx_floor and di_valid
+        if not adx_valid:
+            reasons.append(key + " ADX/DI confirmation failed: ADX " + str(round(adx, 2)) +
+                           " (minimum " + str(int(adx_floor)) + ") and directional DI must agree.")
+        if ema_valid and rsi_valid and adx_valid:
             points += 10
-            evidence.append(key + " EMA structure and RSI support the direction.")
+            evidence.append(key + " EMA, RSI and ADX/DI support the direction.")
 
     if reasons:
         valid_reference_data = not any(
