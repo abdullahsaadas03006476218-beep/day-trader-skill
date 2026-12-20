@@ -77,20 +77,27 @@ def _validate_rows(rows, venue, interval_seconds):
 
 
 def _fetch_binance(symbol, interval, limit):
+    """Use Binance's public-data-only host first; fall back to the standard REST host."""
     pair = PAIRS[symbol]["binance"]
-    url = "https://api.binance.com/api/v3/klines?" + urllib.parse.urlencode({
+    params = urllib.parse.urlencode({
         "symbol": pair, "interval": interval, "limit": limit,
     })
-    payload = _get_json(url)
-    rows = []
-    for item in payload:
-        if not isinstance(item, list) or len(item) < 6:
-            raise ValueError("Binance returned a malformed kline.")
-        rows.append({
-            "time": int(item[0]) // 1000,
-            "open": item[1], "high": item[2], "low": item[3], "close": item[4],
-        })
-    return _validate_rows(rows, "Binance spot", INTERVALS[interval][0])
+    errors = []
+    for base_url in ("https://data-api.binance.vision", "https://api.binance.com"):
+        try:
+            payload = _get_json(base_url + "/api/v3/klines?" + params)
+            rows = []
+            for item in payload:
+                if not isinstance(item, list) or len(item) < 6:
+                    raise ValueError("Binance returned a malformed kline.")
+                rows.append({
+                    "time": int(item[0]) // 1000,
+                    "open": item[1], "high": item[2], "low": item[3], "close": item[4],
+                })
+            return _validate_rows(rows, "Binance spot", INTERVALS[interval][0])
+        except Exception as exc:
+            errors.append(base_url + ": " + str(exc)[:100])
+    raise RuntimeError("Binance public history unavailable: " + " | ".join(errors))
 
 
 def _fetch_coinbase(symbol, seconds, granularity, limit, now):
@@ -309,24 +316,43 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
         except Exception as exc:
             errors.append({"venue": venue, "status": "unavailable", "error": str(exc)[:180]})
 
-    # Select the largest group of independent venues with the strongest exact
-    # timestamp overlap. One provider with a sparse/delayed candle series must
-    # not erase otherwise valid agreement between two other venues.
+    # Select the largest independent venue group with >=MIN_BARS of exact,
+    # closed timestamps whose closes agree within the dispersion limit. A single
+    # divergent venue must not poison two agreeing independent sources.
     import itertools
     selected_venues = ()
     common_times = set()
+    best_qualified_bars = 0
     venue_names = sorted(observations)
+    candidates = []
     for group_size in range(len(venue_names), 1, -1):
-        candidates = []
         for group in itertools.combinations(venue_names, group_size):
             overlap = set.intersection(*(set(observations[name]) for name in group))
-            closed_overlap = {stamp for stamp in overlap if stamp + seconds <= now.timestamp()}
-            candidates.append((len(closed_overlap), group, closed_overlap))
-        if candidates:
-            best = max(candidates, key=lambda item: (item[0], len(item[1])))
-            if best[0] >= MIN_BARS:
-                _, selected_venues, common_times = best
-                break
+            closed_overlap = sorted(stamp for stamp in overlap if stamp + seconds <= now.timestamp())
+            qualified = set()
+            dispersions_for_group = []
+            for stamp in closed_overlap:
+                closes = [observations[name][stamp]["close"] for name in group]
+                median_close = statistics.median(closes)
+                dispersion = (max(closes) - min(closes)) / median_close * 100.0
+                if dispersion <= MAX_CLOSE_DISPERSION_PCT:
+                    qualified.add(stamp)
+                    dispersions_for_group.append(dispersion)
+            median_dispersion = statistics.median(dispersions_for_group) if dispersions_for_group else float("inf")
+            candidates.append((len(qualified), len(group), -median_dispersion, group, qualified))
+    if candidates:
+        best = max(candidates, key=lambda item: (item[0], item[1], item[2]))
+        best_qualified_bars = best[0]
+        if best_qualified_bars >= MIN_BARS:
+            _, _, _, selected_venues, common_times = best
+    if not selected_venues:
+        errors.append({
+            "venue": "cross_venue_consensus",
+            "status": "quality_gate_failed",
+            "error": "No group of at least two independent venues produced %d closed bars with <=%.2f%% close dispersion; best qualifying count was %d." % (
+                MIN_BARS, MAX_CLOSE_DISPERSION_PCT, best_qualified_bars
+            ),
+        })
     selected_observations = {venue: observations[venue] for venue in selected_venues}
     candles, dispersions = [], []
     for stamp in sorted(common_times):
@@ -411,7 +437,7 @@ def fetch_crypto_history(symbol, interval="15m", limit=200, now=None):
             "Composite OHLC is a public spot reference, not an Exness CFD or executable quote.",
             "Binance uses USDT-quoted spot pairs; a USDT/USD basis can differ from a true USD quote.",
             "Venue highs/lows are combined conservatively; volume is omitted because venue units differ.",
-            "At least two venues, 60 consecutive common closed bars, fresh data and <=0.50% close dispersion are required.",
+            "At least two independent venues must agree within 0.50% on at least 60 consecutive closed bars; divergent venues are excluded rather than averaged into the reference.",
             "Historical reference bars do not verify spread, fees, slippage, financing or contract specifications.",
         ],
         "analysis_only": True,
