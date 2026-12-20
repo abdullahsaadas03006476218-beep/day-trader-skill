@@ -16,6 +16,41 @@ def _ema(values, period):
     return value
 
 
+
+def _wilder_adx(highs, lows, closes, period=14):
+    """Wilder ADX and directional indicators from closed OHLC candles."""
+    if len(closes) < period * 2 + 1:
+        return None, None, None
+    tr, plus_dm, minus_dm = [], [], []
+    for i in range(1, len(closes)):
+        up = highs[i] - highs[i - 1]
+        down = lows[i - 1] - lows[i]
+        plus_dm.append(up if up > down and up > 0 else 0.0)
+        minus_dm.append(down if down > up and down > 0 else 0.0)
+        tr.append(max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1])))
+    smooth_tr = sum(tr[:period])
+    smooth_plus = sum(plus_dm[:period])
+    smooth_minus = sum(minus_dm[:period])
+    dx_values = []
+    for i in range(period, len(tr)):
+        smooth_tr = smooth_tr - smooth_tr / period + tr[i]
+        smooth_plus = smooth_plus - smooth_plus / period + plus_dm[i]
+        smooth_minus = smooth_minus - smooth_minus / period + minus_dm[i]
+        if smooth_tr <= 0:
+            dx_values.append(0.0)
+            continue
+        plus_di = 100.0 * smooth_plus / smooth_tr
+        minus_di = 100.0 * smooth_minus / smooth_tr
+        denom = plus_di + minus_di
+        dx_values.append(100.0 * abs(plus_di - minus_di) / denom if denom else 0.0)
+    if len(dx_values) < period:
+        return None, None, None
+    adx = sum(dx_values[:period]) / period
+    for value in dx_values[period:]:
+        adx = ((period - 1) * adx + value) / period
+    return round(adx, 2), round(plus_di, 2), round(minus_di, 2)
+
+
 def _parse_time(value):
     parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     if parsed.tzinfo is None or parsed.utcoffset() is None:
@@ -95,7 +130,7 @@ def _timeframe_snapshot(candles, interval_seconds, now, require_continuity=False
         tr.append(max(highs[i] - lows[i], abs(highs[i] - previous),
                       abs(lows[i] - previous)))
     atr = sum(tr) / len(tr)
-    if last_close > ema20 > ema50 and rsi >= 52:
+    adx, plus_di, minus_di = _wilder_adx(highs, lows, closes)\n    if last_close > ema20 > ema50 and rsi >= 52:
         bias = "bullish"
     elif last_close < ema20 < ema50 and rsi <= 48:
         bias = "bearish"
