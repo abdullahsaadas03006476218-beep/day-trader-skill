@@ -19,6 +19,13 @@ RESEARCH_VERSION = "AURIX_RSI_VARIANT_RESEARCH_V2"
 MINIMUM_RISK_FRACTION = 1e-6
 
 
+def _has_irregular_gap(gap_prefix, count, window):
+    """Return True when the requested trailing candle window has a timestamp gap."""
+    if count < window or count > len(gap_prefix):
+        return True
+    return (gap_prefix[count - 1] - gap_prefix[count - window]) > 0
+
+
 def _risk_distance_is_valid(entry, stop):
     """Reject near-zero stop distances that create meaningless R multiples."""
     risk = abs(float(entry) - float(stop))
