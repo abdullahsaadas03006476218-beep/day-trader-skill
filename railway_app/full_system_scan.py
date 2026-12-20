@@ -121,7 +121,7 @@ def scan_one(symbol, now=None, analysis_loader=None):
                 "providers": analysis.get("providers") or {},
                 "timeframes": {
                     key: {field: (analysis.get("timeframes", {}).get(key) or {}).get(field)
-                          for field in ("bias", "close", "ema20", "ema50", "rsi14", "atr14", "as_of", "age_seconds")}
+                          for field in ("bias", "close", "ema20", "ema50", "rsi14", "adx14", "plus_di14", "minus_di14", "atr14", "as_of", "age_seconds")}
                     for key in REQUIRED_FRAMES
                 },
             },
