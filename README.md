@@ -236,3 +236,35 @@ The Railway API can run an allowlisted Telegram bot when these Railway variables
 After deploying with the token, message the bot with `/start`. If the chat ID is not allowlisted yet, it replies with that chat ID; add it to `TELEGRAM_ALLOWED_CHAT_IDS` and redeploy. Then use `/help`, `/signal BTCUSD`, `/watch BTCUSD`, `/unwatch BTCUSD`, `/watchlist` and `/status`.
 
 Watchlists are held in memory and reset when the service restarts. The bot checks watched markets every five minutes and only sends a changed high-evidence observation. The existing Exness-backed signal-quality endpoint still returns WAIT and/or candidate context; the bot does not create executable entries, stops or targets. No copy trades or broker orders are sent. Check `/telegram/status` on the Railway API to verify configuration.
+
+
+## Advanced market resources (AB ALVI ULTIMATE)
+
+A separate read-only research adapter adds more market context without adding broker permissions:
+
+- **BTCUSDT:** Binance USD-M Futures open interest, mark/index price, funding history, global long/short account ratio, taker buy/sell ratio, and Binance Spot top-20 order-book depth imbalance.
+- **Gold context:** COMEX GC=F futures reference plus FRED 10-year Treasury yield (DGS10), 10-year TIPS real yield (DFII10), and broad trade-weighted US dollar index (DTWEXBGS).
+- Each source is independently reported; missing providers produce PARTIAL data rather than fabricated values. These metrics are context, not a standalone BUY/SELL signal.
+- GC=F is a futures reference, not an Exness XAUUSD quote. The module does not substitute XAUUSDT for XAUUSD.
+- No API key is required for these public endpoints. No CoinGlass subscription is assumed.
+
+Run locally or in the existing Railway service shell:
+
+The existing Railway analysis API also exposes the adapter after deployment:
+
+- `GET /advanced-resources?symbol=BTCUSDT`
+- `GET /advanced-resources?symbol=XAUUSD`
+
+
+```bash
+python -m railway_app.advanced_market_resources --symbol BTCUSDT --pretty
+python -m railway_app.advanced_market_resources --symbol XAUUSD --pretty
+```
+
+Offline unit tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_advanced_market_resources.py' -v
+```
+
+This module does not send orders, use Exness, change account settings, or generate an executable trade ticket. The configured planned-risk ceiling remains $0.50.
