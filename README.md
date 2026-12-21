@@ -250,6 +250,12 @@ A separate read-only research adapter adds more market context without adding br
 
 Run locally or in the existing Railway service shell:
 
+The existing Railway analysis API also exposes the adapter after deployment:
+
+- `GET /advanced-resources?symbol=BTCUSDT`
+- `GET /advanced-resources?symbol=XAUUSD`
+
+
 ```bash
 python -m railway_app.advanced_market_resources --symbol BTCUSDT --pretty
 python -m railway_app.advanced_market_resources --symbol XAUUSD --pretty
