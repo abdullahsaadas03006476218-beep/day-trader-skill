@@ -9,6 +9,7 @@ from railway_app.mtf_analysis import multi_timeframe_analysis, TIMEFRAMES, _load
 from railway_app.aurix_replay import run_aurix_replay
 from railway_app.aurix_rsi_variant_research import run_aurix_rsi_variant_research
 from railway_app.market_sources import market_intelligence
+from railway_app.advanced_market_resources import build_report as build_advanced_resource_report
 from railway_app.universal_market_data import coverage_report, read_quote
 from railway_app.market_universe import discover_instruments
 from railway_app.free_market_intelligence import free_source_coverage, read_free_reference
@@ -199,6 +200,22 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/ai/providers/status":
             self.respond(200, ai_provider_status())
+            return
+        if parsed.path == "/advanced-resources":
+            q = parse_qs(parsed.query)
+            symbol = q.get("symbol", ["BTCUSDT"])[0].upper()
+            try:
+                if symbol not in ("BTCUSDT", "XAUUSD"):
+                    raise ValueError("Choose BTCUSDT or XAUUSD.")
+                report = build_advanced_resource_report(symbol)
+                quality = (report.get("btc_derivatives") or report.get("gold_macro_context") or {}).get("quality", "PARTIAL")
+                self.respond(200 if quality in ("PASS", "PARTIAL") else 503, report)
+            except ValueError as exc:
+                self.respond(400, {"status": "INVALID_SYMBOL", "error": str(exc),
+                                   "trade_execution": "disabled", "orders_placed": False})
+            except Exception as exc:
+                self.respond(503, {"status": "RESOURCE_UNAVAILABLE", "error_type": type(exc).__name__,
+                                   "trade_execution": "disabled", "orders_placed": False})
             return
         if parsed.path == "/market-intelligence/coverage":
             self.respond(200, coverage_report())
