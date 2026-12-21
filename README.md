@@ -258,7 +258,7 @@ python -m railway_app.advanced_market_resources --symbol XAUUSD --pretty
 Offline unit tests:
 
 ```bash
-python -m unittest tests.test_advanced_market_resources -v
+python -m unittest discover -s tests -p 'test_advanced_market_resources.py' -v
 ```
 
 This module does not send orders, use Exness, change account settings, or generate an executable trade ticket. The configured planned-risk ceiling remains $0.50.
